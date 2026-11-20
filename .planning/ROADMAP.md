@@ -171,12 +171,23 @@ Plans:
   4. Блок «Примеры» имеет переключаемые режимы отображения датасета — формула / таблица примеров / визуализация данных (scatter как у TF Playground); состав и дефолты режимов предлагаются на планировании (UI-SPEC) и утверждаются владельцем
   5. Лекционный режим: пошаговая читаемость с дальних рядов, детерминированный повтор, вычисления на клиенте продолжаются после обрыва сети; мобильная базовая читаемость — числа не выпадают
 **Plans**: 7/7 plans complete
+**Wave 1**
 - [ ] 04-01-PLAN.md — Трейсер: движок mse/identity + урок 1 «2x+10» по пути /lesson-1-line + эталон-мостик NFR-02 + мини-роутер + swapLesson (мастер-чекпойнт констант фазы)
-- [ ] 04-02-PLAN.md — Спеки уроков 2 «10x+y» и 3 «спираль» (seed-генератор TF, буквальные веса, гейты сходимости/детерминизма)
 - [ ] 04-03-PLAN.md — Кит: dropdown-menu + tabs (sanctioned-чекпойнт radix@2.2.1/@1.2.1, CLI + очистка D-44)
+
+**Wave 2** *(blocked on Wave 1 completion)*
+- [ ] 04-02-PLAN.md — Спеки уроков 2 «10x+y» и 3 «спираль» (seed-генератор TF, буквальные веса, гейты сходимости/детерминизма)
+
+**Wave 3** *(blocked on Wave 2 completion)*
 - [ ] 04-04-PLAN.md — Переключатель уроков: хедер-dropdown, popstate, честный сброс D-59, клавиатурный приоритет
+
+**Wave 4** *(blocked on Wave 3 completion)*
 - [ ] 04-05-PLAN.md — Режимы «Примеров»: kit Tabs, Формула, SVG-scatter с travel-гало и тултипами, вердикт per-loss
+
+**Wave 5** *(blocked on Wave 4 completion)*
 - [ ] 04-06-PLAN.md — D-54: дефолт = урок 1, git rm neuron/xor, миграция e2e на три урока
+
+**Wave 6** *(blocked on Wave 5 completion)*
 - [ ] 04-07-PLAN.md — Docs-sync: D-51..D-63, AGENTS.md URL-строка, ROADMAP критерий 1 (D-58), DOCS-03, PROJECT.md, UI-SPEC inventory
 **UI hint**: yes
 

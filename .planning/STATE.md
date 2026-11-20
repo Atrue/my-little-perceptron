@@ -3,16 +3,16 @@ gsd_state_version: "1.0"
 milestone: v1.3
 current_phase: 4
 current_phase_name: Сценарии, клиентский роутинг и лекционный режим (REVISED 2026-11-16; порядок — D-37, 2026-11-17)
-status: planning
-stopped_at: Phase 4 context gathered
-last_updated: "2026-11-20T09:36:26.797Z"
+status: executing
+stopped_at: Phase 4 UI-SPEC approved
+last_updated: "2026-11-20T13:45:17.315Z"
 last_activity: 2026-11-19
 last_activity_desc: Phase 03 complete, transitioned to Phase 4
-state_head: 92ca7612458e9c62d53ac5053a077469c8bdc1a0
+state_head: a229b52419d8b0ecdd8ef82693d0b0722dda17a2
 progress:
   total_phases: 7
   completed_phases: 6
-  total_plans: 36
+  total_plans: 43
   completed_plans: 36
 ---
 
@@ -27,9 +27,9 @@ See: .planning/PROJECT.md (updated 2026-11-19)
 
 ## Current Position
 
-Phase: 4 — Сценарии, клиентский роутинг и лекционный режим (REVISED 2026-11-16; порядок — D-37, 2026-11-17)
+Phase: 4 (Сценарии, клиентский роутинг и лекционный режим (REVISED 2026-11-16; порядок — D-37, 2026-11-17)) — READY TO EXECUTE
 Plan: Not started
-Status: Ready to plan
+Status: Ready to execute
 Last activity: 2026-11-19 — Phase 03 complete, transitioned to Phase 4
 
 Progress: [█████████░] 86%
@@ -188,6 +188,6 @@ None. Фаза 03 закрыта (2026-11-19: UAT 22/22, VERIFICATION passed 8/8
 
 ## Session Continuity
 
-Last session: 2026-11-20T09:36:26.000Z
-Stopped at: Phase 4 context gathered
-Resume file: .planning/phases/04-stsenarii-klientskiy-routing-i-lektsionnyy-rezhim-revised-20/04-CONTEXT.md
+Last session: 2026-11-20T12:23:16.228Z
+Stopped at: Phase 4 UI-SPEC approved
+Resume file: /Users/anton.trusov/extGit/opus-hw/.planning/phases/04-stsenarii-klientskiy-routing-i-lektsionnyy-rezhim-revised-20/04-UI-SPEC.md
