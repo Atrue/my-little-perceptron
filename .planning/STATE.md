@@ -1,19 +1,19 @@
 ---
 gsd_state_version: "1.0"
 milestone: v1.3
-current_phase: 4
-current_phase_name: Сценарии, клиентский роутинг и лекционный режим (REVISED 2026-11-16; порядок — D-37, 2026-11-17)
+current_phase: 04
+current_phase_name: Сценарии, клиентский роутинг и лекционный режим
 status: executing
-stopped_at: Phase 4 UI-SPEC approved
-last_updated: "2026-11-20T13:45:17.315Z"
-last_activity: 2026-11-19
-last_activity_desc: Phase 03 complete, transitioned to Phase 4
-state_head: a229b52419d8b0ecdd8ef82693d0b0722dda17a2
+stopped_at: "Completed 04-01-PLAN.md (трейсер фазы: mse/identity, урок 1, путь-роутинг)"
+last_updated: "2026-11-23T13:38:36.398Z"
+last_activity: 2026-11-23
+last_activity_desc: Phase 04 execution started
+state_head: 91257973d8415912c6be14792206fcdf069d75cd
 progress:
   total_phases: 7
   completed_phases: 6
   total_plans: 43
-  completed_plans: 36
+  completed_plans: 37
 ---
 
 # Project State
@@ -23,14 +23,14 @@ progress:
 See: .planning/PROJECT.md (updated 2026-11-19)
 
 **Core value:** Пользователь сам пошагово исполняет forward/backward-pass готового сценария и видит каждый градиент числом — в браузере, без регистрации, по одной ссылке (первый шаг < 1 мин).
-**Current focus:** Phase 04 — Сценарии, клиентский роутинг и лекционный режим (на готовой UI-платформе фазы 03)
+**Current focus:** Phase 04 — Сценарии, клиентский роутинг и лекционный режим
 
 ## Current Position
 
-Phase: 4 (Сценарии, клиентский роутинг и лекционный режим (REVISED 2026-11-16; порядок — D-37, 2026-11-17)) — READY TO EXECUTE
-Plan: Not started
-Status: Ready to execute
-Last activity: 2026-11-19 — Phase 03 complete, transitioned to Phase 4
+Phase: 04 (Сценарии, клиентский роутинг и лекционный режим) — EXECUTING
+Plan: 2 of 7
+Status: Plan 04-01 complete (трейсер: mse/identity, урок 1, путь-роутинг, swapLesson) — ready for 04-02
+Last activity: 2026-11-23 — 04-01 executed (10 commits, e2e 21/21 ×2 бит-идентичен)
 
 Progress: [█████████░] 86%
 
@@ -86,6 +86,7 @@ Progress: [█████████░] 86%
 | Phase 03 P03 | 26 min | 3 tasks | 8 files |
 | Phase 03 P04 | 22 min | 2 tasks | 7 files |
 | Phase 03 P05 | 55 min | 3 tasks | 6 files |
+| Phase 04 P01 | 21 min | 3 tasks | 31 files |
 
 ## Accumulated Context
 
@@ -159,6 +160,9 @@ Recent decisions affecting current work:
 - [Phase 03]: [03-05] Моушн-язык фазы собран: travel-гало (лента/строка «Примеров»/якорное кольцо шага — единый паттерн «цель из структуры + CSS 250 мс»), волна backprop с delay-каскадом (--flow-i × 60 мс), fade+rise значений; print/reduced-motion гейты финализированы, DESIGN §8 + D-50. Ревью владельца — 4 живые итерации: зум (transition на svg-канвасе, кнопки 34×40), «Примеры» (гало строки), обводка (якорное кольцо переезжает, узловые stroke — как было); итог approved. Гало-переезд = универсальный паттерн подсветки-приезда. — Каждая итерация закрыта живой браузерной верификацией интерполяции + полными гейтами (20 e2e ×2 бит-идентичен)
 
 - [Phase 03 → закрыта, 2026-11-19]: полный verify-цикл — UAT 22/22 (16 automated-coverage + 6 owner-confirmed: cold-start, авто-покрытие 03-01/03/04, стилистика D-49, градус D-48), SECURITY.md создан (threats_open 0, ASVS L1, 15 угроз закрыты), UI-REVIEW 21/24 (3 приоритетных фикса — tooltip-токены, print .graph-canvas, мёртвый .samples-*), code review 0 critical / 2 warning / 3 info (disposition 5/5 open — advisory), regression gate 144/144, VERIFICATION passed (8/8 must-haves, fingerprint 42 файла, 1 owner-override запрета 03-04 снят самим владельцем); transition — ROADMAP/STATE → фаза 4, NFR-01..03 добавлены в Traceability
+- [Phase 04]: [04-01] Трейсер фазы исполнен: движок расширен аддитивно mse/identity (D-51 — общий walk-kind 'loss-grad', identity — явная оп, порядок accumulate p→t сохранён; эталоны neuron/xor бит-идентичны без правок констант); урок 1 «Прямая: y=2x+10» (1-1-1, 8 оп, lr 0.02) исполняется по пути /lesson-1-line
+- [Phase 04]: [04-01] Роутинг: URL-контракт = наш url.ts (LESSON_SLUGS только со спеками в реестре, parsePath — литеральное сравнение без нормализации, кламп без 404, round-trip инвариант); wouter@3.13.0 — ТОЛЬКО библиотека локации (<Router> на корне, init-канонизация наша синхронная до рендера); смена урока = честный сброс swapLesson (новый TrainingRun + re-emit держателя, reset() не используется — D-26/D-59)
+- [Phase 04]: [04-01] Эталон-мостик NFR-02 на «2x+10» процессом 02-09 (порядок в истории коммитов: gradcheck 439e671 ДО констант 8ff724a): self-capture ETALON_LESSON1_SAMPLE_1 = эмпирике ресёрча точно (z=−4, ŷ=1, L=1, ∂L/∂w=+8, ∂L/∂b=−2); e2e 21/21 (5/6 на путь-семантике + урок 1 по ссылке), двойной прогон бит-идентичен; NFR-01: 0.584 мкс/оп
 
 ### Pending Todos
 
@@ -188,6 +192,6 @@ None. Фаза 03 закрыта (2026-11-19: UAT 22/22, VERIFICATION passed 8/8
 
 ## Session Continuity
 
-Last session: 2026-11-20T12:23:16.228Z
-Stopped at: Phase 4 UI-SPEC approved
-Resume file: /Users/anton.trusov/extGit/opus-hw/.planning/phases/04-stsenarii-klientskiy-routing-i-lektsionnyy-rezhim-revised-20/04-UI-SPEC.md
+Last session: 2026-11-23T13:38:06.459Z
+Stopped at: Completed 04-01-PLAN.md (трейсер фазы: mse/identity, урок 1, путь-роутинг)
+Resume file: None
