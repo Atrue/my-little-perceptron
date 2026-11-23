@@ -5,6 +5,7 @@
  * добавляет MLP-спек файлом в эту папку.
  */
 export { NEURON_SCENARIO } from './neuron'
+export { LESSON1_SCENARIO } from './lesson1'
 export { activateScenario, activeScenario, netShapeOf } from './registry'
 export type {
   FormulaSeg,

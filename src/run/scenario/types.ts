@@ -151,16 +151,22 @@ export interface ScenarioRender {
 }
 
 export interface ScenarioModel {
-  /** URL #scenario= (url.ts KNOWN_SCENARIOS). */
-  id: 'neuron' | 'xor'
+  /** Слаг урока пути /lesson-N-slug (url.ts: LESSON_SLUGS ∪ LEGACY_SLUGS).
+   *  Интерим фазы 4: neuron/xor живы до 04-06 (D-54); lesson-2-plane и
+   *  lesson-3-spiral входят в union заранее — слаг и спек приходят вместе
+   *  (инвариант round-trip url.test.ts). */
+  id: 'neuron' | 'xor' | 'lesson-1-line' | 'lesson-2-plane' | 'lesson-3-spiral'
   /** RU-заголовок урока — шапка приложения (RU-first, строки в данных спека). */
   title: string
   /** RU-метка датасета — карточка «Примеры» (выборка AND / выборка XOR). */
   datasetLabel: string
+  /** Датасет для режимов «Примеров» (D-60, план 04-05): линейные уроки —
+   *  формула + диапазон, спираль — только описание генерации. */
+  datasetMeta?: { formula?: string; note: string }
   /** Декларативная структура сети — источник топологии. */
   net: readonly LayerSpec[]
-  /** Модель + функция потерь в одном объекте (D-30). */
-  loss: { kind: 'bce' }
+  /** Модель + функция потерь в одном объекте (D-30; mse — D-51). */
+  loss: { kind: 'bce' | 'mse' }
   lr: number
   samples: readonly { x: readonly number[]; y: number }[]
   /** Стартовые веса по слоям: ключи `w1`/`b1`… — 1-based номер слоя. */

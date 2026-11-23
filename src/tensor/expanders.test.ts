@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { XOR_SCENARIO } from '../run/scenario'
+import { LESSON1_SCENARIO, XOR_SCENARIO } from '../run/scenario'
 import { buildModel, expandScalar, SampleCursor, ScenarioNet, tensorValuesOf, Value, type Operand } from './index'
 import { backward } from './value'
 import { add, div, log, mul, sigmoid, tanh } from './value-ops'
@@ -32,6 +32,15 @@ function engineTo(opCount: number): { model: ScenarioNet; cursor: SampleCursor }
   const model = buildModel(XOR_SCENARIO)
   const sample = XOR_SCENARIO.samples[0]!
   const cursor = new SampleCursor(model, sample.x, sample.y, XOR_SCENARIO.lr)
+  for (let k = 0; k < opCount; k++) cursor.advance()
+  return { model, cursor }
+}
+
+/** Живой движок урока 1 (identity + mse, D-51): операции 0..opCount-1 сэмпла 1. */
+function lesson1To(opCount: number): { model: ScenarioNet; cursor: SampleCursor } {
+  const model = buildModel(LESSON1_SCENARIO)
+  const sample = LESSON1_SCENARIO.samples[0]!
+  const cursor = new SampleCursor(model, sample.x, sample.y, LESSON1_SCENARIO.lr)
   for (let k = 0; k < opCount; k++) cursor.advance()
   return { model, cursor }
 }
@@ -99,6 +108,53 @@ describe('инвариант «drill-down = движок» per-op (forward)', ()
     const t = snapOp('y', Array.from(cursor.y.data))
     const exp = expandScalar({ kind: 'bce', p: p.op, t: t.op })
     expectClose(exp.value, cursor.tensors.L!.data[0]!, 'L')
+  })
+})
+
+describe('инвариант «drill-down = движок» per-op (урок 1: identity + mse, D-51)', () => {
+  it('identity: ŷ = z — значение без изменения', () => {
+    const { cursor } = lesson1To(3)
+    const z = snapOp('z', Array.from(cursor.tensors.zPost[0]!.data))
+    const exp = expandScalar({ kind: 'identity', z: z.op, index: 0 })
+    expectClose(exp.value, cursor.tensors.h[0]!.data[0]!, 'yhat')
+  })
+
+  it('mse: L = (ŷ − y)²', () => {
+    const { cursor } = lesson1To(4)
+    const p = snapOp('ŷ', Array.from(cursor.tensors.h[0]!.data))
+    const t = snapOp('y', Array.from(cursor.y.data))
+    const exp = expandScalar({ kind: 'mse', p: p.op, t: t.op })
+    expectClose(exp.value, cursor.tensors.L!.data[0]!, 'L')
+  })
+
+  it('mse-grad: ∂L/∂ŷ = 2(ŷ − y)', () => {
+    const { cursor } = lesson1To(5)
+    const p = snapOp('ŷ', Array.from(cursor.tensors.h[0]!.data))
+    const t = snapOp('y', Array.from(cursor.y.data))
+    const exp = expandScalar({ kind: 'mse-grad', p: p.op, t: t.op })
+    expectClose(exp.value, cursor.tensors.h[0]!.grad![0]!, 'dyhat')
+  })
+
+  it('identity-grad: ∂L/∂z = ∂L/∂ŷ (проходная ∂ = 1)', () => {
+    const { cursor } = lesson1To(6)
+    const gOut = snapOp('∂L/∂ŷ', Array.from(cursor.tensors.h[0]!.grad!))
+    const exp = expandScalar({ kind: 'identity-grad', gOut: gOut.op, index: 0 })
+    expectClose(exp.value, cursor.tensors.zPost[0]!.grad![0]!, 'dz')
+  })
+
+  it('affine-градиенты и sgd урока 1: ∂L/∂W, ∂L/∂b и обновление W', () => {
+    const { model, cursor } = lesson1To(7)
+    const gOut = snapOp('∂L/∂z', Array.from(cursor.tensors.zPost[0]!.grad!))
+    const x = snapOp('x', Array.from(cursor.x.data))
+    const dW = expandScalar({ kind: 'matvec-grad-w', gOut: gOut.op, x: x.op, row: 0, col: 0 })
+    expectClose(dW.value, model.weights[0]!.grad![0]!, 'dW')
+    const db = expandScalar({ kind: 'add-grad', gOut: gOut.op, index: 0 })
+    expectClose(db.value, model.biases[0]!.grad![0]!, 'db')
+    const wBefore = snapOp('W', tensorValuesOf(model.weights[0]!) as number[][])
+    const g = snapOp('∂L/∂W', Array.from(model.weights[0]!.grad!))
+    cursor.advance()
+    const upd = expandScalar({ kind: 'sgd', w: wBefore.op, g: g.op, lr: LESSON1_SCENARIO.lr, index: 0 })
+    expectClose(upd.value, model.weights[0]!.data[0]!, 'W после sgd')
   })
 })
 
