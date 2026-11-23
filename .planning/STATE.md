@@ -4,16 +4,16 @@ milestone: v1.3
 current_phase: 04
 current_phase_name: Сценарии, клиентский роутинг и лекционный режим
 status: executing
-stopped_at: "Completed 04-01-PLAN.md (трейсер фазы: mse/identity, урок 1, путь-роутинг)"
-last_updated: "2026-11-23T13:38:36.398Z"
+stopped_at: Completed 04-03-PLAN.md
+last_updated: "2026-11-23T13:50:21.442Z"
 last_activity: 2026-11-23
 last_activity_desc: Phase 04 execution started
-state_head: 91257973d8415912c6be14792206fcdf069d75cd
+state_head: 7c54d84a44b9d81ac722664d01afbbe39d62c7ad
 progress:
   total_phases: 7
   completed_phases: 6
   total_plans: 43
-  completed_plans: 37
+  completed_plans: 38
 ---
 
 # Project State
@@ -28,9 +28,9 @@ See: .planning/PROJECT.md (updated 2026-11-19)
 ## Current Position
 
 Phase: 04 (Сценарии, клиентский роутинг и лекционный режим) — EXECUTING
-Plan: 2 of 7
-Status: Plan 04-01 complete (трейсер: mse/identity, урок 1, путь-роутинг, swapLesson) — ready for 04-02
-Last activity: 2026-11-23 — 04-01 executed (10 commits, e2e 21/21 ×2 бит-идентичен)
+Plan: 3 of 7
+Status: Plans 04-01 + 04-03 complete (Wave 1 закрыта: трейсер + кит dropdown-menu/tabs) — ready for 04-02 (Wave 2)
+Last activity: 2026-11-23 — 04-03 executed (кит-поставка approve-exact-list, 0 побочных пакетов, e2e 21/21 не задет)
 
 Progress: [█████████░] 86%
 
@@ -87,6 +87,7 @@ Progress: [█████████░] 86%
 | Phase 03 P04 | 22 min | 2 tasks | 7 files |
 | Phase 03 P05 | 55 min | 3 tasks | 6 files |
 | Phase 04 P01 | 21 min | 3 tasks | 31 files |
+| Phase 04 P03 | 9 min | 2 tasks | 5 files |
 
 ## Accumulated Context
 
@@ -163,6 +164,7 @@ Recent decisions affecting current work:
 - [Phase 04]: [04-01] Трейсер фазы исполнен: движок расширен аддитивно mse/identity (D-51 — общий walk-kind 'loss-grad', identity — явная оп, порядок accumulate p→t сохранён; эталоны neuron/xor бит-идентичны без правок констант); урок 1 «Прямая: y=2x+10» (1-1-1, 8 оп, lr 0.02) исполняется по пути /lesson-1-line
 - [Phase 04]: [04-01] Роутинг: URL-контракт = наш url.ts (LESSON_SLUGS только со спеками в реестре, parsePath — литеральное сравнение без нормализации, кламп без 404, round-trip инвариант); wouter@3.13.0 — ТОЛЬКО библиотека локации (<Router> на корне, init-канонизация наша синхронная до рендера); смена урока = честный сброс swapLesson (новый TrainingRun + re-emit держателя, reset() не используется — D-26/D-59)
 - [Phase 04]: [04-01] Эталон-мостик NFR-02 на «2x+10» процессом 02-09 (порядок в истории коммитов: gradcheck 439e671 ДО констант 8ff724a): self-capture ETALON_LESSON1_SAMPLE_1 = эмпирике ресёрча точно (z=−4, ŷ=1, L=1, ∂L/∂w=+8, ∂L/∂b=−2); e2e 21/21 (5/6 на путь-семантике + урок 1 по ссылке), двойной прогон бит-идентичен; NFR-01: 0.584 мкс/оп
+- [Phase 04]: [04-03] Кит+2 radix-примитива (approve-exact-list): dropdown-menu@2.2.1 + tabs@1.2.1 точными пинами; CLI 4.23.0 снова протащил cn+монопакет radix-ui — отказано и снято, импорты по D-44 (локальный cn, именные пакеты, Lucide→Material Symbols check/radio_button_checked/chevron_right); паддинги пунктов 8×16, TabsList min-h-10; e2e 21/21 не задет, +1.15 KB gz (CSS-утилиты; JS tree-shaken до потребителей)
 
 ### Pending Todos
 
@@ -192,6 +194,6 @@ None. Фаза 03 закрыта (2026-11-19: UAT 22/22, VERIFICATION passed 8/8
 
 ## Session Continuity
 
-Last session: 2026-11-23T13:38:06.459Z
-Stopped at: Completed 04-01-PLAN.md (трейсер фазы: mse/identity, урок 1, путь-роутинг)
+Last session: 2026-11-23T13:50:20.976Z
+Stopped at: Completed 04-03-PLAN.md
 Resume file: None
