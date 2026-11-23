@@ -1,0 +1,4 @@
+# SPA-фоллбэк Cloudflare Pages (DOCS-04): все пути /lesson-N-slug отдаёт
+# index.html со статусом 200 — рендерит приложение, URL не переписывается.
+# Локально e2e идёт через Vite preview (appType 'spa' — тот же фоллбэк).
+/* /index.html 200

@@ -1,7 +1,7 @@
 import { expect, test } from 'playwright/test'
 import { mkdirSync, rmSync } from 'node:fs'
 import { formatKey } from '../src/format'
-import { ETALON_NEURON_SAMPLE_1, ETALON_SAMPLE_1 } from '../src/run/etalon-constants'
+import { ETALON_LESSON1_SAMPLE_1, ETALON_NEURON_SAMPLE_1 } from '../src/run/etalon-constants'
 
 /**
  * Полная e2e фаз 01.1–01.2 + 02 на сценарии «один нейрон» (D-31 — дефолтный
@@ -15,9 +15,12 @@ import { ETALON_NEURON_SAMPLE_1, ETALON_SAMPLE_1 } from '../src/run/etalon-const
  * (3) эквивалентность: после reset «Запустить эпоху» даёт экран эпохи с теми
  *     же числами, что и пошаговый проход (сравнение текста экрана);
  * (4) «Следующая эпоха» → «Эпоха 2 · пример 1 · шаг 1», обучение продолжается;
- * (5) честный reload: дефолт neuron, URL несёт только #scenario=neuron;
- * (6) #scenario=xor всё ещё загружает XOR: первый шаг по эталон-константам
- *     (XOR-эталон — регрессия движка, OQ5);
+ * (5) честный reload: индикатор на первой операции, URL — канонический путь
+ *     дефолтного урока (интерим /neuron до 04-06; корень клампится
+ *     replaceState до первого рендера — D-55);
+ * (6) легаси-хэш #scenario=xor клампится к дефолту: контент дефолтного
+ *     урока, URL канонизирован, 404 нет (D-55/T-04-02 — XOR больше не
+ *     выбирается хэшем);
  * (7–9) UX-02 клавиатура: → / Space / PgDn исполняют шаг вперёд — каждая
  *     клавиша отдельной проверкой с числом шага до/после;
  * (10) UX-02 «назад» отсутствует by design (ревью R3): ← / Backspace / PgUp
@@ -48,6 +51,9 @@ import { ETALON_NEURON_SAMPLE_1, ETALON_SAMPLE_1 } from '../src/run/etalon-const
  * (20) точки 1/3: travel-гало ленты совпадает с активной пилюлей (x/width,
  *     функция структуры), переезжает по шагам; каскад волны — индексы
  *     --flow-i 0..k-1 на активных рёбрах, анимация погашена reduce-гейтом.
+ * (21) урок 1 «Прямая» по прямой ссылке /lesson-1-line (DOCS-04): h1 имени
+ *     урока, первый «Шаг» — панель matvec с пином чисел из
+ *     ETALON_LESSON1_SAMPLE_1 (межраннеровый мостик; identity + MSE, D-51).
  *
  * Скриншот-self-check (baseline 18): перед записью директория очищается;
  * сохраняются скриншоты каждой операции сэмпла 1 (8) и экрана завершения
@@ -78,10 +84,11 @@ test.beforeEach(async ({ page }) => {
 /** Текст экрана эпохи пошагового прохода — носитель для проверки (3). */
 let stepwiseEpochText: string | null = null
 
-const etalonOutput = (op: number): number => (ETALON_SAMPLE_1[op]!.outputs as number[])[0]!
-
 /** Пиновое число neuron-сэмпла 1 (межраннеровый мостик: константы ← playwright). */
 const neuronOut = (op: number): number => (ETALON_NEURON_SAMPLE_1[op]!.outputs as number[])[0]!
+
+/** Пиновое число сэмпла 1 урока 1 (межраннеровый мостик; D-51). */
+const lesson1Out = (op: number): number => (ETALON_LESSON1_SAMPLE_1[op]!.outputs as number[])[0]!
 
 /** Экранирование литерала для RegExp-пина панели. */
 const esc = (s: string): string => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')
@@ -176,26 +183,29 @@ test('4) «Следующая эпоха» открывает эпоху 2 — �
   await expect(page.getByTestId('step-indicator')).toHaveText('Эпоха 2 · пример 1 · шаг 2')
 })
 
-test('5) честный reload: индикатор на первой операции, URL несёт только сценарий', async ({ page }) => {
+test('5) честный reload: индикатор на первой операции, URL — канонический путь дефолта', async ({ page }) => {
   await page.goto('/')
   for (let i = 0; i < 5; i++) await page.getByTestId('btn-next').click()
   await page.getByTestId('toggle-lecture').click()
   await page.reload()
   await expect(page.getByTestId('step-indicator')).toHaveText('Эпоха 1 · пример 1 · шаг 1')
-  expect(page.url(), 'hash несёт только сценарий; позиция и режим из URL ушли (R3)').toMatch(/#scenario=neuron$/)
+  expect(page.url(), 'путь несёт только урок (интерим-дефолт /neuron до 04-06); позиция и режим из URL ушли (R3/D-55)').toMatch(/\/neuron$/)
   await expect(page.getByTestId('toggle-lecture'), 'лекционный режим — toggle без URL, после reload — default').toHaveAttribute(
     'aria-pressed',
     'false',
   )
 })
 
-test('6) #scenario=xor всё ещё загружает XOR: первый шаг по эталону', async ({ page }) => {
+test('6) легаси-хэш #scenario=xor клампится: контент дефолтного урока, URL канонизирован, 404 нет', async ({ page }) => {
   await page.goto('/#scenario=xor')
-  await expect(page.locator('h1'), 'XOR остаётся выбираемым до фазы 3 (OQ4)').toHaveText('XOR: backprop по шагам')
+  await expect(page.locator('h1'), 'легаси-хэш не выбирает носитель — кламп к дефолту (D-55, T-04-02)').toHaveText(
+    'Один нейрон: backprop по шагам',
+  )
+  expect(page.url(), 'URL заменён на канонический путь дефолта — без 404').toMatch(/\/neuron$/)
   await expect(page.getByTestId('step-indicator')).toHaveText('Эпоха 1 · пример 1 · шаг 1')
   await page.getByTestId('btn-next').click()
   const panel = await page.getByTestId('step-panel').textContent()
-  expect(panel, 'эталонное число XOR-движка (display-минус U+2212) — регрессия не тронута').toContain(formatKey(etalonOutput(0)))
+  expect(panel, 'первый шаг дефолтного урока — пин ETALON_NEURON_SAMPLE_1').toContain(formatKey(neuronOut(0)))
 })
 
 test('7) UX-02: ArrowRight исполняет шаг вперёд (шаг 1 → 2)', async ({ page }) => {
@@ -708,4 +718,21 @@ test('20) точки 1/3: travel-гало ленты совпадает с ак�
     Math.abs((ringBox.x + ringBox.width / 2) - (anchorBox.x + anchorBox.width / 2)),
     'кольцо обводки центрировано на якоре группы',
   ).toBeLessThanOrEqual(2)
+})
+
+test('21) урок 1 по прямой ссылке /lesson-1-line: h1 имени урока, первый «Шаг» — числа движка', async ({ page }) => {
+  await page.goto('/lesson-1-line')
+  await expect(page.locator('h1'), 'прямая ссылка-путь открывает урок 1 без регистрации (DOCS-04)').toHaveText(
+    'Урок 1 · Прямая: y = 2x + 10',
+  )
+  expect(page.url(), 'валидный слаг каноничен — replaceState не срабатывает').toMatch(/\/lesson-1-line$/)
+  await expect(page.getByTestId('step-indicator')).toHaveText('Эпоха 1 · пример 1 · шаг 1')
+  await page.getByTestId('btn-next').click()
+  await expect(page.getByTestId('step-indicator')).toHaveText('Эпоха 1 · пример 1 · шаг 2')
+  const panel = await page.getByTestId('step-panel').textContent()
+  // пин эталон-константы (02-09, межраннеровый мостик): z = W·x = 1·(−4) = −4
+  expect(panel, 'matvec первого шага: пин ETALON_LESSON1_SAMPLE_1 (display-минус U+2212)').toMatch(
+    new RegExp(`z\\s*=\\s*${esc(formatKey(lesson1Out(0)))}`),
+  )
+  expect(panel).not.toContain('NaN')
 })
