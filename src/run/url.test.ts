@@ -14,7 +14,7 @@ import { DEFAULT_LESSON, isLegacyHash, LEGACY_SLUGS, LESSON_SLUGS, parsePath, to
 
 describe('url: белый список слагов и клампинг (D-55)', () => {
   it('каждый слаг LESSON_SLUGS → сам себя, без redirect', () => {
-    expect([...LESSON_SLUGS]).toEqual(['lesson-1-line'])
+    expect([...LESSON_SLUGS]).toEqual(['lesson-1-line', 'lesson-2-plane'])
     for (const slug of LESSON_SLUGS) {
       expect(parsePath(`/${slug}`)).toEqual({ lesson: slug, redirect: false })
     }
@@ -33,8 +33,8 @@ describe('url: белый список слагов и клампинг (D-55)',
     expect(parsePath('/foo')).toEqual({ lesson: DEFAULT_LESSON, redirect: true })
   })
 
-  it("'/lesson-2-plane' → интерим-кламп к дефолту (слаг придёт со спеком в 04-02)", () => {
-    expect(parsePath('/lesson-2-plane')).toEqual({ lesson: DEFAULT_LESSON, redirect: true })
+  it("'/lesson-2-plane' → резолвится (спек и слаг пришли вместе, 04-02)", () => {
+    expect(parsePath('/lesson-2-plane')).toEqual({ lesson: 'lesson-2-plane', redirect: false })
   })
 
   it('трейлинг-слэш не матчится: сравнение литеральное, без нормализации', () => {

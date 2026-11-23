@@ -259,24 +259,24 @@ describe('LESSON2_SCENARIO: правило первого шага и учебн
   })
 
   it('учебный момент (0, 0) внутри эпохи: нулевой вход — веса не двигаются (∂L/∂W = 0)', () => {
-    const model = buildModel(LESSON2_SCENARIO)
+    const lesson2Model = buildModel(LESSON2_SCENARIO)
     const first = LESSON2_SCENARIO.samples[0]!
-    const c1 = new SampleCursor(model, first.x, first.y, LESSON2_SCENARIO.lr)
+    const c1 = new SampleCursor(lesson2Model, first.x, first.y, LESSON2_SCENARIO.lr)
     while (!c1.done) c1.advance() // сэмпл 1 завершён (веса обновлены)
     const zero = LESSON2_SCENARIO.samples[1]! // (0, 0) — второй сэмпл эпохи
-    const c2 = new SampleCursor(model, zero.x, zero.y, LESSON2_SCENARIO.lr)
+    const c2 = new SampleCursor(lesson2Model, zero.x, zero.y, LESSON2_SCENARIO.lr)
     for (let k = 0; k <= 6; k++) c2.advance() // …affine-grad (7-я оп сэмпла)
-    expect(Math.abs(model.weights[0]!.grad![0]!), '∂L/∂w₁ = ∂L/∂z · x₁ = ∂L/∂z · 0').toBe(0)
-    expect(Math.abs(model.weights[0]!.grad![1]!), '∂L/∂w₂ = ∂L/∂z · x₂ = ∂L/∂z · 0').toBe(0)
-    expect(model.biases[0]!.grad![0]!, 'биас всё же шагает').not.toBe(0)
+    expect(Math.abs(lesson2Model.weights[0]!.grad![0]!), '∂L/∂w₁ = ∂L/∂z · x₁ = ∂L/∂z · 0').toBe(0)
+    expect(Math.abs(lesson2Model.weights[0]!.grad![1]!), '∂L/∂w₂ = ∂L/∂z · x₂ = ∂L/∂z · 0').toBe(0)
+    expect(lesson2Model.biases[0]!.grad![0]!, 'биас всё же шагает').not.toBe(0)
   })
 
   it('сходимость: средний MSE 12-й эпохи < 0.01 (lr = 0.03, веса → точно (10, 1, 0))', () => {
-    const model = buildModel(LESSON2_SCENARIO)
+    const lesson2Model = buildModel(LESSON2_SCENARIO)
     const epochMse = (): number => {
       const losses: number[] = []
       for (const s of LESSON2_SCENARIO.samples) {
-        const c = new SampleCursor(model, s.x, s.y, LESSON2_SCENARIO.lr)
+        const c = new SampleCursor(lesson2Model, s.x, s.y, LESSON2_SCENARIO.lr)
         while (!c.done) c.advance()
         losses.push(c.tensors.L!.data[0]!)
       }

@@ -16,7 +16,7 @@
 /** Слаги уроков в пути — ТОЛЬКО те, чей спек уже в реестре (инвариант
  *  round-trip в url.test.ts: слаг без спека в кортеже запрещён; 04-02
  *  докладывает lesson-2-plane/lesson-3-spiral вместе со спеками). */
-export const LESSON_SLUGS = ['lesson-1-line'] as const
+export const LESSON_SLUGS = ['lesson-1-line', 'lesson-2-plane'] as const
 export type LessonSlug = (typeof LESSON_SLUGS)[number]
 
 /** Легаси-слаги хэш-эпохи #scenario= — живут до 04-06 (D-54). */
