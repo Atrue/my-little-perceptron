@@ -4,6 +4,7 @@ import { activeScenario, netShapeOf } from '../../run/scenario'
 import { isLegacyHash, parsePath, toPath } from '../../run/url'
 import type { Phase } from '../../tensor'
 import { MotionConfig } from 'motion/react'
+import { Router } from 'wouter'
 import { ComputationGraph } from '../graph/ComputationGraph'
 import { EpochSummary } from '../epoch/EpochSummary'
 import { ExamplesPanel } from '../dataset/ExamplesPanel'
@@ -25,6 +26,9 @@ import { StepperBand } from '../stepper/StepperBand'
  * правая колонка 4 («Результат» текущего примера + панель операции);
  * md — 2 колонки, mobile — одна. Статус-бар 48px: слева индикатор позиции,
  * справа hotkeys (LOSS/LR ушли в «Результат», пункт 8 UAT).
+ * Корень обёрнут в <Router> wouter@3.13.0 — библиотека локации (D-56):
+ * hook-подписки/навигация строятся на ней (04-04); init-канонизация URL —
+ * наша синхронная до первого рендера (wouter читает уже канонический URL).
  *
  * Транспорт в шапке: primary «Шаг» всегда в зоне досягаемости (удобство,
  * redesign); панель операции — уровень иерархии DOCS-02; на границе эпохи
@@ -73,8 +77,9 @@ export function App() {
   const phaseVar = PHASE_COLOR_VAR[phase]
 
   return (
-    <MotionConfig reducedMotion="user">
-      <div className={`flex min-h-screen flex-col bg-background font-sans text-on-surface xl:h-screen${mode === 'lecture' ? ' lecture' : ''}`}>
+    <Router>
+      <MotionConfig reducedMotion="user">
+        <div className={`flex min-h-screen flex-col bg-background font-sans text-on-surface xl:h-screen${mode === 'lecture' ? ' lecture' : ''}`}>
       <header className="flex shrink-0 flex-wrap items-center gap-x-4 gap-y-2 border-b border-outline-variant px-4 py-2 xl:h-14">
         <h1 className="app-heading mr-auto min-w-0 shrink truncate">{activeScenario().title}</h1>
         <span
@@ -195,6 +200,7 @@ export function App() {
         </span>
       </footer>
     </div>
-    </MotionConfig>
+      </MotionConfig>
+    </Router>
   )
 }
