@@ -1,7 +1,7 @@
 import { run } from '../../run/run'
 import { useRunSlice } from '../../run/useRunSlice'
 import { activeScenario, netShapeOf } from '../../run/scenario'
-import { parseHash, toHash } from '../../run/url'
+import { isLegacyHash, parsePath, toPath } from '../../run/url'
 import type { Phase } from '../../tensor'
 import { MotionConfig } from 'motion/react'
 import { ComputationGraph } from '../graph/ComputationGraph'
@@ -32,8 +32,10 @@ import { StepperBand } from '../stepper/StepperBand'
  * Слоты фиксированы (проекторная стабильность); лекционный режим — класс
  * .lecture на корне (CSS-переменные).
  *
- * URL (R3): hash инициализируется до первого рендера и несёт только сценарий;
- * невалидное значение клампится к дефолту через history.replaceState.
+ * URL (R3/D-55): путь /lesson-N-slug несёт только урок; корень, невалидное
+ * и легаси-хэш клампятся к дефолту через history.replaceState до первого
+ * рендера (роутинг — wouter@3.13.0 как библиотека локации; контракт и кламп
+ * — наш модуль url.ts).
  */
 
 const PHASE_LABEL: Record<Phase, string> = {
@@ -50,11 +52,13 @@ const PHASE_COLOR_VAR: Record<Phase, string> = {
   update: '--color-phase-upd',
 }
 
-// URL-state (R3): hash читается при старте — модуль исполняется раньше
-// createRoot; невалидный hash нормализуется к дефолтному сценарию.
-const initialScenario = parseHash(window.location.hash).scenario
-if (window.location.hash !== toHash(initialScenario)) {
-  window.history.replaceState(null, '', toHash(initialScenario))
+// URL-канонизация путей (R3/D-55): pathname+hash читаются при старте — модуль
+// исполняется раньше createRoot; корень/невалидное/легаси-хэш (#scenario=…,
+// isLegacyHash) и прочий хэш клампятся к дефолту через history.replaceState
+// ДО первого рендера — тот же синхронный init, что был у хэша.
+const initialPath = parsePath(window.location.pathname)
+if (initialPath.redirect || isLegacyHash(window.location.hash) || window.location.hash !== '') {
+  window.history.replaceState(null, '', toPath(initialPath.lesson))
 }
 
 export function App() {

@@ -1,34 +1,81 @@
 import { describe, expect, it } from 'vitest'
-import { DEFAULT_SCENARIO, parseHash, toHash } from './url'
+import { SCENARIO_IDS, activateScenario, activeScenario } from './scenario'
+import { DEFAULT_LESSON, isLegacyHash, LEGACY_SLUGS, LESSON_SLUGS, parsePath, toPath } from './url'
 
 /**
- * URL-state (R3, D-31): hash несёт ТОЛЬКО сценарий; дефолт — первый урок
- * «один нейрон» (#scenario=neuron — входная дверь MVP R1), xor остаётся
- * выбираемым до фазы 3. Невалидное/чужое значение клампится к дефолту
- * (threat T-01.1-01); parseHash никогда не бросает.
+ * URL-контракт урока (D-55, фаза 4): путь /lesson-N-slug несёт ТОЛЬКО урок;
+ * корень/пусто/невалидное клампится к дефолту (T-04-01: парсер никогда не
+ * бросает, сравнение литеральное — без нормализации/декодирования);
+ * легаси-хэш #scenario= распознаётся и клампится без 404 (T-01.1-01,
+ * преемственность). Интерим: DEFAULT_LESSON = neuron до 04-06;
+ * '/lesson-2-plane' клампится до 04-02 — слаг и спек приходят вместе
+ * (инвариант round-trip ниже краснеет при их рассинхроне).
  */
 
-describe('url: белый список сценариев и клампинг', () => {
-  it('#scenario=neuron → neuron (дефолтный первый урок)', () => {
-    expect(parseHash('#scenario=neuron')).toEqual({ scenario: 'neuron' })
+describe('url: белый список слагов и клампинг (D-55)', () => {
+  it('каждый слаг LESSON_SLUGS → сам себя, без redirect', () => {
+    expect([...LESSON_SLUGS]).toEqual(['lesson-1-line'])
+    for (const slug of LESSON_SLUGS) {
+      expect(parsePath(`/${slug}`)).toEqual({ lesson: slug, redirect: false })
+    }
   })
 
-  it('#scenario=xor → xor (прототип остаётся выбираемым)', () => {
-    expect(parseHash('#scenario=xor')).toEqual({ scenario: 'xor' })
+  it("'/' → дефолт с redirect (канонизация корня до первого рендера)", () => {
+    expect(parsePath('/')).toEqual({ lesson: DEFAULT_LESSON, redirect: true })
+    expect(DEFAULT_LESSON).toBe('neuron')
   })
 
-  it('пустой hash → дефолт neuron', () => {
-    expect(parseHash('#')).toEqual({ scenario: DEFAULT_SCENARIO })
-    expect(DEFAULT_SCENARIO).toBe('neuron')
+  it("'' → дефолт с redirect", () => {
+    expect(parsePath('')).toEqual({ lesson: DEFAULT_LESSON, redirect: true })
   })
 
-  it('невалидный сценарий клампится к дефолту (T-01.1-01)', () => {
-    expect(parseHash('#scenario=bogus').scenario).toBe('neuron')
-    expect(parseHash('#scenario=neuron;drop').scenario).toBe('neuron')
+  it("'/foo' → кламп к дефолту без 404", () => {
+    expect(parsePath('/foo')).toEqual({ lesson: DEFAULT_LESSON, redirect: true })
   })
 
-  it('toHash — каноническая сериализация', () => {
-    expect(toHash('neuron')).toBe('#scenario=neuron')
-    expect(toHash('xor')).toBe('#scenario=xor')
+  it("'/lesson-2-plane' → интерим-кламп к дефолту (слаг придёт со спеком в 04-02)", () => {
+    expect(parsePath('/lesson-2-plane')).toEqual({ lesson: DEFAULT_LESSON, redirect: true })
+  })
+
+  it('трейлинг-слэш не матчится: сравнение литеральное, без нормализации', () => {
+    expect(parsePath('/lesson-1-line/')).toEqual({ lesson: DEFAULT_LESSON, redirect: true })
+    expect(parsePath('//lesson-1-line')).toEqual({ lesson: DEFAULT_LESSON, redirect: true })
+  })
+
+  it('инъекции и кодирование клампятся к дефолту (T-04-01)', () => {
+    expect(parsePath('/lesson-1-<script>')).toEqual({ lesson: DEFAULT_LESSON, redirect: true })
+    expect(parsePath('/lesson-1-line?x=1').lesson).toBe(DEFAULT_LESSON)
+    expect(parsePath('/%6Cesson-1-line').lesson).toBe(DEFAULT_LESSON)
+  })
+
+  it('toPath — каноническая сериализация (только слаг)', () => {
+    expect(toPath('lesson-1-line')).toBe('/lesson-1-line')
+    expect(toPath('neuron')).toBe('/neuron')
+  })
+
+  it('легаси-хэш: isLegacyHash распознаёт #scenario=…, чужой/пустой хэш — нет', () => {
+    expect(isLegacyHash('#scenario=xor')).toBe(true)
+    expect(isLegacyHash('#scenario=neuron')).toBe(true)
+    expect(isLegacyHash('#scenario=bogus')).toBe(true)
+    expect(isLegacyHash('#')).toBe(false)
+    expect(isLegacyHash('')).toBe(false)
+    expect(isLegacyHash('#foo')).toBe(false)
+  })
+})
+
+describe('url ↔ реестр: инвариант-компаньон (assumption-delta 04)', () => {
+  it('каждый слаг LESSON_SLUGS ∪ LEGACY_SLUGS резолвится реестром в спек с совпадающим id', () => {
+    for (const slug of [...LESSON_SLUGS, ...LEGACY_SLUGS]) {
+      activateScenario(slug)
+      expect(activeScenario().id, `слаг ${slug} → спек с тем же id`).toBe(slug)
+    }
+  })
+
+  it('обратно: каждый спек реестра имеет слаг в кортежах url (спека без слага нет)', () => {
+    const union = new Set<string>([...LESSON_SLUGS, ...LEGACY_SLUGS])
+    expect(SCENARIO_IDS.length, 'реестр не пуст').toBeGreaterThan(0)
+    for (const id of SCENARIO_IDS) {
+      expect(union.has(id), `id реестра «${id}» есть в белом списке url`).toBe(true)
+    }
   })
 })

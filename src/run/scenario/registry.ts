@@ -16,6 +16,9 @@ const SCENARIOS: Readonly<Record<string, ScenarioModel>> = {
   'lesson-1-line': LESSON1_SCENARIO,
 }
 
+/** Белый список id реестра (инвариант round-trip слаг ↔ спек, url.test.ts). */
+export const SCENARIO_IDS: readonly string[] = Object.keys(SCENARIOS)
+
 /** Спец по id из белого списка url (невалидное клампится к дефолту). */
 function scenarioById(id: string): ScenarioModel {
   return SCENARIOS[id] ?? NEURON_SCENARIO
