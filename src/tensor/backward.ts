@@ -5,7 +5,7 @@
  * из index.ts.
  */
 
-import { bceGradP, matvecGradW, matvecGradX, sigmoidBackwardFromOutput, tanhBackwardFromOutput } from './ops'
+import { bceGradP, matvecGradW, matvecGradX, mseGradP, sigmoidBackwardFromOutput, tanhBackwardFromOutput } from './ops'
 import type { BackwardPlan, Tensor } from './tensor'
 
 /** Аккумуляция градиента на месте: t.grad += delta (ленивая аллокация).
@@ -41,5 +41,14 @@ export function runBackwardPlan(plan: BackwardPlan, out: Tensor): void {
       return
     case 'bce':
       accumulate(plan.p, bceGradP(plan.p.data, plan.t.data))
+      return
+    case 'mse':
+      // порядок p → t как у bce (бит-идентичность, Pitfall 2 NFR-02)
+      accumulate(plan.p, mseGradP(plan.p.data, plan.t.data))
+      return
+    case 'identity':
+      // проходная активация (D-51): ∂L/∂z = ∂L/∂ŷ
+      accumulate(plan.z, out.grad)
+      return
   }
 }

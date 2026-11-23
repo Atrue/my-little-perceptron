@@ -77,14 +77,17 @@ export class SampleCursor {
       case 'add':
         t.zPost[w.layer] = t.zPre[w.layer]!.add(this.model.biases[w.layer]!)
         break
-      case 'activate':
-        t.h[w.layer] = w.activation === 'tanh' ? t.zPost[w.layer]!.tanh() : t.zPost[w.layer]!.sigmoid()
+      case 'activate': {
+        const act = w.activation
+        t.h[w.layer] = act === 'tanh' ? t.zPost[w.layer]!.tanh() : act === 'sigmoid' ? t.zPost[w.layer]!.sigmoid() : t.zPost[w.layer]!.identity()
         break
+      }
       case 'loss':
-        t.L = F.bce(t.h[K - 1]!, this.y)
+        // диспетчеризация по лоссу спека (D-51): bce — классификация, mse — регрессия
+        t.L = this.model.loss.kind === 'mse' ? F.mse(t.h[K - 1]!, this.y) : F.bce(t.h[K - 1]!, this.y)
         break
-      case 'bce-grad': {
-        // старт backward: сеем ∂L/∂L = 1 и исполняем обратное замыкание bce
+      case 'loss-grad': {
+        // старт backward: сеем ∂L/∂L = 1 и исполняем обратный план лосса (bce|mse)
         const L = t.L!
         L.grad = new Float64Array(1)
         L.grad[0] = 1
