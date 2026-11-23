@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { buildModel, SampleCursor } from '../../tensor'
-import { NEURON_SCENARIO } from './index'
+import { LESSON1_SCENARIO, NEURON_SCENARIO } from './index'
 
 /**
  * Правило первого шага (Pitfall 6, D-31): стартовые константы нейрон-сценария
@@ -97,5 +97,94 @@ describe('NEURON_SCENARIO: правило стартовых весов перв
       if (r.correct.every(Boolean)) return
     }
     throw new Error('точность AND не достигла 100% за 10 эпох')
+  })
+})
+
+describe('LESSON1_SCENARIO: состав (D-51/D-53, константы план-ревью 2026-11-20)', () => {
+  it('id lesson-1-line; 1 вход → 1 нейрон identity; MSE; lr = 0.02; веса w1=[[1]], b1=[5]', () => {
+    expect(LESSON1_SCENARIO.id).toBe('lesson-1-line')
+    expect(LESSON1_SCENARIO.net).toEqual([{ inputs: 1, units: 1, activation: 'identity' }])
+    expect(LESSON1_SCENARIO.loss).toEqual({ kind: 'mse' })
+    expect(LESSON1_SCENARIO.lr).toBe(0.02)
+    expect(LESSON1_SCENARIO.startWeights).toEqual({ w1: [[1]], b1: [5] })
+  })
+
+  it('датасет: 10 примеров x ∈ {−4…5} → y = 2x+10 без шума; первый [−4] → 2 (эталонный сэмпл)', () => {
+    expect(LESSON1_SCENARIO.samples).toHaveLength(10)
+    expect(LESSON1_SCENARIO.samples[0]).toEqual({ x: [-4], y: 2 })
+    for (const s of LESSON1_SCENARIO.samples) {
+      expect(s.y, `y(${s.x[0]}) = 2x+10`).toBe(2 * s.x[0]! + 10)
+    }
+  })
+
+  it('8 операций walkthrough: matvec/add/identity/mse/mse-grad/identity-grad/affine-grad/sgd; формулы/нарративы RU непустые', () => {
+    expect(LESSON1_SCENARIO.ops).toHaveLength(8)
+    expect(LESSON1_SCENARIO.ops.map((o) => o.op)).toEqual([
+      'matvec',
+      'add',
+      'identity',
+      'mse',
+      'mse-grad',
+      'identity-grad',
+      'affine-grad',
+      'sgd',
+    ])
+    for (const o of LESSON1_SCENARIO.ops) {
+      expect(o.formula.trim().length, `формула ${o.op}`).toBeGreaterThan(0)
+      expect(o.narrative.trim().length, `нарратив ${o.op}`).toBeGreaterThan(0)
+    }
+  })
+})
+
+describe('LESSON1_SCENARIO: правило первого шага (эмпирика ресёрча — ДО съёма эталон-констант, 02-09)', () => {
+  /** Курсор сэмпла 1 урока 1 на свежей модели, исполнено ops операций. */
+  function lesson1Cursor(ops: number): { model: ReturnType<typeof buildModel>; cursor: SampleCursor } {
+    const fresh = buildModel(LESSON1_SCENARIO)
+    const sample = LESSON1_SCENARIO.samples[0]!
+    const cursor = new SampleCursor(fresh, sample.x, sample.y, LESSON1_SCENARIO.lr)
+    for (let k = 0; k < ops; k++) cursor.advance()
+    return { model: fresh, cursor }
+  }
+
+  it('первый шаг читаемый: z = −4, ŷ = 1 (не NaN), L = 1 — однозначные числа урока 1', () => {
+    const { cursor } = lesson1Cursor(1)
+    expect(cursor.tensors.zPre[0]!.data[0]!, 'z = W·x = 1·(−4)').toBe(-4)
+    const step2 = lesson1Cursor(2)
+    expect(step2.cursor.tensors.zPost[0]!.data[0]!, 'z + b = −4 + 5').toBe(1)
+    const step3 = lesson1Cursor(3)
+    const yhat = step3.cursor.tensors.h[0]!.data[0]!
+    expect(Number.isNaN(yhat), 'ŷ₀ не NaN').toBe(false)
+    expect(yhat, 'identity: ŷ = z').toBe(1)
+    const step4 = lesson1Cursor(4)
+    expect(step4.cursor.tensors.L!.data[0]!, 'L = (1 − 2)²').toBe(1)
+  })
+
+  it('градиенты первого шага: ∂L/∂ŷ = −2, ∂L/∂W = +8, ∂L/∂b = −2 (знаки разнообразны)', () => {
+    const { cursor } = lesson1Cursor(5)
+    expect(cursor.tensors.h[0]!.grad![0]!, '∂L/∂ŷ = 2(ŷ−y)').toBe(-2)
+    const done = lesson1Cursor(7)
+    expect(done.model.weights[0]!.grad![0]!, '∂L/∂W = ∂L/∂z · x = −2·(−4)').toBe(8)
+    expect(done.model.biases[0]!.grad![0]!, '∂L/∂b = ∂L/∂z').toBe(-2)
+  })
+
+  it('сходимость: средний MSE эпохи 8 ниже эпохи 1 (данные эмперики: < 0.01 к 11-й)', () => {
+    const lesson1Model = buildModel(LESSON1_SCENARIO)
+    const epochLoss = (): number[] => {
+      const losses: number[] = []
+      for (const s of LESSON1_SCENARIO.samples) {
+        const c = new SampleCursor(lesson1Model, s.x, s.y, LESSON1_SCENARIO.lr)
+        while (!c.done) c.advance()
+        losses.push(c.tensors.L!.data[0]!)
+      }
+      return losses
+    }
+    const avg = (xs: number[]): number => xs.reduce((a, b) => a + b, 0) / xs.length
+    const first = epochLoss()
+    for (let e = 2; e <= 8; e++) {
+      const losses = epochLoss()
+      if (e === 8) {
+        expect(avg(losses), 'MSE 8-й эпохи ниже 1-й').toBeLessThan(avg(first))
+      }
+    }
   })
 })
