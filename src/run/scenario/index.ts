@@ -6,6 +6,7 @@
  */
 export { NEURON_SCENARIO } from './neuron'
 export { LESSON1_SCENARIO } from './lesson1'
+export { LESSON2_SCENARIO } from './lesson2'
 export { activateScenario, activeScenario, netShapeOf, SCENARIO_IDS } from './registry'
 export type {
   FormulaSeg,

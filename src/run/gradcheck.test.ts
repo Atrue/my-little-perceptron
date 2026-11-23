@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { LESSON1_SCENARIO, NEURON_SCENARIO, type ScenarioModel } from './scenario'
+import { LESSON1_SCENARIO, LESSON2_SCENARIO, NEURON_SCENARIO, type ScenarioModel } from './scenario'
 import { flatWeights } from './stepRecords'
 import { buildModel, SampleCursor, type ModelSpec } from '../tensor'
 
@@ -66,6 +66,7 @@ function analyticGrads(spec: ScenarioModel): { analytic: number[]; orig: number[
 const CASES: readonly { spec: ScenarioModel; label: string; params: number }[] = [
   { spec: NEURON_SCENARIO, label: 'один нейрон, сэмпл 1', params: 3 },
   { spec: LESSON1_SCENARIO, label: 'урок 1 «2x+10» (mse + identity), сэмпл 1', params: 2 },
+  { spec: LESSON2_SCENARIO, label: 'урок 2 «10x+y» (mse + identity, 2 входа), сэмпл 1', params: 3 },
 ]
 
 for (const { spec, label, params } of CASES) {
