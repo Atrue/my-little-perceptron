@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { buildStepRecord } from './stepRecords'
-import { NEURON_SCENARIO, XOR_SCENARIO, XOR_START_WEIGHTS, type ScenarioModel } from './scenario'
+import { LESSON1_SCENARIO, NEURON_SCENARIO, XOR_SCENARIO, XOR_START_WEIGHTS, type ScenarioModel } from './scenario'
 import { buildModel, SampleCursor, type StepRecord, type TensorValues } from '../tensor'
 import { ETALON_SAMPLE_1 } from './etalon-constants'
 
@@ -108,6 +108,31 @@ describe('инварианты сценария «один нейрон» (D-31)
   it('детерминизм: два независимых прогона идентичны', () => {
     const first = runEpochOf(NEURON_SCENARIO, false)
     const second = runEpochOf(NEURON_SCENARIO, false)
+    for (let p = 0; p < first.weights.length; p++) {
+      expect(first.weights[p]!, `прогон 1 vs 2, параметр #${String(p)}`).toEqual(second.weights[p])
+    }
+    expect(first.losses).toEqual(second.losses)
+  })
+})
+
+describe('инварианты урока 1 «2x+10» (D-51: identity + MSE)', () => {
+  it('«пошагово = fast-forward» бит-в-бит: веса и лосс-точки эпохи идентичны (10 сэмплов × 8 оп)', () => {
+    const stepwise = runEpochOf(LESSON1_SCENARIO, true)
+    const batch = runEpochOf(LESSON1_SCENARIO, false)
+    expect(stepwise.weights).toHaveLength(batch.weights.length)
+    for (let p = 0; p < batch.weights.length; p++) {
+      expect(stepwise.weights[p]!, `параметр #${String(p)} идентичен бит-в-бит`).toEqual(batch.weights[p])
+    }
+    expect(stepwise.losses).toEqual(batch.losses)
+    expect(stepwise.losses).toHaveLength(LESSON1_SCENARIO.samples.length)
+    expect(stepwise.records, '10 сэмплов × 8 оп = 80 записей').toHaveLength(
+      LESSON1_SCENARIO.samples.length * LESSON1_SCENARIO.ops.length,
+    )
+  })
+
+  it('детерминизм: два независимых прогона идентичны', () => {
+    const first = runEpochOf(LESSON1_SCENARIO, false)
+    const second = runEpochOf(LESSON1_SCENARIO, false)
     for (let p = 0; p < first.weights.length; p++) {
       expect(first.weights[p]!, `прогон 1 vs 2, параметр #${String(p)}`).toEqual(second.weights[p])
     }

@@ -1,8 +1,8 @@
 import { describe, expect, it } from 'vitest'
 import { buildStepRecord } from './stepRecords'
-import { NEURON_SCENARIO, XOR_SCENARIO, type ScenarioModel } from './scenario'
+import { LESSON1_SCENARIO, NEURON_SCENARIO, XOR_SCENARIO, type ScenarioModel } from './scenario'
 import { buildModel, SampleCursor, type StepRecord, type TensorValues } from '../tensor'
-import { ETALON_NEURON_SAMPLE_1, ETALON_SAMPLE_1, type EtalonStep } from './etalon-constants'
+import { ETALON_LESSON1_SAMPLE_1, ETALON_NEURON_SAMPLE_1, ETALON_SAMPLE_1, type EtalonStep } from './etalon-constants'
 
 /**
  * Эталон-мостик (NFR-02): живой тензорный движок воспроизводит контрольные
@@ -10,7 +10,8 @@ import { ETALON_NEURON_SAMPLE_1, ETALON_SAMPLE_1, type EtalonStep } from './etal
  * rel ≤ 1e-6 (abs-пол 1e-12); формулы и нарративы совпадают строкой.
  * Запись шагов идёт тем же buildStepRecord, что рендерит UI. XOR —
  * регрессия движка (константы фазы 01.1); neuron — константы 02-09,
- * перекрёстно проверенные gradcheck ДО фиксации.
+ * перекрёстно проверенные gradcheck ДО фиксации; урок 1 «2x+10» —
+ * константы фазы 4 (D-51: identity + MSE, процесс 02-09).
  */
 
 const REL_TOL = 1e-6
@@ -72,5 +73,9 @@ describe('эталон-мостик: движок ↔ контрольные к�
 
   it('neuron: 8 операций; формулы/нарративы строкой, outputs/grads rel ≤ 1e-6', () => {
     expectEtalonMatch(NEURON_SCENARIO, ETALON_NEURON_SAMPLE_1, 'neuron')
+  })
+
+  it('урок 1 «2x+10» (identity + MSE, D-51): 8 операций; формулы/нарративы строкой, outputs/grads rel ≤ 1e-6', () => {
+    expectEtalonMatch(LESSON1_SCENARIO, ETALON_LESSON1_SAMPLE_1, 'урок 1')
   })
 })
