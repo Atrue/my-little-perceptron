@@ -5,6 +5,7 @@
  * реестра (внешних потребителей нет, аудит ревью 02-11).
  */
 
+import { LESSON1_SCENARIO } from './lesson1'
 import { NEURON_SCENARIO } from './neuron'
 import type { ScenarioModel } from './types'
 import { XOR_SCENARIO } from './xor'
@@ -12,6 +13,7 @@ import { XOR_SCENARIO } from './xor'
 const SCENARIOS: Readonly<Record<string, ScenarioModel>> = {
   neuron: NEURON_SCENARIO,
   xor: XOR_SCENARIO,
+  'lesson-1-line': LESSON1_SCENARIO,
 }
 
 /** Спец по id из белого списка url (невалидное клампится к дефолту). */
