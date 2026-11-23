@@ -6,7 +6,8 @@
 ## Политика прогона
 
 - **Forward-only (R3):** «шаг назад» не существует; reload = честный сброс;
-  URL несёт только `#scenario=`.
+  URL несёт только урок — путь `/lesson-N-slug` (D-55; легаси `#scenario=`
+  клампится к дефолту без 404).
 - **Эпохи бесконечны:** после последней операции эпохи открывается экран
   завершения эпохи; продолжение — следующая эпоха (счётчик +1).
 - **Fast-forward:** `runEpoch()` исполняет остаток эпохи пакетно тем же кодом
@@ -24,14 +25,14 @@
 
 | Модуль | Экспорт | Назначение |
 |---|---|---|
-| `run.ts` | `run` | единственный синглтон прогона (реактивный корень, R4) |
+| `run.ts` | `run`, `getRun`, `swapLesson`, `subscribeRun` | модульный держатель прогона (реактивный корень R4): стабильный фасад делегирует текущему TrainingRun; смена урока = честный сброс (D-59) |
 | `useRunSlice.ts` | `useRunSlice` | селекторный хук поверх `useSyncExternalStore` |
 | `trainingRun.ts` | `TrainingRun` | класс прогона (эпохи/FF/reset/история, Set-listeners) |
 | `stepRecords.ts` | `buildStepRecord`, `currentPhase`, `firstOpValue`, `flatWeights` | снимки операций в StepRecord (связная группа) |
 | `types.ts` | `Mode`, `LinkSelection`, `RunScreen`, `EpochSummaryData`, `Drill`, `SampleRecord`, `StartRecord`, `HistoryRecord`, `isSampleRecord`, `SegmentId` | типы и guard'ы истории сессии; SegmentId живёт в run-слое (D-34) |
-| `url.ts` | hash-парсер | `#scenario=` |
+| `url.ts` | путь-парсер | `LESSON_SLUGS`/`parsePath`/`toPath`/`isLegacyHash`: путь `/lesson-N-slug` несёт только урок, невалидное клампится (D-55) |
 | `etalon-constants.ts` | эталонные константы | plain-TS, 0 импортов (NFR-02) |
-| `scenario/` | `NEURON_SCENARIO`, `XOR_SCENARIO`, `XOR_START_WEIGHTS`, `activeScenario`, `activateScenario`, `netShapeOf`, типы | декларативные модели сценариев: types (14 типов) / bindings (фабрики узлов-рёбер) / xor / neuron / registry (реестр) + баррел; сценарий = файл данных (фаза 3 добавляет MLP-спек файлом) |
+| `scenario/` | `NEURON_SCENARIO`, `XOR_SCENARIO`, `LESSON1_SCENARIO`, `XOR_START_WEIGHTS`, `activeScenario`, `activateScenario`, `netShapeOf`, `SCENARIO_IDS`, типы | декларативные модели сценариев: types / bindings (фабрики узлов-рёбер) / xor / neuron / lesson1 / registry (реестр) + баррел; сценарий = файл данных (интерим neuron/xor до 04-06 — D-54) |
 | `history/` | `seriesOf`, `sessionGeometryOf`, `buildLossChartData`, `linkHistoryOf`, `capLinkHistory`, `WEIGHT_ROWS`, типы | история обучения (UX-05/UX-06): series (серии спека) / session (геометрия сессии) / lossChart (график лосса) / linkHistory (история звена) + баррел; LINK_HISTORY_CAP — внутренняя |
 
 Собственные поля `window.*` для состояния не используются (D-33) — стейт
@@ -43,9 +44,9 @@
 импортом модуля (REPL-строка, не runtime-код):
 
 ```js
-const { run } = await import('/src/run/run.ts')
-run.stepInSample // 1..13
-run.model.W2.data // Float64Array живых весов
+const { getRun } = await import('/src/run/run.ts')
+getRun().stepInSample // 1..8 урока 1
+getRun().model.weights[0].data // Float64Array живых весов
 ```
 
 В продакшен-сборке путь модуля иной — используйте breakpoint на `subscribe`
