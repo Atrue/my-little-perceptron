@@ -1,6 +1,8 @@
 import { describe, expect, it } from 'vitest'
 import { buildModel, SampleCursor } from '../../tensor'
 import { LESSON1_SCENARIO, LESSON2_SCENARIO, NEURON_SCENARIO } from './index'
+import { activateScenario, activeScenario } from './registry'
+import type { ScenarioModel } from './types'
 
 /**
  * Правило первого шага (Pitfall 6, D-31): стартовые константы нейрон-сценария
@@ -289,5 +291,175 @@ describe('LESSON2_SCENARIO: правило первого шага и учебн
       if (e === 12) mse12 = mse
     }
     expect(mse12, 'MSE < 0.01 к 12-й эпохе (эмпирика ресёрча)').toBeLessThan(0.01)
+  })
+})
+
+/**
+ * Спек урока 3 для гейтов ниже. RED-форма (tdd, T-04-07): спека ещё нет —
+ * реестр клампит 'lesson-3-spiral' к neuron, первый же гейт (id) краснеет;
+ * GREEN-коммит спека заменяет резолв на прямой импорт SPIRAL_SCENARIO.
+ * Пороги сходимости — из эмпирики ресёрча (D-52): ослабление только через
+ * разбор и запись в SUMMARY, не молча.
+ */
+function spiralSpec(): ScenarioModel {
+  activateScenario('lesson-3-spiral')
+  const spec = activeScenario()
+  expect(spec.id, 'слаг lesson-3-spiral резолвится спеком (слаг+спек вместе, инвариант 04-01)').toBe('lesson-3-spiral')
+  return spec
+}
+
+describe('SPIRAL_SCENARIO: состав (D-52/D-53, константы апрува 04-01 Task 1 «г»)', () => {
+  it('id lesson-3-spiral; 2-(3-3)-1 tanh/tanh/sigmoid; BCE; lr = 0.3', () => {
+    const spec = spiralSpec()
+    expect(spec.net).toEqual([
+      { inputs: 2, units: 3, activation: 'tanh' },
+      { inputs: 3, units: 3, activation: 'tanh' },
+      { inputs: 3, units: 1, activation: 'sigmoid' },
+    ])
+    expect(spec.loss).toEqual({ kind: 'bce' })
+    expect(spec.lr).toBe(0.3)
+  })
+
+  it('датасет: 50 точек (25+25), интерливинг классов (pos₀, neg₀, …), метки {0,1}, дубликатов нет (Pitfall 3)', () => {
+    const spec = spiralSpec()
+    expect(spec.samples).toHaveLength(50)
+    const ys = spec.samples.map((s) => s.y)
+    expect(ys.filter((y) => y === 1), 'рукав pos').toHaveLength(25)
+    expect(ys.filter((y) => y === 0), 'рукав neg').toHaveLength(25)
+    expect(ys.slice(0, 6), 'соседние сэмплы — разных классов').toEqual([1, 0, 1, 0, 1, 0])
+    const seen = new Set(spec.samples.map((s) => `${s.x[0]!.toPrecision(17)},${s.x[1]!.toPrecision(17)}`))
+    expect(seen.size, 'шум 0.1 разводит начало рукавов (Pitfall 3)').toBe(50)
+  })
+
+  it('18 операций walkthrough (3K+2+2K+1 при K=3); формулы/нарративы RU непустые', () => {
+    const spec = spiralSpec()
+    expect(spec.ops).toHaveLength(18)
+    expect(spec.ops.map((o) => o.op)).toEqual([
+      'matvec',
+      'add',
+      'tanh',
+      'matvec',
+      'add',
+      'tanh',
+      'matvec',
+      'add',
+      'sigmoid',
+      'bce',
+      'bce-grad',
+      'sigmoid-grad',
+      'matvec-grad',
+      'tanh-grad',
+      'matvec-grad',
+      'tanh-grad',
+      'matvec-grad',
+      'sgd',
+    ])
+    for (const o of spec.ops) {
+      expect(o.formula.trim().length, `формула ${o.op}`).toBeGreaterThan(0)
+      expect(o.narrative.trim().length, `нарратив ${o.op}`).toBeGreaterThan(0)
+    }
+  })
+
+  it('граф циклами по слоям: 62 узла, 7 рамок-нейронов «Нейрон 1…7»; члены рамок = параметры + «·»/«+» своего нейрона', () => {
+    const spec = spiralSpec()
+    const r = spec.render
+    expect(r.nodes).toHaveLength(62)
+    expect(r.frames.map((f) => f.title)).toEqual([
+      'Нейрон 1',
+      'Нейрон 2',
+      'Нейрон 3',
+      'Нейрон 4',
+      'Нейрон 5',
+      'Нейрон 6',
+      'Нейрон 7',
+    ])
+    // каждый узел соединён ребром; рёбра без dangling (T-2-10)
+    const known = new Set(r.nodes.map((n) => n.id))
+    const touched = new Set(r.edges.flatMap((e) => [e.from, e.to]))
+    for (const n of r.nodes) {
+      expect(touched.has(n.id), `узел ${n.id} соединён ребром`).toBe(true)
+    }
+    for (const e of r.edges) {
+      expect(known.has(e.from), `ребро from ${e.from} существует`).toBe(true)
+      expect(known.has(e.to), `ребро to ${e.to} существует`).toBe(true)
+    }
+    // члены рамок — параметры + «·»/«+»; значения/активации/входы вне (ревью UAT 2.1)
+    const members = new Set(r.frames.flatMap((f) => f.nodes))
+    for (const n of r.nodes) {
+      const internal = n.role === 'param' || (n.kind === 'op' && (n.label === '·' || n.label === '+'))
+      expect(members.has(n.id), `${n.id} ${internal ? '— внутренний — член рамки' : '— последующее вычисление — вне рамки'}`).toBe(internal)
+    }
+    // группы шагов/звеньев без dangling-ссылок; шагов = ops.length
+    expect(r.stepGroups).toHaveLength(spec.ops.length)
+    for (const [step, ids] of r.stepGroups.entries()) {
+      expect(ids.length, `шаг ${String(step)}: группа непуста`).toBeGreaterThan(0)
+      for (const id of ids) expect(known.has(id), `шаг ${String(step)}: узел ${id} существует`).toBe(true)
+    }
+    for (const seg of r.segments) {
+      expect(seg.nodes.length, `звено ${seg.id}: группа непуста`).toBeGreaterThan(0)
+      for (const id of seg.nodes) expect(known.has(id), `звено ${seg.id}: узел ${id} существует`).toBe(true)
+    }
+  })
+})
+
+describe('SPIRAL_SCENARIO: детерминизм и сходимость (эмпирика ресёрча, D-52)', () => {
+  /** FF-прогон эпох на живом движке: per-sample SGD в порядке спека (1:1 с TrainingRun). */
+  function ffEpochs(spec: ScenarioModel, epochs: number): { losses: number[]; accs: number[]; weights: number[][] } {
+    const ffModel = buildModel(spec)
+    const losses: number[] = []
+    const accs: number[] = []
+    for (let e = 0; e < epochs; e++) {
+      let sum = 0
+      let correct = 0
+      for (const s of spec.samples) {
+        const c = new SampleCursor(ffModel, s.x, s.y, spec.lr)
+        while (!c.done) c.advance()
+        sum += c.tensors.L!.data[0]!
+        const yhat = c.tensors.h[spec.net.length - 1]!.data[0]!
+        if ((yhat >= 0.5) === (s.y >= 0.5)) correct++
+      }
+      losses.push(sum / spec.samples.length)
+      accs.push(correct / spec.samples.length)
+    }
+    return { losses, accs, weights: ffModel.params().map((p) => Array.from(p.data)) }
+  }
+
+  it('ŷ₀ первого сэмпла ∈ [0.3, 0.7] (0.474 по эмпирике — сеть не «уверена» на старте)', () => {
+    const spec = spiralSpec()
+    const spiralModel = buildModel(spec)
+    const s = spec.samples[0]!
+    const c = new SampleCursor(spiralModel, s.x, s.y, spec.lr)
+    for (let k = 0; k <= 3 * spec.net.length; k++) c.advance() // …bce (10-я оп)
+    const yhat = c.tensors.h[spec.net.length - 1]!.data[0]!
+    expect(yhat, `ŷ₀ = ${String(yhat)}`).toBeGreaterThanOrEqual(0.3)
+    expect(yhat, `ŷ₀ = ${String(yhat)}`).toBeLessThanOrEqual(0.7)
+  })
+
+  it('сходимость: в окне 50–150 эпох loss ≤ 0.19 и acc ≥ 95%; эпоха 100 loss < эпохи 1 (видимый прогресс, D-52)', () => {
+    const spec = spiralSpec()
+    const { losses, accs } = ffEpochs(spec, 150)
+    const gateMet = losses.some((l, i) => i >= 49 && l <= 0.19 && accs[i]! >= 0.95)
+    expect(gateMet, 'гейт сходимости эмпирики (пороги из ресёрча, НЕ ослаблены)').toBe(true)
+    expect(losses[99]!, 'эпоха 100 ниже эпохи 1 — прогресс доказан числом').toBeLessThan(losses[0]!)
+  })
+
+  it('детерминизм: FF 600 эпох дважды → бит-идентичные снапшоты лосса и весов', () => {
+    const spec = spiralSpec()
+    const first = ffEpochs(spec, 600)
+    const second = ffEpochs(spec, 600)
+    expect(first.losses, 'лоссы бит-идентичны').toEqual(second.losses)
+    expect(first.weights, 'веса бит-идентичны').toEqual(second.weights)
+  })
+
+  it('NFR-01: FF-эпоха (50 сэмплов × 18 оп = 900 шагов) исполняется < 100 мс с запасом', () => {
+    const spec = spiralSpec()
+    const spiralModel = buildModel(spec)
+    const t0 = performance.now()
+    for (const s of spec.samples) {
+      const c = new SampleCursor(spiralModel, s.x, s.y, spec.lr)
+      while (!c.done) c.advance()
+    }
+    const ms = performance.now() - t0
+    expect(ms, `FF-эпоха ≈ ${ms.toFixed(2)} мс (эмпирика ≈ 0.2 мс)`).toBeLessThan(100)
   })
 })

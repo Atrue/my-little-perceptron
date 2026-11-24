@@ -1,6 +1,15 @@
 import { describe, expect, it } from 'vitest'
 import { buildStepRecord } from './stepRecords'
-import { LESSON1_SCENARIO, LESSON2_SCENARIO, NEURON_SCENARIO, XOR_SCENARIO, XOR_START_WEIGHTS, type ScenarioModel } from './scenario'
+import {
+  activateScenario,
+  activeScenario,
+  LESSON1_SCENARIO,
+  LESSON2_SCENARIO,
+  NEURON_SCENARIO,
+  XOR_SCENARIO,
+  XOR_START_WEIGHTS,
+  type ScenarioModel,
+} from './scenario'
 import { buildModel, SampleCursor, type StepRecord, type TensorValues } from '../tensor'
 import { ETALON_SAMPLE_1 } from './etalon-constants'
 
@@ -158,6 +167,43 @@ describe('инварианты урока 2 «10x+y» (D-51: identity + MSE, 2 �
   it('детерминизм: два независимых прогона идентичны', () => {
     const first = runEpochOf(LESSON2_SCENARIO, false)
     const second = runEpochOf(LESSON2_SCENARIO, false)
+    for (let p = 0; p < first.weights.length; p++) {
+      expect(first.weights[p]!, `прогон 1 vs 2, параметр #${String(p)}`).toEqual(second.weights[p])
+    }
+    expect(first.losses).toEqual(second.losses)
+  })
+})
+
+/**
+ * Спек урока 3 для гейтов ниже. RED-форма (tdd, T-04-07): спека ещё нет —
+ * реестр клампит 'lesson-3-spiral' к neuron, первый же гейт (id) краснеет;
+ * GREEN-коммит спека заменяет резолв на прямой импорт SPIRAL_SCENARIO.
+ */
+function spiralSpec(): ScenarioModel {
+  activateScenario('lesson-3-spiral')
+  const spec = activeScenario()
+  expect(spec.id, 'слаг lesson-3-spiral резолвится спеком').toBe('lesson-3-spiral')
+  return spec
+}
+
+describe('инварианты урока 3 «спираль» (D-52: tanh×2 + sigmoid + BCE)', () => {
+  it('«пошагово = fast-forward» бит-в-бит: веса и лосс-точки эпохи идентичны (50 сэмплов × 18 оп)', () => {
+    const spiral = spiralSpec()
+    const stepwise = runEpochOf(spiral, true)
+    const batch = runEpochOf(spiral, false)
+    expect(stepwise.weights).toHaveLength(batch.weights.length)
+    for (let p = 0; p < batch.weights.length; p++) {
+      expect(stepwise.weights[p]!, `параметр #${String(p)} идентичен бит-в-бит`).toEqual(batch.weights[p])
+    }
+    expect(stepwise.losses).toEqual(batch.losses)
+    expect(stepwise.losses).toHaveLength(spiral.samples.length)
+    expect(stepwise.records, '50 сэмплов × 18 оп = 900 записей').toHaveLength(spiral.samples.length * spiral.ops.length)
+  })
+
+  it('детерминизм: два независимых прогона идентичны', () => {
+    const spiral = spiralSpec()
+    const first = runEpochOf(spiral, false)
+    const second = runEpochOf(spiral, false)
     for (let p = 0; p < first.weights.length; p++) {
       expect(first.weights[p]!, `прогон 1 vs 2, параметр #${String(p)}`).toEqual(second.weights[p])
     }

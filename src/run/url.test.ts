@@ -7,14 +7,14 @@ import { DEFAULT_LESSON, isLegacyHash, LEGACY_SLUGS, LESSON_SLUGS, parsePath, to
  * корень/пусто/невалидное клампится к дефолту (T-04-01: парсер никогда не
  * бросает, сравнение литеральное — без нормализации/декодирования);
  * легаси-хэш #scenario= распознаётся и клампится без 404 (T-01.1-01,
- * преемственность). Интерим: DEFAULT_LESSON = neuron до 04-06;
- * '/lesson-2-plane' клампится до 04-02 — слаг и спек приходят вместе
+ * преемственность). Интерим: DEFAULT_LESSON = neuron до 04-06; LESSON_SLUGS
+ * достиг финальных 3 уроков (04-02) — слаги приходят вместе со спеками
  * (инвариант round-trip ниже краснеет при их рассинхроне).
  */
 
 describe('url: белый список слагов и клампинг (D-55)', () => {
   it('каждый слаг LESSON_SLUGS → сам себя, без redirect', () => {
-    expect([...LESSON_SLUGS]).toEqual(['lesson-1-line', 'lesson-2-plane'])
+    expect([...LESSON_SLUGS]).toEqual(['lesson-1-line', 'lesson-2-plane', 'lesson-3-spiral'])
     for (const slug of LESSON_SLUGS) {
       expect(parsePath(`/${slug}`)).toEqual({ lesson: slug, redirect: false })
     }
@@ -35,6 +35,10 @@ describe('url: белый список слагов и клампинг (D-55)',
 
   it("'/lesson-2-plane' → резолвится (спек и слаг пришли вместе, 04-02)", () => {
     expect(parsePath('/lesson-2-plane')).toEqual({ lesson: 'lesson-2-plane', redirect: false })
+  })
+
+  it("'/lesson-3-spiral' → резолвится (спек и слаг пришли вместе, 04-02; кортеж достигает финальных 3 уроков)", () => {
+    expect(parsePath('/lesson-3-spiral')).toEqual({ lesson: 'lesson-3-spiral', redirect: false })
   })
 
   it('трейлинг-слэш не матчится: сравнение литеральное, без нормализации', () => {
