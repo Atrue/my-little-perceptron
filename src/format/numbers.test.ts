@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { MINUS, exactRepr, formatKey } from './index'
-import { ETALON_SAMPLE_1 } from '../run/etalon-constants'
+import { ETALON_LESSON1_SAMPLE_1 } from '../run/etalon-constants'
 
 /** Все числовые листья контрольных констант walkthrough (NFR-02). */
 function numbersOf(value: unknown): number[] {
@@ -13,6 +13,13 @@ function numbersOf(value: unknown): number[] {
 describe('formatKey — ключевое число (.4g, ≤9 символов)', () => {
   it('0.63842… → «0.6384»', () => {
     expect(formatKey(0.63842)).toBe('0.6384')
+  })
+
+  it('длинные double → 4 значащие цифры (≤9 символов)', () => {
+    expect(formatKey(0.028141387967825185)).toBe('0.02814')
+    expect(formatKey(-0.9228963213252399)).toBe(`${MINUS}0.9229`)
+    expect(formatKey(0.49178148311981634)).toBe('0.4918')
+    expect(formatKey(-0.5082185168801836)).toBe(`${MINUS}0.5082`)
   })
 
   it('|x| < 1e-3 → экспоненциальная форма .3e', () => {
@@ -32,7 +39,8 @@ describe('formatKey — ключевое число (.4g, ≤9 символов)
   })
 
   it('все числа эталон-констант форматируются в ≤9 символов', () => {
-    for (const x of numbersOf(ETALON_SAMPLE_1)) {
+    expect(numbersOf(ETALON_LESSON1_SAMPLE_1).length, 'эталон несёт числа').toBeGreaterThan(0)
+    for (const x of numbersOf(ETALON_LESSON1_SAMPLE_1)) {
       expect(formatKey(x).length).toBeLessThanOrEqual(9)
     }
   })

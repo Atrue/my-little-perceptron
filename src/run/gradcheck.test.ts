@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { LESSON1_SCENARIO, LESSON2_SCENARIO, NEURON_SCENARIO, SPIRAL_SCENARIO, type ScenarioModel } from './scenario'
+import { LESSON1_SCENARIO, LESSON2_SCENARIO, SPIRAL_SCENARIO, type ScenarioModel } from './scenario'
 import { flatWeights } from './stepRecords'
 import { buildModel, SampleCursor, type ModelSpec } from '../tensor'
 
@@ -11,9 +11,9 @@ import { buildModel, SampleCursor, type ModelSpec } from '../tensor'
  * честность против самозамкнутого эталона (снял с движка → сверил движком).
  *
  * Параметризована спеком (walk 3K+2+2K+1, loss-опа LOSS_OP = 3·net.length):
- * neuron (σ+BCE), урок 1 «2x+10» и урок 2 «10x+y» (identity+MSE, D-51) —
- * первый слой; спираль (tanh×2 + sigmoid+BCE, D-52) — отдельным блоком с
- * пертурбацией каждого веса w1..b3 (многослойность).
+ * урок 1 «2x+10» и урок 2 «10x+y» (identity+MSE, D-51) — первый слой; спираль
+ * (tanh×2 + sigmoid+BCE, D-52) — отдельным блоком с пертурбацией каждого веса
+ * w1..b3 (многослойность). Все три урока библиотеки (D-54).
  */
 
 const H = 1e-6
@@ -69,7 +69,6 @@ function analyticGrads(spec: ScenarioModel): { analytic: number[]; orig: number[
 }
 
 const CASES: readonly { spec: ScenarioModel; label: string; params: number }[] = [
-  { spec: NEURON_SCENARIO, label: 'один нейрон, сэмпл 1', params: 3 },
   { spec: LESSON1_SCENARIO, label: 'урок 1 «2x+10» (mse + identity), сэмпл 1', params: 2 },
   { spec: LESSON2_SCENARIO, label: 'урок 2 «10x+y» (mse + identity, 2 входа), сэмпл 1', params: 3 },
 ]

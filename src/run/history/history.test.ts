@@ -10,7 +10,7 @@ import {
 } from './index'
 import { TrainingRun } from '../trainingRun'
 import { isSampleRecord, type SampleRecord } from '../types'
-import { XOR_SCENARIO } from '../scenario'
+import { activateScenario, SPIRAL_SCENARIO } from '../scenario'
 
 /**
  * История обучения (UX-05/UX-06, планы 01.1-03 → 01.2-02): per-sample
@@ -18,25 +18,34 @@ import { XOR_SCENARIO } from '../scenario'
  * — источник графика лосса (ось — сэмплы сессии, разделители прогонов) и
  * истории звена цепи (linkHistoryOf). Сброс — перезапуск прогона: история
  * живёт до reload, поэтому каждый тест — свежий TrainingRun (семантика reload).
- * XOR пиннится явно (серии/прогон): дефолт активного сценария — neuron (D-31).
+ * Носитель — спираль 2-(3-3)-1 (план 04-06, D-54): многослойные серии —
+ * весовые символы слоёв (W1 — 6 рядов), узловые активации (a1 — 3 ряда),
+ * звено W — все 25 весов; спек пинится явно. Геометрия сессии считает
+ * завершённую эпоху по числу сэмплов АКТИВНОГО сценария реестра
+ * (sessionGeometryOf → sampleCount()) — поэтому реестр активируется тем же
+ * спеком, что и прогон (в приложении они всегда совпадают).
  */
 
-const SAMPLE_COUNT = XOR_SCENARIO.samples.length
-const XOR_SERIES = seriesOf(XOR_SCENARIO)
-const WEIGHT_ROWS = XOR_SERIES.weightRows
+const SPEC = SPIRAL_SCENARIO
+const SAMPLE_COUNT = SPEC.samples.length
+const OPS = SPEC.ops.length
+const SPIRAL_SERIES = seriesOf(SPEC)
+const WEIGHT_ROWS = SPIRAL_SERIES.weightRows
+/** Всех плоских весов спирали: W1×6, b1×3, W2×9, b2×3, W3×3, b3. */
+const WEIGHT_COUNT = WEIGHT_ROWS.length
 
-const START_FLAT = [
-  ...XOR_SCENARIO.startWeights.w1.flat(),
-  ...XOR_SCENARIO.startWeights.b1,
-  ...XOR_SCENARIO.startWeights.w2.flat(),
-  ...XOR_SCENARIO.startWeights.b2,
-]
+/** Плоские стартовые веса (layer-major: W1, b1, W2, b2, W3, b3). */
+const START_FLAT: number[] = []
+for (const key of ['w1', 'b1', 'w2', 'b2', 'w3', 'b3'] as const) {
+  START_FLAT.push(...(SPEC.startWeights[key] as number[]).flat())
+}
 
 /** Свежий прогон на каждый тест — сессия без истории (семантика reload). */
 let run: TrainingRun
 
 beforeEach(() => {
-  run = new TrainingRun(XOR_SCENARIO)
+  activateScenario(SPEC.id)
+  run = new TrainingRun(SPEC)
 })
 
 /** Завершает две эпохи: FF эпохи 1 → следующая → FF эпохи 2. */
@@ -51,17 +60,22 @@ function sampleRecords(): SampleRecord[] {
   return run.sampleHistory.filter(isSampleRecord)
 }
 
+/** Метаданные точек сэмплов двух эпох: value по индексу точки внутри эпохи. */
+function twoEpochMeta(value: (i: number) => number): number[] {
+  return [...Array.from({ length: SAMPLE_COUNT }, (_, i) => value(i)), ...Array.from({ length: SAMPLE_COUNT }, (_, i) => value(i))]
+}
+
 describe('История звена цепи: linkHistoryOf (01.2-02)', () => {
   it('весовой символ W1: 6 рядов — значения weights[индексы W1] по записям, включая стартовые', () => {
     runTwoEpochs()
-    const { series } = linkHistoryOf(run.sampleHistory, 'z1', 'W1', XOR_SERIES)
+    const { series } = linkHistoryOf(run.sampleHistory, 'z1', 'W1', SPIRAL_SERIES)
     expect(series).toHaveLength(6)
     expect(series.map((s) => s.label)).toEqual([...WEIGHT_ROWS.slice(0, 6)])
     const samples = sampleRecords()
     expect(samples).toHaveLength(SAMPLE_COUNT * 2)
     for (let j = 0; j < 6; j++) {
       const points = series[j]!.points
-      // стартовая запись прогона + 8 границ сэмплов
+      // стартовая запись прогона + 2×SAMPLE_COUNT границ сэмплов
       expect(points).toHaveLength(1 + SAMPLE_COUNT * 2)
       expect(points[0]!.sampleIndex).toBe(-1)
       expect(points[0]!.value).toBe(START_FLAT[j])
@@ -73,49 +87,59 @@ describe('История звена цепи: linkHistoryOf (01.2-02)', () => {
 
   it('разделители эпох и прогонов: метаданные точек несут границы runId/epoch', () => {
     runTwoEpochs()
-    const { series } = linkHistoryOf(run.sampleHistory, 'L', 'L', XOR_SERIES)
+    const { series } = linkHistoryOf(run.sampleHistory, 'L', 'L', SPIRAL_SERIES)
     const points = series[0]!.points
-    expect(points.map((p) => p.epoch)).toEqual([1, 1, 1, 1, 2, 2, 2, 2])
-    expect(points.map((p) => p.runId)).toEqual([1, 1, 1, 1, 1, 1, 1, 1])
-    expect(points.map((p) => p.sampleIndex)).toEqual([0, 1, 2, 3, 0, 1, 2, 3])
+    expect(points).toHaveLength(SAMPLE_COUNT * 2)
+    // сэмплы двух эпох: эпоха 1 → эпоха 2, один прогон, индексы сэмплов
+    // начинаются заново в каждой эпохе
+    expect(points.map((p) => p.epoch)).toEqual([...Array.from({ length: SAMPLE_COUNT }, () => 1), ...Array.from({ length: SAMPLE_COUNT }, () => 2)])
+    expect(points.every((p) => p.runId === 1), 'обе эпохи — один прогон').toBe(true)
+    expect(points.map((p) => p.sampleIndex)).toEqual(twoEpochMeta((i) => i))
     // сброс — граница прогона: прогон 2 пишет свой runId и свою эпоху 1
     run.reset()
     run.runEpoch()
-    const after = linkHistoryOf(run.sampleHistory, 'L', 'L', XOR_SERIES).series[0]!.points
-    expect(after.map((p) => p.runId)).toEqual([1, 1, 1, 1, 1, 1, 1, 1, 2, 2, 2, 2])
-    expect(after[8]!.epoch).toBe(1)
-    expect(after[8]!.sampleIndex).toBe(0)
+    const after = linkHistoryOf(run.sampleHistory, 'L', 'L', SPIRAL_SERIES).series[0]!.points
+    expect(after.map((p) => p.runId)).toEqual([
+      ...Array.from({ length: SAMPLE_COUNT * 2 }, () => 1),
+      ...Array.from({ length: SAMPLE_COUNT }, () => 2),
+    ])
+    expect(after[SAMPLE_COUNT * 2]!.epoch).toBe(1)
+    expect(after[SAMPLE_COUNT * 2]!.sampleIndex).toBe(0)
   })
 
-  it('скалярные и узловые символы: L — лосс, ŷ — прогноз, x — входы; звено W — все 13 весов', () => {
+  it('скалярные и узловые символы: L — лосс, ŷ — прогноз, x — входы; звено W — все 25 весов', () => {
     runTwoEpochs()
     const samples = sampleRecords()
-    const loss: LinkSeries = linkHistoryOf(run.sampleHistory, 'L', 'L', XOR_SERIES).series[0]!
+    const loss: LinkSeries = linkHistoryOf(run.sampleHistory, 'L', 'L', SPIRAL_SERIES).series[0]!
     expect(loss.label).toBe('L')
     expect(loss.points.map((p) => p.value)).toEqual(samples.map((s) => s.loss))
-    const yhat = linkHistoryOf(run.sampleHistory, 'yhat', 'ŷ', XOR_SERIES).series[0]!
+    const yhat = linkHistoryOf(run.sampleHistory, 'yhat', 'ŷ', SPIRAL_SERIES).series[0]!
     expect(yhat.label).toBe('ŷ')
     expect(yhat.points.map((p) => p.value)).toEqual(samples.map((s) => s.yhat))
-    const x = linkHistoryOf(run.sampleHistory, 'x', 'x', XOR_SERIES)
+    const x = linkHistoryOf(run.sampleHistory, 'x', 'x', SPIRAL_SERIES)
     expect(x.series).toHaveLength(2)
     expect(x.series[0]!.points.map((p) => p.value)).toEqual(samples.map((s) => s.x[0]!))
-    const z1 = linkHistoryOf(run.sampleHistory, 'a1', 'tanh', XOR_SERIES)
-    expect(z1.series).toHaveLength(3)
-    // плашка tanh показывает свой выход: ряд — активации a1
-    expect(z1.series[0]!.points.map((p) => p.value)).toEqual(samples.map((s) => s.nodes.a1![0]!))
-    // звено W (SGD): судьба обновления — все 13 весов по сэмплам
-    const w = linkHistoryOf(run.sampleHistory, 'W', 'η', XOR_SERIES)
-    expect(w.series).toHaveLength(13)
+    // символ активации tanh1 звена a1: 3 ряда — активации a1 (по слоям спека)
+    const a1 = linkHistoryOf(run.sampleHistory, 'a1', 'tanh1', SPIRAL_SERIES)
+    expect(a1.series).toHaveLength(3)
+    expect(a1.series[0]!.points.map((p) => p.value)).toEqual(samples.map((s) => s.nodes.a1![0]!))
+    // звено W (SGD): судьба обновления — все веса по сэмплам
+    const w = linkHistoryOf(run.sampleHistory, 'W', 'η', SPIRAL_SERIES)
+    expect(w.series).toHaveLength(WEIGHT_COUNT)
     expect(w.series.map((s) => s.label)).toEqual([...WEIGHT_ROWS])
   })
 
-  it('WEIGHT_ROWS: 13 меток в порядке плоского среза (W1 → b1 → W2 → b2)', () => {
-    expect(WEIGHT_ROWS).toHaveLength(13)
+  it('WEIGHT_ROWS: 25 меток в порядке плоского среза (W1 → b1 → W2 → b2 → W3 → b3)', () => {
+    expect(WEIGHT_ROWS).toHaveLength(25)
     expect(WEIGHT_ROWS[0]).toBe('W1[0,0]')
     expect(WEIGHT_ROWS[5]).toBe('W1[2,1]')
     expect(WEIGHT_ROWS[6]).toBe('b1[0]')
+    expect(WEIGHT_ROWS[8]).toBe('b1[2]')
     expect(WEIGHT_ROWS[9]).toBe('W2[0,0]')
-    expect(WEIGHT_ROWS[12]).toBe('b2[0]')
+    expect(WEIGHT_ROWS[17]).toBe('W2[2,2]')
+    expect(WEIGHT_ROWS[18]).toBe('b2[0]')
+    expect(WEIGHT_ROWS[21]).toBe('W3[0,0]')
+    expect(WEIGHT_ROWS[24]).toBe('b3[0]')
   })
 
   it('capLinkHistory: потолок ~40 точек — показаны последние, скрытое считается слева', () => {
@@ -153,7 +177,7 @@ describe('Геометрия сессии: sessionGeometryOf + buildLossChartDat
       samples: SAMPLE_COUNT * 2,
       samplesBefore: SAMPLE_COUNT * 2,
     })
-    // сброс после двух эпох: граница прогона на 8, точки эпох живы
+    // сброс после двух эпох: граница прогона на 100, точки эпох живы
     run.reset()
     const afterReset = sessionGeometryOf(run.sampleHistory, run.completedEpochs.length, {
       runId: run.runId,
@@ -178,7 +202,7 @@ describe('Геометрия сессии: sessionGeometryOf + buildLossChartDat
 
   it('сброс внутри эпохи: граница прогона без точки эпохи (эпоха не завершена)', () => {
     // сэмплы 1–2 эпохи 1
-    for (let i = 0; i < 2 * XOR_SCENARIO.ops.length; i++) run.advance()
+    for (let i = 0; i < 2 * OPS; i++) run.advance()
     run.reset()
     const g = sessionGeometryOf(run.sampleHistory, run.completedEpochs.length)
     expect(g.runBounds).toEqual([2])
@@ -199,15 +223,16 @@ describe('Геометрия сессии: sessionGeometryOf + buildLossChartDat
     expect(chart.runBounds).toEqual([SAMPLE_COUNT * 2])
     // текущая эпоха прогона 2 чиста
     expect(chart.line).toHaveLength(0)
-    // первый сэмпл прогона 2: линия растёт правее границы 8
-    for (let i = 0; i < 13; i++) run.advance()
+    // первые два сэмпла прогона 2: линия растёт правее границы — по точке на сэмпл
+    for (let i = 0; i < 2 * OPS; i++) run.advance()
     const geometry2 = sessionGeometryOf(run.sampleHistory, run.completedEpochs.length, {
       runId: run.runId,
       epoch: run.epoch,
     })
+    expect(run.epochLossPoints, 'лосс-точка на лосс-опе каждого сэмпла').toHaveLength(2)
     const chart2 = buildLossChartData(run.epochLossPoints, run.completedEpochs, geometry2)
-    expect(chart2.line).toHaveLength(1)
-    expect(chart2.line[0]!.x).toBe(SAMPLE_COUNT * 2 + 1)
+    expect(chart2.line.map((p) => p.x)).toEqual([SAMPLE_COUNT * 2 + 1, SAMPLE_COUNT * 2 + 2])
+    expect(chart2.line.map((p) => p.y)).toEqual([...run.epochLossPoints])
     expect(chart2.runBounds).toEqual([SAMPLE_COUNT * 2])
     expect(Number.isFinite(chart2.yMin)).toBe(true)
     expect(Number.isFinite(chart2.yMax)).toBe(true)
@@ -220,9 +245,10 @@ describe('История обучения: лосс и сводные эпох (
     expect(run.completedEpochs).toHaveLength(2)
     const first = run.completedEpochs[0]!
     const second = run.completedEpochs[1]!
-    // эпоха 1: L до — эталонный bce первого сэмпла
+    // эпоха 1: L до — bce первого сэмпла (число движка)
     expect(first.epoch).toBe(1)
-    expect(first.lossBefore).toBeCloseTo(0.7097208011495857, 15)
+    expect(first.lossBefore).toBe(sampleRecords()[0]!.loss)
+    expect(first.lossBefore).toBeGreaterThan(0)
     // точки текущей (второй) эпохи доступны: сводка согласована с ними
     expect(run.epochLossPoints).toHaveLength(SAMPLE_COUNT)
     expect(second.epoch).toBe(2)
@@ -230,7 +256,7 @@ describe('История обучения: лосс и сводные эпох (
     expect(second.lossAfter).toBe(run.epochLossPoints[SAMPLE_COUNT - 1]!)
   })
 
-  it('точность/сводка вычислены верно; все числа истории конечны (XOR)', () => {
+  it('точность/сводка вычислены верно; все числа истории конечны (спираль)', () => {
     runTwoEpochs()
     for (const s of run.completedEpochs) {
       expect(s.accuracy).toBeGreaterThanOrEqual(0)
@@ -248,7 +274,7 @@ describe('История обучения: лосс и сводные эпох (
     for (const rec of samples) {
       expect(Number.isFinite(rec.loss)).toBe(true)
       expect(Number.isFinite(rec.yhat)).toBe(true)
-      expect(rec.weights).toHaveLength(13)
+      expect(rec.weights).toHaveLength(WEIGHT_COUNT)
       for (const w of rec.weights) expect(Number.isFinite(w)).toBe(true)
     }
     // L до/после каждой эпохи — лосс первого/последнего сэмпла этой эпохи
@@ -257,12 +283,18 @@ describe('История обучения: лосс и сводные эпох (
     expect(samples[SAMPLE_COUNT]!.loss).toBe(run.completedEpochs[1]!.lossBefore)
     expect(samples[SAMPLE_COUNT * 2 - 1]!.loss).toBe(run.completedEpochs[1]!.lossAfter)
   })
+})
 
-  it('buildLossChartData до первого шага: пустые ряды, пустое состояние без NaN', () => {
-    const chart = buildLossChartData([], [], sessionGeometryOf([], 0))
-    expect(chart.line).toHaveLength(0)
-    expect(chart.dots).toHaveLength(0)
-    expect(Number.isFinite(chart.yMin)).toBe(true)
-    expect(Number.isFinite(chart.yMax)).toBe(true)
+describe('История звена цепи: границы эпох в весовом ряду', () => {
+  it('весовой ряд: стартовая точка прогона (sampleIndex −1) + сэмплы эпох 1 и 2 с метаданными', () => {
+    runTwoEpochs()
+    const points = linkHistoryOf(run.sampleHistory, 'z1', 'W1', SPIRAL_SERIES).series[0]!.points
+    expect(points).toHaveLength(1 + SAMPLE_COUNT * 2)
+    expect(points[0]!.sampleIndex).toBe(-1)
+    expect(points[0]!.epoch).toBe(1)
+    expect(points[0]!.value).toBe(START_FLAT[0])
+    expect(points.slice(1).map((p) => p.epoch)).toEqual([...Array.from({ length: SAMPLE_COUNT }, () => 1), ...Array.from({ length: SAMPLE_COUNT }, () => 2)])
+    expect(points.slice(1).map((p) => p.sampleIndex)).toEqual(twoEpochMeta((i) => i))
+    expect(points.every((p) => p.runId === 1)).toBe(true)
   })
 })

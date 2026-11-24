@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { NEURON_SCENARIO, XOR_SCENARIO } from '../../run/scenario'
+import { LESSON1_SCENARIO, LESSON2_SCENARIO, SPIRAL_SCENARIO } from '../../run/scenario'
 import { buildGraph, graphBounds, NODE_H, NODE_W } from './geometry'
 import { FRAME_OP_HALF, FRAME_PAD, frameGeometry, frameOfNode } from './frames'
 
@@ -10,16 +10,33 @@ import { FRAME_OP_HALF, FRAME_PAD, frameGeometry, frameOfNode } from './frames'
  * вычисления (z, a1, ŷ), активации (σ/tanh) и входы. Геометрия — чистая
  * функция структуры (детерминизм), каждый член существует и принадлежит
  * ровно одной рамке, коробка вмещает членов, не-члены вне коробок.
+ * Носители — три урока библиотеки (план 04-06, D-54): уроки 1/2 — одна рамка,
+ * спираль — семь (3 + 3 скрытых + выходной).
  */
-describe('frames: рамки-нейроны neuron (1) и XOR (4)', () => {
-  it('neuron — ровно 1 рамка «Нейрон 1»; XOR — ровно 4 (скрытые 1–3 + выходной 4)', () => {
-    expect(NEURON_SCENARIO.render.frames.map((f) => f.title)).toEqual(['Нейрон 1'])
-    expect(XOR_SCENARIO.render.frames).toHaveLength(4)
-    expect(XOR_SCENARIO.render.frames.map((f) => f.title)).toEqual(['Нейрон 1', 'Нейрон 2', 'Нейрон 3', 'Нейрон 4'])
+const LESSONS: readonly (readonly [string, typeof LESSON1_SCENARIO])[] = [
+  ['урок 1', LESSON1_SCENARIO],
+  ['урок 2', LESSON2_SCENARIO],
+  ['спираль', SPIRAL_SCENARIO],
+]
+
+describe('frames: рамки-нейроны трёх уроков (уроки 1/2 — по одной, спираль — семь)', () => {
+  it('урок 1 и урок 2 — ровно 1 рамка «Нейрон 1»; спираль — ровно 7 (скрытые 1–6 + выходной 7)', () => {
+    expect(LESSON1_SCENARIO.render.frames.map((f) => f.title)).toEqual(['Нейрон 1'])
+    expect(LESSON2_SCENARIO.render.frames.map((f) => f.title)).toEqual(['Нейрон 1'])
+    expect(SPIRAL_SCENARIO.render.frames).toHaveLength(7)
+    expect(SPIRAL_SCENARIO.render.frames.map((f) => f.title)).toEqual([
+      'Нейрон 1',
+      'Нейрон 2',
+      'Нейрон 3',
+      'Нейрон 4',
+      'Нейрон 5',
+      'Нейрон 6',
+      'Нейрон 7',
+    ])
   })
 
-  it('каждый член рамки существует в узлах спека; член принадлежит ровно одной рамке', () => {
-    for (const spec of [NEURON_SCENARIO, XOR_SCENARIO]) {
+  for (const [label, spec] of LESSONS) {
+    it(`${label}: каждый член рамки существует в узлах спека; член принадлежит ровно одной рамке`, () => {
       const known = new Set(spec.render.nodes.map((n) => n.id))
       const owner = new Map<string, string>()
       for (const f of spec.render.frames) {
@@ -30,11 +47,9 @@ describe('frames: рамки-нейроны neuron (1) и XOR (4)', () => {
           owner.set(id, f.id)
         }
       }
-    }
-  })
+    })
 
-  it('члены — только внутренние веса и вычисления (w, b, «·», «+»); значения/активации/входы — не члены (ревью UAT)', () => {
-    for (const spec of [NEURON_SCENARIO, XOR_SCENARIO]) {
+    it(`${label}: члены — только внутренние веса и вычисления (w, b, «·», «+»); значения/активации/входы — не члены (ревью UAT)`, () => {
       const members = new Set(spec.render.frames.flatMap((f) => f.nodes))
       for (const n of spec.render.nodes) {
         const internal = n.role === 'param' || (n.kind === 'op' && (n.label === '·' || n.label === '+'))
@@ -44,20 +59,16 @@ describe('frames: рамки-нейроны neuron (1) и XOR (4)', () => {
           expect(members.has(n.id), `${n.id} (${n.role}${n.kind === 'op' ? ` ${n.label}` : ''}) — последующее вычисление — вне рамки`).toBe(false)
         }
       }
-    }
-  })
+    })
 
-  it('output-биндинг и drill у каждой рамки валидны', () => {
-    for (const spec of [NEURON_SCENARIO, XOR_SCENARIO]) {
+    it(`${label}: output-биндинг и drill у каждой рамки валидны`, () => {
       for (const f of spec.render.frames) {
         expect(f.output.kind, `${f.id}: output-биндинг задан`).toBeTruthy()
         expect(f.drill.length, `${f.id}: drill-реф непуст`).toBeGreaterThan(0)
       }
-    }
-  })
+    })
 
-  it('frameGeometry: коробка вмещает всех членов (bbox + PAD); два вызова бит-идентичны', () => {
-    for (const spec of [NEURON_SCENARIO, XOR_SCENARIO]) {
+    it(`${label}: frameGeometry: коробка вмещает всех членов (bbox + PAD); два вызова бит-идентичны`, () => {
       const a = frameGeometry(spec)
       const b = frameGeometry(spec)
       expect(JSON.stringify(a), 'детерминизм геометрии').toBe(JSON.stringify(b))
@@ -72,11 +83,9 @@ describe('frames: рамки-нейроны neuron (1) и XOR (4)', () => {
           expect(n.y, `${id} внутри рамки ${box.id} по y`).toBeLessThanOrEqual(box.y + box.h)
         }
       }
-    }
-  })
+    })
 
-  it('коробки рамок не выходят за канву и не пересекаются между собой', () => {
-    for (const spec of [NEURON_SCENARIO, XOR_SCENARIO]) {
+    it(`${label}: коробки рамок не выходят за канву и не пересекаются между собой`, () => {
       const { w, h } = graphBounds(spec)
       const boxes = frameGeometry(spec)
       for (const box of boxes) {
@@ -93,11 +102,9 @@ describe('frames: рамки-нейроны neuron (1) и XOR (4)', () => {
           expect(overlap, `рамки ${a.id} и ${b.id} не пересекаются`).toBe(false)
         }
       }
-    }
-  })
+    })
 
-  it('не-члены геометрически вне коробок: рамка не накрывает последующие вычисления (z, a1, ŷ, σ/tanh, входы)', () => {
-    for (const spec of [NEURON_SCENARIO, XOR_SCENARIO]) {
+    it(`${label}: не-члены геометрически вне коробок: рамка не накрывает последующие вычисления (z, a1, ŷ, σ/tanh, входы)`, () => {
       const members = new Set(spec.render.frames.flatMap((f) => f.nodes))
       const nodes = buildGraph(spec).nodes
       for (const box of frameGeometry(spec)) {
@@ -109,20 +116,32 @@ describe('frames: рамки-нейроны neuron (1) и XOR (4)', () => {
           expect(overlap, `${n.id} не накрыт коробкой рамки ${box.id}`).toBe(false)
         }
       }
-    }
-  })
+    })
+  }
 
-  it('frameOfNode: параметры и «·»/«+» — члены; входы/значения/активации — нет', () => {
-    const owner = frameOfNode(NEURON_SCENARIO)
+  it('frameOfNode: параметры и «·»/«+» — члены; входы/значения/активации — нет (урок 1)', () => {
+    const owner = frameOfNode(LESSON1_SCENARIO)
     expect(owner.get('W[0]'), 'вес — внутри рамки (ревью UAT)').toBe('n1')
     expect(owner.get('b[0]'), 'биас — внутри рамки').toBe('n1')
     expect(owner.get('op:matvec')).toBe('n1')
     expect(owner.get('op:add')).toBe('n1')
     expect(owner.has('x[0]'), 'входы вне рамки').toBe(false)
     expect(owner.has('z'), 'z — последующее вычисление — вне рамки').toBe(false)
-    expect(owner.has('op:sigmoid'), 'активация вне рамки').toBe(false)
+    expect(owner.has('op:identity'), 'активация (identity) вне рамки').toBe(false)
     expect(owner.has('ŷ'), 'ŷ вне рамки').toBe(false)
     expect(FRAME_PAD).toBe(12)
     expect(NODE_W).toBe(NODE_H) // квадратные блоки (фикс 5)
+  })
+
+  it('frameOfNode спирали: каждый нейрон — своя рамка (n1…n7), члены не пересекаются', () => {
+    const owner = frameOfNode(SPIRAL_SCENARIO)
+    expect(owner.size, 'членов рамок — параметры + «·»/«+» всех нейронов').toBe(25 + 14)
+    expect(owner.get('W1[0]')).toBe('n1')
+    expect(owner.get('op:add1[1]')).toBe('n2')
+    expect(owner.get('W2[8]'), 'третий нейрон второго слоя').toBe('n6')
+    expect(owner.get('op:matvec3'), 'выходной нейрон').toBe('n7')
+    expect(owner.get('b3[0]')).toBe('n7')
+    expect(owner.has('op:tanh1[0]'), 'активации вне рамок').toBe(false)
+    expect(owner.has('a2[2]'), 'значения активаций вне рамок').toBe(false)
   })
 })

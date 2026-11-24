@@ -7,13 +7,14 @@ import { activeScenario } from './scenario'
  * новый TrainingRun → оповещение общего listener-набора. Подписчики держателя
  * переживают смену урока; история/звенья старого урока умирают (reset() НЕ
  * используется — он сохраняет историю сессии, D-26). Модуль стартует на
- * дефолте neuron (окружение без DOM: pathname '/' → кламп к дефолту).
+ * дефолте url.ts (окружение без DOM: pathname '/' → кламп к дефолту); тесты
+ * пинят уроки явно — три урока библиотеки (D-54).
  */
 
 describe('держатель прогона: swapLesson = честный сброс (D-59)', () => {
   it('фасад run делегирует текущему прогону (импорты потребителей не меняются)', () => {
-    swapLesson('neuron')
-    expect(run.scenario.id).toBe('neuron')
+    swapLesson('lesson-3-spiral')
+    expect(run.scenario.id).toBe('lesson-3-spiral')
     expect(getRun().stepInSample).toBe(1)
     run.advance()
     expect(getRun().stepInSample).toBe(2)
@@ -21,7 +22,7 @@ describe('держатель прогона: swapLesson = честный сбр�
   })
 
   it('смена урока: новый TrainingRun у спека урока 1, подписчик пережил смену', () => {
-    swapLesson('neuron')
+    swapLesson('lesson-2-plane')
     let notified = 0
     const unsubscribe = subscribeRun(() => {
       notified += 1
@@ -45,7 +46,7 @@ describe('держатель прогона: swapLesson = честный сбр�
     swapLesson('lesson-1-line')
     for (let i = 0; i < 16; i++) getRun().advance()
     expect(getRun().sampleHistory.length, 'у старого урока есть история').toBeGreaterThan(2)
-    swapLesson('neuron')
+    swapLesson('lesson-2-plane')
     expect(getRun().sampleHistory.length, 'новый прогон — только стартовая запись').toBe(1)
     expect(getRun().epoch).toBe(1)
     expect(getRun().sampleIndex).toBe(0)
