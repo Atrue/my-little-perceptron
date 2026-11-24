@@ -53,7 +53,17 @@ import { ETALON_LESSON1_SAMPLE_1, ETALON_NEURON_SAMPLE_1 } from '../src/run/etal
  *     --flow-i 0..k-1 на активных рёбрах, анимация погашена reduce-гейтом.
  * (21) урок 1 «Прямая» по прямой ссылке /lesson-1-line (DOCS-04): h1 имени
  *     урока, первый «Шаг» — панель matvec с пином чисел из
- *     ETALON_LESSON1_SAMPLE_1 (межраннеровый мостик; identity + MSE, D-51).
+ *     ETALON_LESSON1_SAMPLE_1 (межраннеровый мостик; identity + MSE, D-51);
+ * (22) переключатель уроков (D-57): меню из шапки — 3 пункта с именами и
+ *     моно-мета-формами, текущий aria-checked, галочек/disabled нет (D-58);
+ *     выбор урока 3 — pushState без перезагрузки (window-маркер жив),
+ *     h1/document.title/индикатор нового прогона (шаг 0, «н/д»);
+ * (23) честный сброс D-59: FF-эпоха урока 1 → смена урока и возврат —
+ *     прогон с нуля: график лосса пуст, история звена = стартовые константы;
+ * (24) popstate: назад/вперёд браузером переключают уроки тем же кодовым
+ *     путём URL→swapLesson — URL и h1 согласованы, прогон с нуля (D-55);
+ * (25) клавиатурный приоритет: открытое меню глотает → (индикатор шага не
+ *     двигается), после Esc — → исполняет шаг (контракт проверки 7, T-04-12).
  *
  * Скриншот-self-check (baseline 18): перед записью директория очищается;
  * сохраняются скриншоты каждой операции сэмпла 1 (8) и экрана завершения
@@ -735,4 +745,149 @@ test('21) урок 1 по прямой ссылке /lesson-1-line: h1 имен�
     new RegExp(`z\\s*=\\s*${esc(formatKey(lesson1Out(0)))}`),
   )
   expect(panel).not.toContain('NaN')
+})
+
+test('22) переключатель уроков (D-57): 3 пункта, текущий aria-checked; выбор урока 3 — pushState без перезагрузки', async ({
+  page,
+}) => {
+  await page.goto('/lesson-1-line')
+  // «страница та же» после выбора: маркер на window переживёт pushState, но не reload
+  await page.evaluate(() => {
+    ;(window as unknown as { e2eSamePage?: boolean }).e2eSamePage = true
+  })
+
+  await page.getByTestId('lesson-menu-trigger').click()
+  // radix жёстко вешает aria-labelledby на триггер (имя = «Выбор урока»),
+  // поэтому меню ищем по роли; aria-label=«Уроки» остаётся фолбэком разметки
+  const menu = page.getByRole('menu')
+  await expect(menu).toBeVisible()
+  const items = menu.getByRole('menuitemradio')
+  await expect(items, 'меню = вся библиотека из 3 уроков (DOCS-03)').toHaveCount(3)
+  await expect(items.nth(0), 'имя урока 1 — из спека').toContainText('Урок 1 · Прямая: y = 2x + 10')
+  await expect(items.nth(1), 'имя урока 2 — из спека').toContainText('Урок 2 · Плоскость: z = 10·x₁ + x₂')
+  await expect(items.nth(2), 'имя урока 3 — из спека').toContainText('Урок 3 · Спираль: два класса')
+  await expect(items.nth(0), 'моно-мета формы сети').toContainText('1-1-1')
+  await expect(items.nth(1), 'моно-мета формы сети').toContainText('2-2-1')
+  await expect(items.nth(2), 'моно-мета формы сети').toContainText('2-3-3-1')
+
+  // маркер ТОЛЬКО текущего (D-58): aria-checked урока 1; галочек «завершён»,
+  // «рекомендуемых» и disabled-пунктов нет — все уроки доступны с первого визита
+  await expect(items.nth(0), 'текущий урок помечен aria-checked (radio-семантика)').toHaveAttribute(
+    'aria-checked',
+    'true',
+  )
+  await expect(items.nth(1)).toHaveAttribute('aria-checked', 'false')
+  await expect(items.nth(2)).toHaveAttribute('aria-checked', 'false')
+  await expect(menu.getByRole('menuitemcheckbox'), 'галочек «завершён» нет (D-58)').toHaveCount(0)
+  await expect(
+    items.locator('[disabled], [data-disabled]'),
+    'disabled-пунктов нет — принудительной последовательности нет',
+  ).toHaveCount(0)
+
+  await items.nth(2).click()
+  await expect(menu, 'меню закрылось после выбора').toBeHidden()
+  expect(page.url(), 'pushState: URL урока 3 (D-55), без перезагрузки').toMatch(/\/lesson-3-spiral$/)
+  await expect(page.locator('h1'), 'h1 = имя нового урока').toHaveText('Урок 3 · Спираль: два класса')
+  await expect(page, 'document.title обновлён (UI-SPEC Copywriting)').toHaveTitle(
+    'Урок 3 · Спираль: два класса — Backprop без магии',
+  )
+  await expect(page.getByTestId('step-indicator'), 'новый прогон — шаг 0').toHaveText('Эпоха 1 · пример 1 · шаг 1')
+  await expect(page.getByTestId('result-zone'), 'значения до вычисления — «н/д»').toContainText('н/д')
+  expect(
+    await page.evaluate(() => (window as unknown as { e2eSamePage?: boolean }).e2eSamePage === true),
+    'страница та же — смена урока без reload (DOCS-04)',
+  ).toBe(true)
+})
+
+test('23) смена урока = честный сброс (D-59): история сессии/звена старого урока умирает', async ({ page }) => {
+  await page.goto('/lesson-1-line')
+  // данные истории урока 1: FF-эпоха → точка лосса + история звена W
+  await page.getByTestId('btn-epoch').click()
+  await expect(page.getByTestId('epoch-summary')).toContainText('Эпоха 1 завершена')
+  await expect(page.getByTestId('loss-dot'), 'точка лосса завершённой эпохи').toHaveCount(1)
+  await page.getByTestId('formula-sym-eta').click()
+  const history = page.getByTestId('link-history')
+  if (!(await history.evaluate((el) => el.open))) await history.locator('summary').click()
+  expect(
+    await history.locator('[data-testid="link-value"]').count(),
+    'история звена W после эпохи: 2 ряда × (10 сэмплов + стартовые)',
+  ).toBe(22)
+
+  // смена урока через меню — прогон урока 3 с нуля, история пуста
+  await page.getByTestId('lesson-menu-trigger').click()
+  await page.getByRole('menuitemradio').nth(2).click()
+  await expect(page.locator('h1')).toHaveText('Урок 3 · Спираль: два класса')
+  await expect(page.getByTestId('loss-dot'), 'график лосса пуст на новом уроке').toHaveCount(0)
+  await expect(page.getByTestId('run-dividers').locator('line'), 'разделителей прогонов нет').toHaveCount(0)
+
+  // возврат на урок 1 — тоже с нуля: старая сессия умерла (D-59)
+  await page.getByTestId('lesson-menu-trigger').click()
+  await page.getByRole('menuitemradio').nth(0).click()
+  await expect(page.getByTestId('step-indicator')).toHaveText('Эпоха 1 · пример 1 · шаг 1')
+  await expect(page.getByTestId('loss-dot'), 'точек лосса нет — сессия не пережила смену').toHaveCount(0)
+  await expect(page.getByTestId('run-dividers').locator('line'), 'разделителей прогонов нет').toHaveCount(0)
+  await page.getByTestId('formula-sym-eta').click()
+  const historyAfter = page.getByTestId('link-history')
+  if (!(await historyAfter.evaluate((el) => el.open))) await historyAfter.locator('summary').click()
+  expect(
+    await historyAfter.locator('[data-testid="link-value"]').count(),
+    'история звена пуста — только стартовые константы нового прогона (2)',
+  ).toBe(2)
+})
+
+test('24) popstate: назад/вперёд браузером переключают уроки тем же кодовым путём (D-55)', async ({ page }) => {
+  await page.goto('/lesson-1-line')
+  await page.getByTestId('lesson-menu-trigger').click()
+  await page.getByRole('menuitemradio').nth(2).click()
+  await expect(page.locator('h1')).toHaveText('Урок 3 · Спираль: два класса')
+
+  // прогон урока 3 тронут — «назад» обязан вернуть урок 1 с нуля
+  await page.getByTestId('btn-next').click()
+  await expect(page.getByTestId('step-indicator')).toHaveText('Эпоха 1 · пример 1 · шаг 2')
+
+  await page.goBack()
+  await expect(page.url(), 'popstate назад — URL урока 1').toMatch(/\/lesson-1-line$/)
+  await expect(page.locator('h1'), 'URL и h1 согласованы').toHaveText('Урок 1 · Прямая: y = 2x + 10')
+  await expect(page.getByTestId('step-indicator'), 'назад = прогон урока 1 с нуля (URL — источник истины)').toHaveText(
+    'Эпоха 1 · пример 1 · шаг 1',
+  )
+
+  await page.goForward()
+  await expect(page.url(), 'popstate вперёд — URL урока 3').toMatch(/\/lesson-3-spiral$/)
+  await expect(page.locator('h1')).toHaveText('Урок 3 · Спираль: два класса')
+  await expect(page.getByTestId('step-indicator'), 'вперёд = урок 3 с нуля — поведение как выбор в меню').toHaveText(
+    'Эпоха 1 · пример 1 · шаг 1',
+  )
+})
+
+test('25) клавиатурный приоритет: открытое меню глотает →; после Esc — → исполняет шаг', async ({ page }) => {
+  await page.goto('/lesson-1-line')
+  await page.getByTestId('lesson-menu-trigger').click()
+  // имя меню = «Выбор урока» (aria-labelledby триггера у radix) — ищем по роли
+  const menu = page.getByRole('menu')
+  await expect(menu).toBeVisible()
+
+  // фокус уходит в пункты (radix-портал) — стрелка → обрабатывается виджетом:
+  // индикатор шага не двигается, меню остаётся открытым (T-04-12)
+  await page.keyboard.press('ArrowDown')
+  expect(
+    await page.evaluate(() => {
+      const el = document.activeElement
+      return el instanceof Element && el.closest('[role="menu"]') !== null
+    }),
+    'фокус внутри открытого меню (radix)',
+  ).toBe(true)
+  await page.keyboard.press('ArrowRight')
+  await expect(page.getByTestId('step-indicator'), 'глобальный хоткей шага инертен при открытом меню').toHaveText(
+    'Эпоха 1 · пример 1 · шаг 1',
+  )
+  await expect(menu, 'меню ещё открыто — стрелку съел виджет').toBeVisible()
+
+  // Esc закрывает меню (radix) — вне виджета → снова исполняет шаг (контракт 7)
+  await page.keyboard.press('Escape')
+  await expect(menu).toBeHidden()
+  await page.keyboard.press('ArrowRight')
+  await expect(page.getByTestId('step-indicator'), 'после закрытия меню → исполняет операцию').toHaveText(
+    'Эпоха 1 · пример 1 · шаг 2',
+  )
 })
