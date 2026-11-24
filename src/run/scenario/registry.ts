@@ -8,6 +8,7 @@
 import { LESSON1_SCENARIO } from './lesson1'
 import { LESSON2_SCENARIO } from './lesson2'
 import { NEURON_SCENARIO } from './neuron'
+import { SPIRAL_SCENARIO } from './spiral'
 import type { ScenarioModel } from './types'
 import { XOR_SCENARIO } from './xor'
 
@@ -16,6 +17,7 @@ const SCENARIOS: Readonly<Record<string, ScenarioModel>> = {
   xor: XOR_SCENARIO,
   'lesson-1-line': LESSON1_SCENARIO,
   'lesson-2-plane': LESSON2_SCENARIO,
+  'lesson-3-spiral': SPIRAL_SCENARIO,
 }
 
 /** Белый список id реестра (инвариант round-trip слаг ↔ спек, url.test.ts). */

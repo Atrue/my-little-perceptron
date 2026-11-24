@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { activateScenario, activeScenario, LESSON1_SCENARIO, LESSON2_SCENARIO, NEURON_SCENARIO, type ScenarioModel } from './scenario'
+import { LESSON1_SCENARIO, LESSON2_SCENARIO, NEURON_SCENARIO, SPIRAL_SCENARIO, type ScenarioModel } from './scenario'
 import { flatWeights } from './stepRecords'
 import { buildModel, SampleCursor, type ModelSpec } from '../tensor'
 
@@ -101,20 +101,13 @@ for (const { spec, label, params } of CASES) {
 }
 
 /**
- * Спек урока 3 для гейтов ниже. RED-форма (tdd, T-04-07): спека ещё нет —
- * реестр клампит 'lesson-3-spiral' к neuron, первый же гейт (id) краснеет;
- * GREEN-коммит спека заменяет резолв на прямой импорт SPIRAL_SCENARIO.
+ * Спек урока 3 — GREEN-форма: прямой импорт SPIRAL_SCENARIO (RED-форма
+ * 9804a3a резолвила спек через реестр и краснела на утверждении id до
+ * появления спека).
  */
-function spiralSpec(): ScenarioModel {
-  activateScenario('lesson-3-spiral')
-  const spec = activeScenario()
-  expect(spec.id, 'слаг lesson-3-spiral резолвится спеком').toBe('lesson-3-spiral')
-  return spec
-}
-
 describe('gradcheck: спираль — bce-путь, многослойность (пертурбация каждого веса w1..b3, D-52)', () => {
   it('∂L/∂θ всех 25 параметров (W1×6, b1×3, W2×9, b2×3, W3×3, b3): |аналитическая − численная| ≤ 1e-4·max(1, |численная|)', () => {
-    const spec = spiralSpec()
+    const spec = SPIRAL_SCENARIO
     const { analytic, orig } = analyticGrads(spec)
     expect(orig.length, '6+3+9+3+3+1 = 25 плоских параметров').toBe(25)
     expect(analytic).toHaveLength(orig.length)
@@ -128,7 +121,7 @@ describe('gradcheck: спираль — bce-путь, многослойност
   })
 
   it('знаки согласованы на всех слоях: численная и аналитическая производные одного знака (ненулевые)', () => {
-    const spec = spiralSpec()
+    const spec = SPIRAL_SCENARIO
     const { analytic, orig } = analyticGrads(spec)
     for (let i = 0; i < orig.length; i++) {
       const numeric = numGrad(spec, i, orig[i]!)

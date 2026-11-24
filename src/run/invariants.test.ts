@@ -1,11 +1,10 @@
 import { describe, expect, it } from 'vitest'
 import { buildStepRecord } from './stepRecords'
 import {
-  activateScenario,
-  activeScenario,
   LESSON1_SCENARIO,
   LESSON2_SCENARIO,
   NEURON_SCENARIO,
+  SPIRAL_SCENARIO,
   XOR_SCENARIO,
   XOR_START_WEIGHTS,
   type ScenarioModel,
@@ -175,20 +174,13 @@ describe('инварианты урока 2 «10x+y» (D-51: identity + MSE, 2 �
 })
 
 /**
- * Спек урока 3 для гейтов ниже. RED-форма (tdd, T-04-07): спека ещё нет —
- * реестр клампит 'lesson-3-spiral' к neuron, первый же гейт (id) краснеет;
- * GREEN-коммит спека заменяет резолв на прямой импорт SPIRAL_SCENARIO.
+ * Инварианты урока 3 — GREEN-форма: прямой импорт SPIRAL_SCENARIO (RED-форма
+ * 9804a3a резолвила спек через реестр и краснела на утверждении id до
+ * появления спека).
  */
-function spiralSpec(): ScenarioModel {
-  activateScenario('lesson-3-spiral')
-  const spec = activeScenario()
-  expect(spec.id, 'слаг lesson-3-spiral резолвится спеком').toBe('lesson-3-spiral')
-  return spec
-}
-
 describe('инварианты урока 3 «спираль» (D-52: tanh×2 + sigmoid + BCE)', () => {
   it('«пошагово = fast-forward» бит-в-бит: веса и лосс-точки эпохи идентичны (50 сэмплов × 18 оп)', () => {
-    const spiral = spiralSpec()
+    const spiral = SPIRAL_SCENARIO
     const stepwise = runEpochOf(spiral, true)
     const batch = runEpochOf(spiral, false)
     expect(stepwise.weights).toHaveLength(batch.weights.length)
@@ -201,7 +193,7 @@ describe('инварианты урока 3 «спираль» (D-52: tanh×2 + 
   })
 
   it('детерминизм: два независимых прогона идентичны', () => {
-    const spiral = spiralSpec()
+    const spiral = SPIRAL_SCENARIO
     const first = runEpochOf(spiral, false)
     const second = runEpochOf(spiral, false)
     for (let p = 0; p < first.weights.length; p++) {
