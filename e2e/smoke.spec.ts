@@ -199,7 +199,14 @@ function trackPageErrors(page: Page): () => readonly string[] {
  *  даём ему дойти до ассерта (кадр не зависит от состояния React-корня). */
 async function settleFrames(page: Page): Promise<void> {
   await page.evaluate(
-    () => new Promise<void>((done) => requestAnimationFrame(() => requestAnimationFrame(() => done()))),
+    () =>
+      new Promise<void>((done) => {
+        requestAnimationFrame(() => {
+          requestAnimationFrame(() => {
+            done()
+          })
+        })
+      }),
   )
 }
 
