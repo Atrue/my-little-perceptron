@@ -1,10 +1,10 @@
 ---
 schema_version: 1
-open_count: 5
-waived_count: 0
+open_count: 4
+waived_count: 1
 fixed_count: 4
 total_count: 9
-last_updated: 2026-11-24T17:53:01.399Z
+last_updated: 2026-11-24T18:28:10.947Z
 ---
 
 # Broken Windows Ledger
@@ -23,7 +23,7 @@ last_updated: 2026-11-24T17:53:01.399Z
 | 6 | 4 | stub | src/ui/numbers/hint.ts |  | Интерим трейсера: expandOutput не знает kinds identity/mse — tier-1 тултипы новых оп без формулы (инвариант экспандеров зелёный; подключение — 04-04/04-05) | open |  | 2026-11-23T13:36:53.122Z |  |
 | 7 | 04 | fixme | src/ui/graph/inventory.ts | 50 | Смена урока через меню (04-04) оставляет граф/звенья старого урока: таблицы GRAPH_NODES/STEP_GROUPS/SEGMENT_GROUPS/symbolToSegment/renderNodeById — модульные константы по activeScenario() на импорте; урок 1 → меню → урок 3: граф 8 узлов урока 1, 9-й «Шаг» роняет приложение (Cannot read properties of undefined 'nodes'). Найдено в 04-06, вне его плана — 04-stsenarii-klientskiy-routing-i-lektsionnyy-rezhim-revised-20/deferred-items.md №1 | open |  | 2026-11-24T17:53:01.232Z |  |
 | 8 | 04 | fixme | src/ui/app/App.tsx | 65 | Канонизация URL не снимает query-string на валидном пути: /lesson-1-line?x=1 открывает урок 1, но ?x=1 остаётся в адресной строке (init смотрит на hash, не на search). Найдено в 04-06 (e2e 36), вне плана — 04-stsenarii-klientskiy-routing-i-lektsionnyy-rezhim-revised-20/deferred-items.md №2 | open |  | 2026-11-24T17:53:01.316Z |  |
-| 9 | 04 | deviation | src/tensor/expanders.test.ts | 1 | 04-06 Deviations №2: буквальный гейт GATES-UNTOUCHED неисполним вместе с D54-REMOVED — колокационный тест инварианта «drill-down = движок» импортировал XOR_SCENARIO и перепараметризован на спираль (a01e286); не-тестовые файлы src/tensor, .oxlintrc.json, src/structure.test.ts — без изменений. Прошу waive/подтвердить владельцу | open |  | 2026-11-24T17:53:01.399Z |  |
+| 9 | 04 | deviation | src/tensor/expanders.test.ts | 1 | 04-06 Deviations №2: буквальный гейт GATES-UNTOUCHED неисполним вместе с D54-REMOVED — колокационный тест инварианта «drill-down = движок» импортировал XOR_SCENARIO и перепараметризован на спираль (a01e286); не-тестовые файлы src/tensor, .oxlintrc.json, src/structure.test.ts — без изменений. Прошу waive/подтвердить владельцу | waived | Подтверждено владельцем 2026-11-24: колокационный тест-инвариант «drill-down = движок» обязан следовать за составом реестра (XOR удалён по D-54); правка op-for-op только в src/tensor/expanders.test.ts, не-тестовые файлы src/tensor без изменений | 2026-11-24T17:53:01.399Z | 2026-11-24T18:28:10.947Z |
 
 ````json
 [
@@ -138,10 +138,10 @@ last_updated: 2026-11-24T17:53:01.399Z
     "file": "src/tensor/expanders.test.ts",
     "line": 1,
     "description": "04-06 Deviations №2: буквальный гейт GATES-UNTOUCHED неисполним вместе с D54-REMOVED — колокационный тест инварианта «drill-down = движок» импортировал XOR_SCENARIO и перепараметризован на спираль (a01e286); не-тестовые файлы src/tensor, .oxlintrc.json, src/structure.test.ts — без изменений. Прошу waive/подтвердить владельцу",
-    "status": "open",
-    "reason": "",
+    "status": "waived",
+    "reason": "Подтверждено владельцем 2026-11-24: колокационный тест-инвариант «drill-down = движок» обязан следовать за составом реестра (XOR удалён по D-54); правка op-for-op только в src/tensor/expanders.test.ts, не-тестовые файлы src/tensor без изменений",
     "recorded_at": "2026-11-24T17:53:01.399Z",
-    "resolved_at": null,
+    "resolved_at": "2026-11-24T18:28:10.947Z",
     "milestone": "v1.3"
   }
 ]
