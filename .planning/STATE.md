@@ -4,16 +4,16 @@ milestone: v1.3
 current_phase: 04
 current_phase_name: Сценарии, клиентский роутинг и лекционный режим
 status: executing
-stopped_at: Completed 04-04-PLAN.md
-last_updated: "2026-11-24T06:50:08.238Z"
+stopped_at: Completed 04-05-PLAN.md
+last_updated: "2026-11-24T17:02:09.000Z"
 last_activity: 2026-11-24
 last_activity_desc: Phase 04 execution started
-state_head: 8db69450d9ec8b3152e145ed5e6b5a8976893baa
+state_head: 6f3f2b1ad38c6a93a627cd655648f960c56b1df4
 progress:
   total_phases: 7
   completed_phases: 6
   total_plans: 43
-  completed_plans: 40
+  completed_plans: 41
 ---
 
 # Project State
@@ -28,9 +28,9 @@ See: .planning/PROJECT.md (updated 2026-11-19)
 ## Current Position
 
 Phase: 04 (Сценарии, клиентский роутинг и лекционный режим) — EXECUTING
-Plan: 5 of 7
-Status: Plans 04-01 + 04-03 + 04-02 + 04-04 complete (переключатель уроков в шапке: меню/popstate/D-59/клавиатурный guard, e2e 25) — ready for Wave 4 (04-05 режимы «Примеров»)
-Last activity: 2026-11-24 — 04-04 executed (LessonMenu + useLocation-подписка App + guard StepControls; 197 юнитов, e2e 25 ×2 бит-идентичны; интерим-дефолт neuron до 04-06)
+Plan: 6 of 7
+Status: Plans 04-01 + 04-03 + 04-02 + 04-04 + 04-05 complete (режимы «Примеров»: формула/таблица/SVG-scatter с гало и тултипами, вердикт per-loss, e2e 29) — ready for Wave 5 (04-06 замена носителя: удаление neuron/xor, дефолт lesson-1-line)
+Last activity: 2026-11-24 — 04-05 executed (ExamplesPanel на kit Tabs + ScatterView/scatterLayout + correct per-loss; сессия исполнителя оборвалась по квоте после 4 коммитов — SUMMARY/tracking закрыты оркестратором; 211 юнитов, e2e 29 ×2 бит-идентичны; интерим-дефолт neuron до 04-06)
 
 Progress: [█████████░] 86%
 
@@ -90,6 +90,7 @@ Progress: [█████████░] 86%
 | Phase 04 P03 | 9 min | 2 tasks | 5 files |
 | Phase 04 P02 | 45 min | 2 tasks | 9 files |
 | Phase 04 P04-04 | 45 min | 2 tasks | 12 files |
+| Phase 04 P05 | 25 min | 3 tasks | 8 files |
 
 ## Accumulated Context
 
@@ -171,6 +172,10 @@ Recent decisions affecting current work:
 - [Phase 04]: 04-02: RED-гейты до спека через реестр-резолв с клампом (T-04-07) — компилирующийся тест падает на утверждении id, RED_EVIDENCE_OK; GREEN заменил резолв прямым импортом SPIRAL_SCENARIO
 - [Phase 04]: 04-02: tanh1/tanh2 — символы звеньев a1/a2 формулы-строки спирали (SubscriptText): повторные активации различимы кликом, символ → ровно одно звено
 - [Phase 04]: [04-04] Переключатель уроков LessonMenu (D-57/D-58/D-59): единый кодовый путь URL→swapLesson — меню = navigate(toPath)+swapLesson, popstate = useLocation→parsePath→swapLesson при рассинхроне id (guard против двойного swap); клавиатурный приоритет — guard [role=menu]/[role=tablist] в keydown-слушателе шага; shapeLabel в данных спеков («1-1-1»/«2-2-1»/«2-3-3-1» — не выводятся из однослойных net); e2e 25/25 ×2 бит-идентичны
+- [Phase 04]: 04-05: режимы «Примеров» (D-60/D-61/D-63) на kit Tabs — дефолт «Таблица» у всех, у спирали вкладки «Формула» нет (мета-строка генерации постоянна); смена урока возвращает дефолт без эффекта (state {lessonId, mode} — режим выводится из дефолта в рендере, reload-семантика D-59)
+- [Phase 04]: 04-05: scatter — чистая раскладка scatterLayout (без DOM) → SVG ScatterView; семантика осей per-урок (1 вход — ось Y = цель y «формула видна глазами», 2 входа — ось Y = x₂; ось Y вверх); единый scatterMap для раскладки и тиков; линия модели/граница/лосс-поверхность не рисуются; клик по точке пример не выбирает (D-62)
+- [Phase 04]: 04-05: вердикт correct per-loss в TrainingRun (mse |ŷ−y| ≤ 0.5 по апруву 04-01 «ж», bce без изменений) — один предикат на таблицу/тултипы/точность эпохи; scatter-гало и приезд панелей (fade+rise по UI-SPEC) — в print-гейте, reduced-motion гасит глобально (универсальный *-селектор гейта — посылка плана про «список классов 893-905» устарела с 03-05)
+- [Phase 04]: 04-05: close-out после обрыва сессии исполнителя по квоте (usage limit 5h) — 4 коммита были на месте, все гейты независимо перепрогнаны оркестратором (211 юнит / e2e 29 ×2, hash 3b53c9c779206991 совпал с телом коммита), SUMMARY составлен оркестратором по коммитам и коду (Decisions/Deviations восстановлены — верификатору сверять с кодом); кандидат в UI-REVIEW — картинка спирали (решение «г») и мобильный тир режимов
 
 ### Pending Todos
 
@@ -200,6 +205,6 @@ None. Фаза 03 закрыта (2026-11-19: UAT 22/22, VERIFICATION passed 8/8
 
 ## Session Continuity
 
-Last session: 2026-11-24T06:50:07.726Z
-Stopped at: Completed 04-04-PLAN.md
+Last session: 2026-11-24T17:02:09.000Z
+Stopped at: Completed 04-05-PLAN.md
 Resume file: None

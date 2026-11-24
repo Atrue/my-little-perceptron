@@ -144,9 +144,9 @@ status: complete
 
 ## Performance
 
-- **Duration:** ~25 min исполнитель (коммиты 10:03–10:21 +03:00, 2026-11-24) + ~15 min close-out оркестратором
+- **Duration:** ~25 min исполнитель (коммиты 10:03–10:21 +03:00, 2026-11-24); close-out оркестратором — 15:03Z → 17:02Z wall-clock (с паузами на квоту провайдера)
 - **Started:** 2026-11-24T07:03:54Z (первый коммит `4132bf3`; чтение контекста — ранее)
-- **Completed:** 2026-11-24T15:15Z (close-out оркестратора)
+- **Completed:** 2026-11-24T17:02Z (close-out оркестратора)
 - **Tasks:** 3 of 3
 - **Files modified:** 8 (3 созданы, 5 правлены; +832/−80 строк) — строго `files_modified` плана
 - **Гейты (независимо перепроверены оркестратором на HEAD `5129582`):** pnpm test 211/211 (+14: 11 scatterLayout, 3 trainingRun) · pnpm lint 0 errors (warnings — baseline) · pnpm build ✓ · pnpm e2e 29/29 ×2 бит-идентичны (19 скриншотов, hash каталога `3b53c9c779206991` — совпадает с hash в теле коммита `5129582`); маркеры MODES-WIRED / SCATTER-WIRED / HALO-GATED / E2E-MODES / GATES-UNTOUCHED выведены
