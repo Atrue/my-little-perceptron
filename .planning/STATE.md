@@ -4,16 +4,16 @@ milestone: v1.3
 current_phase: 04
 current_phase_name: Сценарии, клиентский роутинг и лекционный режим
 status: executing
-stopped_at: Completed 04-02-PLAN.md
-last_updated: "2026-11-24T06:21:11.302Z"
-last_activity: 2026-11-23
+stopped_at: Completed 04-04-PLAN.md
+last_updated: "2026-11-24T06:50:08.238Z"
+last_activity: 2026-11-24
 last_activity_desc: Phase 04 execution started
-state_head: 55845e5c04343a54e534a42afa899b9d5a56adb1
+state_head: 8db69450d9ec8b3152e145ed5e6b5a8976893baa
 progress:
   total_phases: 7
   completed_phases: 6
   total_plans: 43
-  completed_plans: 39
+  completed_plans: 40
 ---
 
 # Project State
@@ -28,9 +28,9 @@ See: .planning/PROJECT.md (updated 2026-11-19)
 ## Current Position
 
 Phase: 04 (Сценарии, клиентский роутинг и лекционный режим) — EXECUTING
-Plan: 4 of 7
-Status: Plans 04-01 + 04-03 + 04-02 complete (уроки 1–3 в реестре, LESSON_SLUGS = 3 урока) — ready for Wave 3 (04-04 переключатель)
-Last activity: 2026-11-24 — 04-02 executed (continuation после таймаута предшественника: спеки уроков 2/3 + tdd-гейты спирали, 195 юнитов)
+Plan: 5 of 7
+Status: Plans 04-01 + 04-03 + 04-02 + 04-04 complete (переключатель уроков в шапке: меню/popstate/D-59/клавиатурный guard, e2e 25) — ready for Wave 4 (04-05 режимы «Примеров»)
+Last activity: 2026-11-24 — 04-04 executed (LessonMenu + useLocation-подписка App + guard StepControls; 197 юнитов, e2e 25 ×2 бит-идентичны; интерим-дефолт neuron до 04-06)
 
 Progress: [█████████░] 86%
 
@@ -89,6 +89,7 @@ Progress: [█████████░] 86%
 | Phase 04 P01 | 21 min | 3 tasks | 31 files |
 | Phase 04 P03 | 9 min | 2 tasks | 5 files |
 | Phase 04 P02 | 45 min | 2 tasks | 9 files |
+| Phase 04 P04-04 | 45 min | 2 tasks | 12 files |
 
 ## Accumulated Context
 
@@ -169,6 +170,7 @@ Recent decisions affecting current work:
 - [Phase 04]: 04-02: живая сходимость спирали глубже эмпирики (e60 0.093/98% → e100 0.0008/100% против 0.08/98% ресёрча; e1/e10/e60 совпали до 3-го знака) — гейт НЕ ослаблен, пороги окна 50–150/loss≤0.19/acc≥95% выполнены с запасом, константы не правились
 - [Phase 04]: 04-02: RED-гейты до спека через реестр-резолв с клампом (T-04-07) — компилирующийся тест падает на утверждении id, RED_EVIDENCE_OK; GREEN заменил резолв прямым импортом SPIRAL_SCENARIO
 - [Phase 04]: 04-02: tanh1/tanh2 — символы звеньев a1/a2 формулы-строки спирали (SubscriptText): повторные активации различимы кликом, символ → ровно одно звено
+- [Phase 04]: [04-04] Переключатель уроков LessonMenu (D-57/D-58/D-59): единый кодовый путь URL→swapLesson — меню = navigate(toPath)+swapLesson, popstate = useLocation→parsePath→swapLesson при рассинхроне id (guard против двойного swap); клавиатурный приоритет — guard [role=menu]/[role=tablist] в keydown-слушателе шага; shapeLabel в данных спеков («1-1-1»/«2-2-1»/«2-3-3-1» — не выводятся из однослойных net); e2e 25/25 ×2 бит-идентичны
 
 ### Pending Todos
 
@@ -198,6 +200,6 @@ None. Фаза 03 закрыта (2026-11-19: UAT 22/22, VERIFICATION passed 8/8
 
 ## Session Continuity
 
-Last session: 2026-11-24T06:21:10.807Z
-Stopped at: Completed 04-02-PLAN.md
+Last session: 2026-11-24T06:50:07.726Z
+Stopped at: Completed 04-04-PLAN.md
 Resume file: None
