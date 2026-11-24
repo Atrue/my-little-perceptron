@@ -1,10 +1,11 @@
-import { run } from '../../run/run'
+import { run, swapLesson } from '../../run/run'
 import { useRunSlice } from '../../run/useRunSlice'
 import { activeScenario, netShapeOf } from '../../run/scenario'
 import { isLegacyHash, parsePath, toPath } from '../../run/url'
 import type { Phase } from '../../tensor'
+import { useEffect } from 'react'
 import { MotionConfig } from 'motion/react'
-import { Router } from 'wouter'
+import { useLocation, Router } from 'wouter'
 import { ComputationGraph } from '../graph/ComputationGraph'
 import { EpochSummary } from '../epoch/EpochSummary'
 import { ExamplesPanel } from '../dataset/ExamplesPanel'
@@ -17,6 +18,7 @@ import { OperationPanel } from '../operation/OperationPanel'
 import { ResultPanel } from '../dataset/ResultPanel'
 import { StepControls } from '../stepper/StepControls'
 import { StepperBand } from '../stepper/StepperBand'
+import { LessonMenu } from './LessonMenu'
 
 /**
  * Воркбенч walkthrough (01.2-01 «формула-хребет»): шапка-транспорт →
@@ -66,6 +68,8 @@ if (initialPath.redirect || isLegacyHash(window.location.hash) || window.locatio
 }
 
 export function App() {
+  const [location] = useLocation()
+  const scenarioTitle = useRunSlice((r) => r.scenario.title)
   const epoch = useRunSlice((r) => r.epoch)
   const sampleNumber = useRunSlice((r) => r.sampleIndex + 1)
   const stepNumber = useRunSlice((r) => r.stepInSample)
@@ -76,12 +80,38 @@ export function App() {
   const phase = record?.phase ?? activeScenario().ops[0]!.phase
   const phaseVar = PHASE_COLOR_VAR[phase]
 
+  // popstate-путь (D-55/D-59): URL — источник истины. wouter слушает history
+  // (popstate + собственные pushState/replaceState-события), эта подписка —
+  // единый кодовый путь «смена локации → смена урока»: parsePath клампит
+  // невалидное (никогда не бросает, T-04-11), swapLesson меняет урок честным
+  // сбросом, когда URL разошёлся с активным (выбор в меню уже сделал swap —
+  // повтора не происходит). navigate здесь не вызывается: URL уже изменён
+  // браузером; прямой window-listener popstate не пишем — его слушает wouter.
+  useEffect(() => {
+    const { lesson } = parsePath(location)
+    if (activeScenario().id !== lesson) swapLesson(lesson)
+  }, [location])
+
+  // document.title (UI-SPEC Copywriting): «<имя урока> — Backprop без магии»;
+  // обновляется при смене урока (титул — срез живого прогона, RU-first из
+  // данных спека).
+  useEffect(() => {
+    document.title = `${scenarioTitle} — Backprop без магии`
+  }, [scenarioTitle])
+
   return (
     <Router>
       <MotionConfig reducedMotion="user">
         <div className={`flex min-h-screen flex-col bg-background font-sans text-on-surface xl:h-screen${mode === 'lecture' ? ' lecture' : ''}`}>
       <header className="flex shrink-0 flex-wrap items-center gap-x-4 gap-y-2 border-b border-outline-variant px-4 py-2 xl:h-14">
-        <h1 className="app-heading mr-auto min-w-0 shrink truncate">{activeScenario().title}</h1>
+        {/* Заголовок + переключатель уроков (D-57): меню сразу справа от h1
+            (gap 4); h1 остаётся единственным Display-элементом экрана,
+            truncate сохраняется; mr-auto группы держит транспорт справа
+            (UX-03, flex-wrap уже есть) */}
+        <div className="mr-auto flex min-w-0 items-center gap-1">
+          <h1 className="app-heading min-w-0 shrink truncate">{scenarioTitle}</h1>
+          <LessonMenu />
+        </div>
         <span
           data-testid="phase-badge"
           className="phase-badge ui-label"

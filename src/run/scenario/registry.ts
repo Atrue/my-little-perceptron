@@ -5,6 +5,7 @@
  * реестра (внешних потребителей нет, аудит ревью 02-11).
  */
 
+import { LESSON_SLUGS } from '../url'
 import { LESSON1_SCENARIO } from './lesson1'
 import { LESSON2_SCENARIO } from './lesson2'
 import { NEURON_SCENARIO } from './neuron'
@@ -22,6 +23,12 @@ const SCENARIOS: Readonly<Record<string, ScenarioModel>> = {
 
 /** Белый список id реестра (инвариант round-trip слаг ↔ спек, url.test.ts). */
 export const SCENARIO_IDS: readonly string[] = Object.keys(SCENARIOS)
+
+/** Каталог уроков для переключателя (D-57): только слаги LESSON_SLUGS в их
+ *  порядке — интерим neuron/xor в меню не показываются (до 04-06). */
+export const LESSON_CATALOG: readonly ScenarioModel[] = LESSON_SLUGS.map(
+  (slug) => SCENARIOS[slug]!,
+)
 
 /** Спец по id из белого списка url (невалидное клампится к дефолту). */
 function scenarioById(id: string): ScenarioModel {

@@ -238,6 +238,43 @@ sub { /* подстрочные индексы (план Б §5.5: ASCII z1 + <s
   flex: none;
 }
 
+/* Меню уроков (04-04, D-57/D-58; kit DropdownMenu — портал radix): пункт =
+   имя урока (Body 16/400) + моно-мета формы сети (JBM 12/400); маркер
+   ТОЛЬКО текущего — мятная точка-лидер (индикатор-глит кита radio_button_
+   checked скрыт, aria-checked/клавиатура несёт radix). max-width 320 +
+   truncate — контент-обёртка компонента (UI-SPEC long-text). */
+.lesson-menu-item > span:first-child .icon {
+  display: none; /* глиф-радио кита скрыт: маркер — точка-лидер ниже */
+}
+.lesson-menu-item > span:first-child::after {
+  content: '';
+  width: 8px;
+  height: 8px;
+  border-radius: 9999px;
+  background: transparent;
+}
+.lesson-menu-item[data-state='checked'] > span:first-child::after {
+  background: var(--color-primary); /* мята — маркер текущего урока (D-57) */
+}
+.lesson-menu-name { /* имя урока — Body Geist 16/400 (UI-SPEC Typography) */
+  font-size: var(--ui-size);
+  font-weight: 400;
+  line-height: 1.5;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.lesson-menu-meta { /* моно-мета формы сети — JBM 12/400, on-surface-variant */
+  font-family: var(--font-mono);
+  font-size: calc(var(--num-size) * 0.75);
+  font-weight: 400;
+  line-height: 1.2;
+  color: var(--color-on-surface-variant);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
 /* Кнопки — kit Button (D-43, 03-02): .btn/.btn-primary удалены с последним
    потребителем; toggle-состояние — variant toggle кита. Focus-ring остаётся
    глобальным (kit Button наследует как нативная button). */

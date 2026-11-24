@@ -67,6 +67,26 @@ describe('url: белый список слагов и клампинг (D-55)',
   })
 })
 
+describe('url: round-trip полного реестра (04-04, D-55)', () => {
+  it('round-trip: toPath(parsePath(/slug)) === /slug для каждого слага уроков', () => {
+    for (const slug of LESSON_SLUGS) {
+      const parsed = parsePath(`/${slug}`)
+      expect(parsed.redirect, `слаг ${slug} каноничен — replaceState не нужен`).toBe(false)
+      expect(toPath(parsed.lesson), `round-trip ${slug} замкнут`).toBe(`/${slug}`)
+    }
+  })
+
+  it('round-trip интерим-набора (5 записей): дефолт замыкает легаси-путь, невалидное клампится', () => {
+    // интерим до 04-06: DEFAULT_LESSON = neuron, поэтому '/neuron' —
+    // канонический путь дефолта и round-trip замкнут (после 04-06 дефолтом
+    // станет lesson-1-line — инвариант перепишет сам себя)
+    expect(toPath(parsePath('/neuron').lesson)).toBe('/neuron')
+    expect(parsePath('/neuron').redirect).toBe(false)
+    expect(toPath(parsePath('/foo').lesson)).toBe(`/${DEFAULT_LESSON}`)
+    expect(toPath(parsePath('/').lesson)).toBe(`/${DEFAULT_LESSON}`)
+  })
+})
+
 describe('url ↔ реестр: инвариант-компаньон (assumption-delta 04)', () => {
   it('каждый слаг LESSON_SLUGS ∪ LEGACY_SLUGS резолвится реестром в спек с совпадающим id', () => {
     for (const slug of [...LESSON_SLUGS, ...LEGACY_SLUGS]) {
