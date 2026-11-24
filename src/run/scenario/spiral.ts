@@ -611,6 +611,7 @@ export const SPIRAL_SCENARIO: ScenarioModel = {
   id: 'lesson-3-spiral',
   title: 'Урок 3 · Спираль: два класса',
   datasetLabel: '50 точек · 2 рукава',
+  shapeLabel: '2-3-3-1',
   datasetMeta: { note: 'спираль TF: r = i/n·5 · t = 0.75·i/n·2π + ΔT · шум U(−1,1)·0.1 · сид 42' },
   net: [
     { inputs: 2, units: 3, activation: 'tanh' },

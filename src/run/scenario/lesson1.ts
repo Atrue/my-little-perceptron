@@ -199,6 +199,7 @@ export const LESSON1_SCENARIO: ScenarioModel = {
   id: 'lesson-1-line',
   title: 'Урок 1 · Прямая: y = 2x + 10',
   datasetLabel: '10 точек: y = 2x + 10',
+  shapeLabel: '1-1-1',
   datasetMeta: { formula: 'y = 2x + 10', note: '10 точек: x от −4 до 5, ответ по формуле без шума' },
   net: [{ inputs: 1, units: 1, activation: 'identity' }],
   loss: { kind: 'mse' },

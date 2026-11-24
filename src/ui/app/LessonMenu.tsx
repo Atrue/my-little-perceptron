@@ -60,7 +60,7 @@ export function LessonMenu() {
             >
               <span className="flex min-w-0 flex-1 flex-col">
                 <span className="lesson-menu-name">{spec.title}</span>
-                <span className="lesson-menu-meta">{netShapeOf(spec)}</span>
+                <span className="lesson-menu-meta">{spec.shapeLabel ?? netShapeOf(spec)}</span>
               </span>
             </DropdownMenuRadioItem>
           ))}

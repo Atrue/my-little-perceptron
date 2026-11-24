@@ -208,6 +208,7 @@ export const LESSON2_SCENARIO: ScenarioModel = {
   id: 'lesson-2-plane',
   title: 'Урок 2 · Плоскость: z = 10·x₁ + x₂',
   datasetLabel: '9 точек сетки 3×3',
+  shapeLabel: '2-2-1',
   datasetMeta: { formula: 'z = 10·x₁ + x₂', note: 'сетка {−1, 0, 1}² · 9 примеров' },
   net: [{ inputs: 2, units: 1, activation: 'identity' }],
   loss: { kind: 'mse' },
