@@ -10,16 +10,9 @@ import { buildModel, SampleCursor, type ScenarioNet, type SampleTensors, type St
 import { activeScenario, type ScenarioModel } from './scenario'
 import { buildStepRecord, firstOpValue, flatWeights } from './stepRecords'
 import type { Drill, EpochSummaryData, HistoryRecord, LinkSelection, Mode, RunScreen, SegmentId } from './types'
+import { isCorrect } from './verdict'
 
 type Listener = () => void
-
-/** Вердикт примера per-loss (04-05, D-60): mse — порог близости |ŷ−y| ≤ 0.5
- *  (апрув 04-01 Task 1 «ж»); bce — прежний порог 0.5 вероятности. Один
- *  предикат на лосс-точку эпохи и запись истории: таблица «Примеров»,
- *  сводка эпохи и тултипы scatter читают одно и то же поле correct. */
-function isCorrect(loss: ScenarioModel['loss']['kind'], yhat: number, y: number): boolean {
-  return loss === 'mse' ? Math.abs(yhat - y) <= 0.5 : (yhat >= 0.5) === (y >= 0.5)
-}
 
 export class TrainingRun {
   readonly scenario: ScenarioModel
@@ -42,7 +35,7 @@ export class TrainingRun {
    *  заполнена теми же числами, что и после пошагового прохода. */
   sampleOpValues: readonly number[] = []
   /** Признак верности каждого сэмпла текущей эпохи (per-loss: mse —
-   *  |ŷ−y| ≤ 0.5, bce — порог 0.5 вероятности; см. isCorrect). */
+   *  |ŷ−y| ≤ 0.5, bce — порог 0.5 вероятности; см. verdict.ts isCorrect). */
   epochCorrect: readonly boolean[] = []
   /** Сводки завершённых эпох (L до/после, точность). */
   completedEpochs: readonly EpochSummaryData[] = []

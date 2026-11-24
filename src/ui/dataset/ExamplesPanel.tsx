@@ -5,13 +5,16 @@ import { formatKey } from '../../format'
 import { Card, CardAction, CardHeader, CardTitle, Tabs, TabsContent, TabsList, TabsTrigger } from '../kit'
 import { SubscriptText } from '../typography/SubscriptText'
 import { ScatterView } from './ScatterView'
+import { datasetColumns } from './datasetColumns'
 
 /**
  * «Примеры» (01.2-05; таблица-датасет — 01.2-07, пункт 8 цикла 2): режимы
  * датасета урока (D-60/D-63, план 04-05) — kit Tabs под шапкой карточки:
  * «Формула» (только линейные, из datasetMeta.formula), «Таблица» (существующий
- * контракт: колонки = переменные x₁ | x₂ | y | ŷ | ✓, строки = примеры, гало
- * строки, ŷ/вердикт fade+rise; вердикт per-loss — поле correct движка),
+ * контракт: колонки = переменные урока, адаптивно из спека (datasetColumns) —
+ * входы x | x₁, x₂ и цель (y; урок 2 — переменная плоскости z), строки =
+ * примеры, гало строки, ŷ/вердикт fade+rise; вердикт per-loss — поле correct
+ * движка),
  * «График» (SVG-scatter — ScatterView, план 04-05 Task 2). Дефолт «Таблица»
  * (D-61); смена урока возвращает дефолт (семантика = reload, D-59). У спирали
  * вкладки «Таблица»+«График» и постоянная мета-строка описания генерации
@@ -44,6 +47,7 @@ export function ExamplesPanel() {
   const epoch = useRunSlice((r) => r.epoch)
   const history = useRunSlice((r) => r.sampleHistory)
   const spec = activeScenario()
+  const columns = datasetColumns(spec)
   const wrapRef = useRef<HTMLDivElement>(null)
   const haloRef = useRef<HTMLDivElement>(null)
 
@@ -137,14 +141,13 @@ export function ExamplesPanel() {
             <table className="samples-table num" aria-label="Примеры обучающей выборки: переменные по колонкам">
               <thead>
                 <tr>
+                  {columns.inputs.map((label) => (
+                    <th key={label} scope="col" className="ui-label text-on-surface-variant">
+                      <SubscriptText text={label} />
+                    </th>
+                  ))}
                   <th scope="col" className="ui-label text-on-surface-variant">
-                    <SubscriptText text="x1" />
-                  </th>
-                  <th scope="col" className="ui-label text-on-surface-variant">
-                    <SubscriptText text="x2" />
-                  </th>
-                  <th scope="col" className="ui-label text-on-surface-variant">
-                    y
+                    <SubscriptText text={columns.target} />
                   </th>
                   <th scope="col" className="ui-label text-on-surface-variant">
                     ŷ
@@ -160,14 +163,15 @@ export function ExamplesPanel() {
                   const current = i === sampleIndex
                   return (
                     <tr
-                      key={`${sample.x[0]}-${sample.x[1]}`}
+                      key={sample.x.join(',')}
                       aria-current={current ? 'true' : undefined}
                       data-testid="sample-row"
                       data-index={i}
                       className={`sample-row${current ? ' sample-row-current' : ''}`}
                     >
-                      <td>{sample.x[0]}</td>
-                      <td>{sample.x[1]}</td>
+                      {sample.x.map((value, j) => (
+                        <td key={columns.inputs[j]}>{value}</td>
+                      ))}
                       <td>{sample.y}</td>
                       <td>
                         {rec ? (
