@@ -1,7 +1,7 @@
 import { expect, test, type Page } from 'playwright/test'
 import { mkdirSync, rmSync } from 'node:fs'
 import { formatKey } from '../src/format'
-import { ETALON_LESSON1_SAMPLE_1, ETALON_NEURON_SAMPLE_1 } from '../src/run/etalon-constants'
+import { ETALON_LESSON1_SAMPLE_1 } from '../src/run/etalon-constants'
 import { LESSON1_SCENARIO, LESSON2_SCENARIO, SPIRAL_SCENARIO, type ScenarioModel } from '../src/run/scenario'
 
 /**
@@ -20,10 +20,14 @@ import { LESSON1_SCENARIO, LESSON2_SCENARIO, SPIRAL_SCENARIO, type ScenarioModel
  * (3) эквивалентность: «Запустить эпоху» даёт экран эпохи с теми же числами,
  *     что и пошаговый проход (сравнение текста экрана);
  * (4) «Следующая эпоха» → «Эпоха 2 · пример 1 · шаг 1»;
- * (5) честный reload: индикатор на первой операции, URL — канонический путь
- *     дефолтного урока, те же числа первого шага (DOCS-05);
- * (6) легаси-хэш #scenario=xor клампится к дефолту: контент дефолтного урока,
+ * (5) честный reload: корень '/' канонизирован в /lesson-1-line ДО первого
+ *     рендера (DOCS-04 — дефолт библиотеки: урок 1), индикатор на первой
+ *     операции, те же числа первого шага (DOCS-05);
+ * (6) легаси-хэш #scenario=xor клампится к дефолту: контент урока 1,
  *     URL канонизирован, 404 нет (D-55/T-04-02);
+ * (36) публичные закладки после удаления носителей хэш-эпохи (D-54): бывшие
+ *     пути /neuron, /xor, невалидное и легаси-хэши — кламп к уроку 1 без 404
+ *     (T-04-17);
  * (7–9) UX-02 клавиатура: → / Space / PgDn исполняют шаг вперёд;
  * (10) UX-02 «назад» отсутствует by design (ревью R3): ← / Backspace / PgUp
  *     не меняют позицию;
@@ -100,6 +104,7 @@ import { LESSON1_SCENARIO, LESSON2_SCENARIO, SPIRAL_SCENARIO, type ScenarioModel
  * отсутствует на update-опе). Двойной прогон бит-идентичен (DPR2 — 01.1-04).
  * Носитель каждого теста открывается ГОТО по явному пути (чистый прогон
  * модуля: таблицы графа/звеньев строятся по activeScenario() на импорте).
+ * Дефолт корня — урок 1 (D-54 исполнён: реестр и URL — ровно три урока).
  */
 
 /** Носители e2e — три урока библиотеки (DOCS-03): объёмы читаются из спеков. */
@@ -138,9 +143,6 @@ test.beforeEach(async ({ page }) => {
 
 /** Текст экрана эпохи пошагового прохода — носитель для проверки (3). */
 let stepwiseEpochText: string | null = null
-
-/** Пиновое число neuron-сэмпла 1 (межраннеровый мостик: константы ← playwright). */
-const neuronOut = (op: number): number => (ETALON_NEURON_SAMPLE_1[op]!.outputs as number[])[0]!
 
 /** Пиновое число сэмпла 1 урока 1 (межраннеровый мостик; D-51). */
 const lesson1Out = (op: number): number => (ETALON_LESSON1_SAMPLE_1[op]!.outputs as number[])[0]!
@@ -263,10 +265,15 @@ test('4) «Следующая эпоха» открывает эпоху 2 — �
   await expect(page.getByTestId('step-indicator')).toHaveText('Эпоха 2 · пример 1 · шаг 2')
 })
 
-test('5) честный reload: индикатор на первой операции, те же числа первого шага, URL — канонический путь дефолта', async ({
+test('5) честный reload: индикатор на первой операции, те же числа первого шага; корень → канонический путь урока 1', async ({
   page,
 }) => {
-  await page.goto('/')
+  // корень '/' клампится к дефолту — уроку 1 — replaceState ДО первого
+  // рендера (DOCS-04: canonical URL с первого визита, без экрана-редиректа)
+  const response = await page.goto('/')
+  expect(response?.status(), 'корень отвечает 200 (SPA-fallback, без экрана-редиректа)').toBe(200)
+  expect(page.url(), 'корень канонизирован в путь урока 1').toMatch(/\/lesson-1-line$/)
+  await expect(page.locator('h1'), 'с первого кадра — урок 1').toHaveText('Урок 1 · Прямая: y = 2x + 10')
   await page.getByTestId('btn-next').click()
   // числа первого шага до reload (DOCS-05: детерминированный старт)
   const firstStepBefore = await page.getByTestId('step-panel').textContent()
@@ -275,7 +282,7 @@ test('5) честный reload: индикатор на первой опера�
   await page.getByTestId('toggle-lecture').click()
   await page.reload()
   await expect(page.getByTestId('step-indicator')).toHaveText('Эпоха 1 · пример 1 · шаг 1')
-  expect(page.url(), 'путь несёт только урок (интерим-дефолт /neuron до 04-06); позиция и режим из URL ушли (R3/D-55)').toMatch(/\/neuron$/)
+  expect(page.url(), 'путь несёт только урок; позиция и режим из URL ушли (R3/D-55)').toMatch(/\/lesson-1-line$/)
   await expect(page.getByTestId('toggle-lecture'), 'лекционный режим — toggle без URL, после reload — default').toHaveAttribute(
     'aria-pressed',
     'false',
@@ -288,14 +295,14 @@ test('5) честный reload: индикатор на первой опера�
 
 test('6) легаси-хэш #scenario=xor клампится: контент дефолтного урока, URL канонизирован, 404 нет', async ({ page }) => {
   await page.goto('/#scenario=xor')
-  await expect(page.locator('h1'), 'легаси-хэш не выбирает носитель — кламп к дефолту (D-55, T-04-02)').toHaveText(
-    'Один нейрон: backprop по шагам',
+  await expect(page.locator('h1'), 'легаси-хэш не выбирает носитель — кламп к дефолту (D-55, T-04-02/T-04-17)').toHaveText(
+    'Урок 1 · Прямая: y = 2x + 10',
   )
-  expect(page.url(), 'URL заменён на канонический путь дефолта — без 404').toMatch(/\/neuron$/)
+  expect(page.url(), 'URL заменён на канонический путь дефолта — без 404 и без хэша').toMatch(/\/lesson-1-line$/)
   await expect(page.getByTestId('step-indicator')).toHaveText('Эпоха 1 · пример 1 · шаг 1')
   await page.getByTestId('btn-next').click()
   const panel = await page.getByTestId('step-panel').textContent()
-  expect(panel, 'первый шаг дефолтного урока — пин ETALON_NEURON_SAMPLE_1').toContain(formatKey(neuronOut(0)))
+  expect(panel, 'первый шаг дефолтного урока — пин ETALON_LESSON1_SAMPLE_1').toContain(formatKey(lesson1Out(0)))
 })
 
 test('7) UX-02: ArrowRight исполняет шаг вперёд (шаг 1 → 2)', async ({ page }) => {
@@ -1337,4 +1344,29 @@ test('35) спираль по прямой ссылке: шаги → reload →
   await expect(page.getByTestId('epoch-summary'), 'прогон не переносится (DOCS-05)').toHaveCount(0)
   expect(page.url(), 'URL несёт только урок').toMatch(/\/lesson-3-spiral$/)
   expect(await snapshot(), 'тот же детерминированный старт: те же числа первых шагов').toBe(before)
+})
+
+test('36) публичные закладки: бывшие пути /neuron и /xor, невалидное и легаси-хэши клампятся к уроку 1 без 404 (T-04-17)', async ({
+  page,
+}) => {
+  // бывшие пути хэш-эпохи (спеки удалены — D-54), невалидное и трейлинг-слэш:
+  // кламп к дефолту + replaceState канонического пути; контент — урок 1
+  for (const path of ['/neuron', '/xor', '/foo', '/lesson-1-line/']) {
+    const response = await page.goto(path)
+    expect(response?.status(), `${path}: 200 — экрана 404 нет`).toBe(200)
+    expect(page.url(), `${path}: URL заменён на канонический путь урока 1`).toMatch(/\/lesson-1-line$/)
+    await expect(page.locator('h1'), `${path}: открыт урок 1`).toHaveText('Урок 1 · Прямая: y = 2x + 10')
+    await expect(page.getByTestId('step-indicator'), `${path}: прогон с первой операции`).toHaveText('Эпоха 1 · пример 1 · шаг 1')
+    await page.getByTestId('btn-next').click()
+    const panel = await page.getByTestId('step-panel').textContent()
+    expect(panel, `${path}: первый шаг урока 1 — пин ETALON_LESSON1_SAMPLE_1`).toContain(formatKey(lesson1Out(0)))
+  }
+
+  // легаси-хэш с бывшими значениями сценария: формат умер, закладка жива
+  for (const hash of ['#scenario=neuron', '#scenario=xor', '#scenario=bogus']) {
+    const response = await page.goto(`/${hash}`)
+    expect(response?.status(), `${hash}: 200 — экрана 404 нет`).toBe(200)
+    expect(page.url(), `${hash}: хэш снят, URL — канонический путь урока 1`).toMatch(/\/lesson-1-line$/)
+    await expect(page.locator('h1'), `${hash}: открыт урок 1`).toHaveText('Урок 1 · Прямая: y = 2x + 10')
+  }
 })

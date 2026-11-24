@@ -30,9 +30,10 @@
 | `trainingRun.ts` | `TrainingRun` | класс прогона (эпохи/FF/reset/история, Set-listeners) |
 | `stepRecords.ts` | `buildStepRecord`, `currentPhase`, `firstOpValue`, `flatWeights` | снимки операций в StepRecord (связная группа) |
 | `types.ts` | `Mode`, `LinkSelection`, `RunScreen`, `EpochSummaryData`, `Drill`, `SampleRecord`, `StartRecord`, `HistoryRecord`, `isSampleRecord`, `SegmentId` | типы и guard'ы истории сессии; SegmentId живёт в run-слое (D-34) |
-| `url.ts` | путь-парсер | `LESSON_SLUGS`/`parsePath`/`toPath`/`isLegacyHash`: путь `/lesson-N-slug` несёт только урок, невалидное клампится (D-55) |
-| `etalon-constants.ts` | эталонные константы | plain-TS, 0 импортов (NFR-02) |
-| `scenario/` | `NEURON_SCENARIO`, `XOR_SCENARIO`, `LESSON1_SCENARIO`, `XOR_START_WEIGHTS`, `activeScenario`, `activateScenario`, `netShapeOf`, `SCENARIO_IDS`, типы | декларативные модели сценариев: types / bindings (фабрики узлов-рёбер) / xor / neuron / lesson1 / registry (реестр) + баррел; сценарий = файл данных (интерим neuron/xor до 04-06 — D-54) |
+| `url.ts` | путь-парсер | `LESSON_SLUGS`/`DEFAULT_LESSON`/`parsePath`/`toPath`/`isLegacyHash`: путь `/lesson-N-slug` несёт только урок, невалидное клампится (D-55); дефолт — урок 1 (корень → `/lesson-1-line`) |
+| `etalon-constants.ts` | эталонные константы | plain-TS, 0 импортов (NFR-02): `ETALON_LESSON1_SAMPLE_1` — эталон-мостик урока 1 |
+| `verdict.ts` | `isCorrect` | вердикт примера per-loss (mse — порог близости \|ŷ−y\| ≤ 0.5, bce — порог 0.5): один предикат на историю, сводку эпохи и карточку «Результат» |
+| `scenario/` | `LESSON1_SCENARIO`, `LESSON2_SCENARIO`, `SPIRAL_SCENARIO`, `SPIRAL_START_WEIGHTS`, `spiralSamples`, `activeScenario`, `activateScenario`, `netShapeOf`, `SCENARIO_IDS`, `LESSON_CATALOG`, типы | декларативные модели уроков — библиотека ровно трёх (DOCS-03, D-54): types / bindings (фабрики узлов-рёбер) / lesson1 / lesson2 / spiral / registry (реестр) + баррел; урок = файл данных (слаг `url.ts` + запись реестра приходят вместе) |
 | `history/` | `seriesOf`, `sessionGeometryOf`, `buildLossChartData`, `linkHistoryOf`, `capLinkHistory`, `WEIGHT_ROWS`, типы | история обучения (UX-05/UX-06): series (серии спека) / session (геометрия сессии) / lossChart (график лосса) / linkHistory (история звена) + баррел; LINK_HISTORY_CAP — внутренняя |
 
 Собственные поля `window.*` для состояния не используются (D-33) — стейт

@@ -1,10 +1,10 @@
 /**
- * Баррел домена scenario/ — декларативные модели сценариев (D-30/D-31) и
- * реестр. Импорт-спецификаторы './scenario' и '../run/scenario' у
- * потребителей не меняются (D-34). Сценарий = файл данных: фаза 3
- * добавляет MLP-спек файлом в эту папку.
+ * Баррел домена scenario/ — декларативные модели уроков (D-30, D-51..D-53)
+ * и реестр. Импорт-спецификаторы './scenario' и '../run/scenario' у
+ * потребителей не меняются (D-34). Библиотека — ровно три урока (DOCS-03,
+ * D-54): урок = файл данных; новый урок добавляется файлом в эту папку
+ * вместе со слагом (url.ts LESSON_SLUGS) и записью реестра.
  */
-export { NEURON_SCENARIO } from './neuron'
 export { LESSON1_SCENARIO } from './lesson1'
 export { LESSON2_SCENARIO } from './lesson2'
 export { SPIRAL_SCENARIO, SPIRAL_START_WEIGHTS, spiralSamples } from './spiral'
@@ -25,4 +25,3 @@ export type {
   ScenarioRender,
   SeriesNodePick,
 } from './types'
-export { XOR_SCENARIO, XOR_START_WEIGHTS } from './xor'

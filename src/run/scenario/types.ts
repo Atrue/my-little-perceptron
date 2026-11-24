@@ -151,14 +151,14 @@ export interface ScenarioRender {
 }
 
 export interface ScenarioModel {
-  /** Слаг урока пути /lesson-N-slug (url.ts: LESSON_SLUGS ∪ LEGACY_SLUGS).
-   *  Интерим фазы 4: neuron/xor живы до 04-06 (D-54); lesson-2-plane и
-   *  lesson-3-spiral входят в union заранее — слаг и спек приходят вместе
-   *  (инвариант round-trip url.test.ts). */
-  id: 'neuron' | 'xor' | 'lesson-1-line' | 'lesson-2-plane' | 'lesson-3-spiral'
+  /** Слаг урока пути /lesson-N-slug — литеральный union «ровно трёх»
+   *  (url.ts: LESSON_SLUGS; D-54). Слаг и спек приходят вместе: кортеж
+   *  принимается только со спеком в реестре (инвариант round-trip
+   *  url.test.ts). */
+  id: 'lesson-1-line' | 'lesson-2-plane' | 'lesson-3-spiral'
   /** RU-заголовок урока — шапка приложения (RU-first, строки в данных спека). */
   title: string
-  /** RU-метка датасета — карточка «Примеры» (выборка AND / выборка XOR). */
+  /** RU-метка датасета — карточка «Примеры» («10 точек: y = 2x + 10»). */
   datasetLabel: string
   /** Каноническая метка архитектуры урока (D-53/D-57: «1-1-1»/«2-2-1»/
    *  «2-3-3-1» — вход-скрытый-выход из описания библиотеки, не механическая
