@@ -2,7 +2,7 @@ import { beforeEach, describe, expect, it } from 'vitest'
 import { TrainingRun } from './trainingRun'
 import { flatWeights } from './stepRecords'
 import { isSampleRecord, type HistoryRecord, type SampleRecord, type StartRecord } from './types'
-import { XOR_SCENARIO, XOR_START_WEIGHTS } from './scenario'
+import { XOR_SCENARIO, XOR_START_WEIGHTS, LESSON1_SCENARIO } from './scenario'
 
 /**
  * Корень прогона (R3/R4): курсор (эпоха/пример/шаг), границы сэмпла и эпохи,
@@ -315,5 +315,48 @@ describe('TrainingRun: SampleRecord-история сессии (01.2-02)', () =
       ff.advance()
     }
     expect(ff.sampleHistory).toEqual(stepwise.sampleHistory)
+  })
+})
+
+describe('TrainingRun: вердикт correct per-loss (04-05)', () => {
+  it('mse вне порога: первая эпоха урока 1 — есть примеры с |ŷ−y| > 0.5 и correct=false', () => {
+    const mse = new TrainingRun(LESSON1_SCENARIO)
+    mse.runEpoch()
+    const records = mse.sampleHistory.filter(isSampleRecord)
+    expect(records).toHaveLength(LESSON1_SCENARIO.samples.length)
+    const outside = records.filter((rec) => Math.abs(rec.yhat - rec.y) > 0.5)
+    expect(outside.length, 'стартовые веса дают промахи порога близости').toBeGreaterThan(0)
+    for (const rec of outside) {
+      expect(rec.correct, `пример ${String(rec.sampleIndex + 1)} вне порога — ✗`).toBe(false)
+    }
+  })
+
+  it('mse в пороге: к 25-й эпохе урок 1 сошёлся — все |ŷ−y| ≤ 0.5, correct=true, точность эпохи из того же поля', () => {
+    const mse = new TrainingRun(LESSON1_SCENARIO)
+    for (let e = 0; e < 24; e++) {
+      mse.runEpoch()
+      // экран эпохи → следующая эпоха
+      mse.advance()
+    }
+    mse.runEpoch()
+    const records = mse.sampleHistory.filter(isSampleRecord).slice(-LESSON1_SCENARIO.samples.length)
+    for (const rec of records) {
+      expect(Math.abs(rec.yhat - rec.y), `пример ${String(rec.sampleIndex + 1)} в пороге близости`).toBeLessThanOrEqual(0.5)
+      expect(rec.correct).toBe(true)
+    }
+    // точность эпохи — доля примеров в пороге (то же поле epochCorrect)
+    const summary = mse.completedEpochs.at(-1)!
+    expect(summary.epoch).toBe(25)
+    expect(summary.correct).toBe(LESSON1_SCENARIO.samples.length)
+    expect(summary.accuracy).toBe(1)
+    expect([...mse.epochCorrect]).toEqual(records.map((rec) => rec.correct))
+  })
+
+  it('bce не тронут: XOR — прежний порог 0.5 вероятности в истории и epochCorrect', () => {
+    const bce = new TrainingRun(XOR_SCENARIO)
+    bce.runEpoch()
+    const records = bce.sampleHistory.filter(isSampleRecord)
+    for (const rec of records) expect(rec.correct).toBe((rec.yhat >= 0.5) === (rec.y >= 0.5))
+    expect([...bce.epochCorrect]).toEqual(records.map((rec) => (rec.yhat >= 0.5) === (rec.y >= 0.5)))
   })
 })

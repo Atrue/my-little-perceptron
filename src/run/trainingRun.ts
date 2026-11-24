@@ -13,6 +13,14 @@ import type { Drill, EpochSummaryData, HistoryRecord, LinkSelection, Mode, RunSc
 
 type Listener = () => void
 
+/** Вердикт примера per-loss (04-05, D-60): mse — порог близости |ŷ−y| ≤ 0.5
+ *  (апрув 04-01 Task 1 «ж»); bce — прежний порог 0.5 вероятности. Один
+ *  предикат на лосс-точку эпохи и запись истории: таблица «Примеров»,
+ *  сводка эпохи и тултипы scatter читают одно и то же поле correct. */
+function isCorrect(loss: ScenarioModel['loss']['kind'], yhat: number, y: number): boolean {
+  return loss === 'mse' ? Math.abs(yhat - y) <= 0.5 : (yhat >= 0.5) === (y >= 0.5)
+}
+
 export class TrainingRun {
   readonly scenario: ScenarioModel
   model: ScenarioNet
@@ -33,7 +41,8 @@ export class TrainingRun {
    *  Пишутся в обоих режимах — после fast-forward лента завершённого сэмпла
    *  заполнена теми же числами, что и после пошагового прохода. */
   sampleOpValues: readonly number[] = []
-  /** Признак верной классификации каждого сэмпла текущей эпохи (порог 0.5). */
+  /** Признак верности каждого сэмпла текущей эпохи (per-loss: mse —
+   *  |ŷ−y| ≤ 0.5, bce — порог 0.5 вероятности; см. isCorrect). */
   epochCorrect: readonly boolean[] = []
   /** Сводки завершённых эпох (L до/после, точность). */
   completedEpochs: readonly EpochSummaryData[] = []
@@ -91,7 +100,7 @@ export class TrainingRun {
       this.epochLossPoints = [...this.epochLossPoints, cursor.tensors.L!.data[0]!]
       const yhat = cursor.tensors.h[K - 1]!.data[0]!
       const y = cursor.y.data[0]!
-      this.epochCorrect = [...this.epochCorrect, (yhat >= 0.5) === (y >= 0.5)]
+      this.epochCorrect = [...this.epochCorrect, isCorrect(this.scenario.loss.kind, yhat, y)]
     }
     if (op === this.opsCount - 1) {
       // граница сэмпла (sgd-опа, курсор done): запись истории — ЕДИНАЯ для
@@ -108,7 +117,7 @@ export class TrainingRun {
           y: cursor.y.data[0]!,
           yhat: t.h[t.h.length - 1]!.data[0]!,
           loss: t.L!.data[0]!,
-          correct: (t.h[t.h.length - 1]!.data[0]! >= 0.5) === (cursor.y.data[0]! >= 0.5),
+          correct: isCorrect(this.scenario.loss.kind, t.h[t.h.length - 1]!.data[0]!, cursor.y.data[0]!),
           nodes: this.nodeValuesOf(t),
           weights: flatWeights(this.model),
         },
