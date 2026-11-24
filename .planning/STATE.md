@@ -4,16 +4,16 @@ milestone: v1.3
 current_phase: 04
 current_phase_name: Сценарии, клиентский роутинг и лекционный режим
 status: executing
-stopped_at: Completed 04-05-PLAN.md
-last_updated: "2026-11-24T17:02:09.000Z"
+stopped_at: Completed 04-06-PLAN.md
+last_updated: "2026-11-24T17:54:08.732Z"
 last_activity: 2026-11-24
 last_activity_desc: Phase 04 execution started
-state_head: 6f3f2b1ad38c6a93a627cd655648f960c56b1df4
+state_head: 515f022949cec7988f0a707b094b2e1099beb82d
 progress:
   total_phases: 7
   completed_phases: 6
   total_plans: 43
-  completed_plans: 41
+  completed_plans: 42
 ---
 
 # Project State
@@ -28,9 +28,9 @@ See: .planning/PROJECT.md (updated 2026-11-19)
 ## Current Position
 
 Phase: 04 (Сценарии, клиентский роутинг и лекционный режим) — EXECUTING
-Plan: 6 of 7
-Status: Plans 04-01 + 04-03 + 04-02 + 04-04 + 04-05 complete (режимы «Примеров»: формула/таблица/SVG-scatter с гало и тултипами, вердикт per-loss, e2e 29) — ready for Wave 5 (04-06 замена носителя: удаление neuron/xor, дефолт lesson-1-line)
-Last activity: 2026-11-24 — 04-05 executed (ExamplesPanel на kit Tabs + ScatterView/scatterLayout + correct per-loss; сессия исполнителя оборвалась по квоте после 4 коммитов — SUMMARY/tracking закрыты оркестратором; 211 юнитов, e2e 29 ×2 бит-идентичны; интерим-дефолт neuron до 04-06)
+Plan: 7 of 7
+Status: Plans 04-01 + 04-03 + 04-02 + 04-04 + 04-05 + 04-06 complete (D-54 исполнен: библиотека «ровно три урока», дефолт lesson-1-line, neuron/xor удалены, e2e 36 на трёх уроках) — ready for Wave 6 (04-07 docs-sync: D-51..D-63, AGENTS.md URL-строка, ROADMAP критерий 1, док-слой из deferred-items.md фазы)
+Last activity: 2026-11-24 — 04-06 executed (git rm neuron/xor, DEFAULT_LESSON → lesson-1-line, кламп бывших путей/хэшей без 404; e2e мигрировали на уроки 1/2/3; юниты перепараметризованы; карточки «Результат»/«Примеры» адаптивны — WINDOWS 4/5 закрыты; 234 юнита, e2e 36 ×2 бит-идентичны, hash 045989099a6098dc)
 
 Progress: [█████████░] 86%
 
@@ -91,6 +91,7 @@ Progress: [█████████░] 86%
 | Phase 04 P02 | 45 min | 2 tasks | 9 files |
 | Phase 04 P04-04 | 45 min | 2 tasks | 12 files |
 | Phase 04 P05 | 25 min | 3 tasks | 8 files |
+| Phase 04 P06 | 45 min | 2 tasks | 30 files |
 
 ## Accumulated Context
 
@@ -176,6 +177,11 @@ Recent decisions affecting current work:
 - [Phase 04]: 04-05: scatter — чистая раскладка scatterLayout (без DOM) → SVG ScatterView; семантика осей per-урок (1 вход — ось Y = цель y «формула видна глазами», 2 входа — ось Y = x₂; ось Y вверх); единый scatterMap для раскладки и тиков; линия модели/граница/лосс-поверхность не рисуются; клик по точке пример не выбирает (D-62)
 - [Phase 04]: 04-05: вердикт correct per-loss в TrainingRun (mse |ŷ−y| ≤ 0.5 по апруву 04-01 «ж», bce без изменений) — один предикат на таблицу/тултипы/точность эпохи; scatter-гало и приезд панелей (fade+rise по UI-SPEC) — в print-гейте, reduced-motion гасит глобально (универсальный *-селектор гейта — посылка плана про «список классов 893-905» устарела с 03-05)
 - [Phase 04]: 04-05: close-out после обрыва сессии исполнителя по квоте (usage limit 5h) — 4 коммита были на месте, все гейты независимо перепрогнаны оркестратором (211 юнит / e2e 29 ×2, hash 3b53c9c779206991 совпал с телом коммита), SUMMARY составлен оркестратором по коммитам и коду (Decisions/Deviations восстановлены — верификатору сверять с кодом); кандидат в UI-REVIEW — картинка спирали (решение «г») и мобильный тир режимов
+- [Phase 04]: [04-06] D-54 исполнен одним атомарным коммитом: git rm neuron/xor, реестр/url/types — ровно 3 урока, DEFAULT_LESSON = lesson-1-line (корень → /lesson-1-line до первого рендера, DOCS-04); кламп бывших путей /neuron, /xor и легаси-хэша → урок 1 без 404 (T-04-17); ETALON_LESSON1_SAMPLE_1 — единственный эталон, тело без изменений; e2e 36 на трёх уроках ×2 бит-идентичен (hash 045989099a6098dc), 234 юнита
+- [Phase 04]: [04-06] Порядок «захват → удаление» на смене носителя: precondition-гейт (эталон/gradcheck/инварианты урока 1 зелёные до удаления, история коммитов 439e671 → 8ff724a) → юниты перепараметризованы на 3 урока отдельным коммитом (инвариант «drill-down = движок» — спираль op-в-op + третий слой; TrainingRun — урок 2; история — спираль) → атомарное удаление. Буквальный гейт GATES-UNTOUCHED несовместим с D54-REMOVED: отредактирован только src/tensor/expanders.test.ts, движок и freeze не тронуты — WINDOWS deviation ждёт waive владельца
+- [Phase 04]: [04-06] Карточки «Результат»/«Примеры» адаптивны под MSE-уроки и 1 вход — закрыты интерим-стабы трейсера WINDOWS 4/5 (план требовал ŷ/L-пинов урока 1 и колонок урока 2, а 04-04/04-05 стабы не закрыли): индексы ŷ/L из формы walk (3K−1/3K), вердикт — единый verdict.ts isCorrect, колонки датасета — datasetColumns (L1 x|y|ŷ|✓, L2 x₁|x₂|z|ŷ|✓ через datasetMeta.target)
+- [Phase 04]: [04-06] Спираль не переносима между JS-движками на длинном горизонте: Node/vitest и Chromium совпадают до ≥28-й эпохи и расходятся к 60-й (e100: 100% vs 96% — реализации трансцендентных функций сборок V8); внутри одного движка детерминизм полный. e2e 33 утверждает свойство гейта 04-02 (точность ≥95% в окне 50–100), а не эпохи vitest — решение владельца (deferred-items.md фазы, №7)
+- [Phase 04]: [04-06] Найдено вне плана, не исправлялось (deferred-items.md фазы; WINDOWS fixme ×2, deviation ×1): смена урока через МЕНЮ оставляет граф/звенья старого урока и роняет приложение на 9-м шаге (модульные таблицы по activeScenario() на импорте — с 04-04; прямые ссылки работают); query-string не снимается канонизацией на валидном пути; prose-комментарии с именами удалённых носителей — док-слой для 04-07; WINDOWS #6 (hint.ts) остаётся открытым
 
 ### Pending Todos
 
@@ -183,7 +189,7 @@ Recent decisions affecting current work:
 
 ### Blockers/Concerns
 
-None. Фаза 03 закрыта (2026-11-19: UAT 22/22, VERIFICATION passed 8/8, SECURITY threats_open 0, регрессий нет); advisory-находки 03-REVIEW (WR-01 halo-переизмерение при лекционном режиме, WR-02 landmark-семантика, IN-01..03) — кандидаты в фазу 4/backlog, не блокируют. Следующий шаг — обсуждение/планирование фазы 4.
+Для 04-07 блокеров нет. Открыты (04-06, вне его плана — `deferred-items.md` в папке фазы 04, WINDOWS fixme ×2 / deviation ×1): (1) смена урока через меню оставляет граф старого урока и роняет приложение на 9-м шаге (04-04; прямые ссылки работают) — кандидат в отдельный план до verify-work; (2) query-string не снимается канонизацией на валидном пути; (3) буквальный гейт GATES-UNTOUCHED vs D54-REMOVED — отредактирован только тест `src/tensor/expanders.test.ts`, ждёт waive; (4) переносимость чисел спирали между JS-движками — решение владельца; (5) WINDOWS #6 (hint.ts). Advisory-находки 03-REVIEW — по-прежнему кандидаты в backlog.
 
 ### Roadmap Evolution
 
@@ -205,6 +211,6 @@ None. Фаза 03 закрыта (2026-11-19: UAT 22/22, VERIFICATION passed 8/8
 
 ## Session Continuity
 
-Last session: 2026-11-24T17:02:09.000Z
-Stopped at: Completed 04-05-PLAN.md
+Last session: 2026-11-24T17:54:08.256Z
+Stopped at: Completed 04-06-PLAN.md
 Resume file: None
