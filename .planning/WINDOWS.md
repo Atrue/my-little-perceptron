@@ -1,10 +1,10 @@
 ---
 schema_version: 1
-open_count: 2
+open_count: 5
 waived_count: 0
 fixed_count: 4
-total_count: 6
-last_updated: 2026-11-24T17:17:13.529Z
+total_count: 9
+last_updated: 2026-11-24T17:53:01.399Z
 ---
 
 # Broken Windows Ledger
@@ -21,6 +21,9 @@ last_updated: 2026-11-24T17:17:13.529Z
 | 4 | 4 | stub | src/ui/dataset/ResultPanel.tsx |  | Интерим трейсера: YHAT_OP/LOSS_OP ищут 'sigmoid'/'bce' — на MSE-уроках ŷ/L показывают «н/д»; входы захардкожены x1/x2 (адаптация — 04-04/04-05) | fixed |  | 2026-11-23T13:36:52.929Z | 2026-11-24T17:17:13.448Z |
 | 5 | 4 | stub | src/ui/dataset/ExamplesPanel.tsx |  | Интерим трейсера: колонки таблицы примеров захардкожены под 2 входа — на уроке 1 колонка x2 пустая (режимы D-60..63 — 04-05) | fixed |  | 2026-11-23T13:36:53.028Z | 2026-11-24T17:17:13.529Z |
 | 6 | 4 | stub | src/ui/numbers/hint.ts |  | Интерим трейсера: expandOutput не знает kinds identity/mse — tier-1 тултипы новых оп без формулы (инвариант экспандеров зелёный; подключение — 04-04/04-05) | open |  | 2026-11-23T13:36:53.122Z |  |
+| 7 | 04 | fixme | src/ui/graph/inventory.ts | 50 | Смена урока через меню (04-04) оставляет граф/звенья старого урока: таблицы GRAPH_NODES/STEP_GROUPS/SEGMENT_GROUPS/symbolToSegment/renderNodeById — модульные константы по activeScenario() на импорте; урок 1 → меню → урок 3: граф 8 узлов урока 1, 9-й «Шаг» роняет приложение (Cannot read properties of undefined 'nodes'). Найдено в 04-06, вне его плана — 04-stsenarii-klientskiy-routing-i-lektsionnyy-rezhim-revised-20/deferred-items.md №1 | open |  | 2026-11-24T17:53:01.232Z |  |
+| 8 | 04 | fixme | src/ui/app/App.tsx | 65 | Канонизация URL не снимает query-string на валидном пути: /lesson-1-line?x=1 открывает урок 1, но ?x=1 остаётся в адресной строке (init смотрит на hash, не на search). Найдено в 04-06 (e2e 36), вне плана — 04-stsenarii-klientskiy-routing-i-lektsionnyy-rezhim-revised-20/deferred-items.md №2 | open |  | 2026-11-24T17:53:01.316Z |  |
+| 9 | 04 | deviation | src/tensor/expanders.test.ts | 1 | 04-06 Deviations №2: буквальный гейт GATES-UNTOUCHED неисполним вместе с D54-REMOVED — колокационный тест инварианта «drill-down = движок» импортировал XOR_SCENARIO и перепараметризован на спираль (a01e286); не-тестовые файлы src/tensor, .oxlintrc.json, src/structure.test.ts — без изменений. Прошу waive/подтвердить владельцу | open |  | 2026-11-24T17:53:01.399Z |  |
 
 ````json
 [
@@ -99,6 +102,45 @@ last_updated: 2026-11-24T17:17:13.529Z
     "status": "open",
     "reason": "",
     "recorded_at": "2026-11-23T13:36:53.122Z",
+    "resolved_at": null,
+    "milestone": "v1.3"
+  },
+  {
+    "id": 7,
+    "kind": "fixme",
+    "phase": "04",
+    "file": "src/ui/graph/inventory.ts",
+    "line": 50,
+    "description": "Смена урока через меню (04-04) оставляет граф/звенья старого урока: таблицы GRAPH_NODES/STEP_GROUPS/SEGMENT_GROUPS/symbolToSegment/renderNodeById — модульные константы по activeScenario() на импорте; урок 1 → меню → урок 3: граф 8 узлов урока 1, 9-й «Шаг» роняет приложение (Cannot read properties of undefined 'nodes'). Найдено в 04-06, вне его плана — 04-stsenarii-klientskiy-routing-i-lektsionnyy-rezhim-revised-20/deferred-items.md №1",
+    "status": "open",
+    "reason": "",
+    "recorded_at": "2026-11-24T17:53:01.232Z",
+    "resolved_at": null,
+    "milestone": "v1.3"
+  },
+  {
+    "id": 8,
+    "kind": "fixme",
+    "phase": "04",
+    "file": "src/ui/app/App.tsx",
+    "line": 65,
+    "description": "Канонизация URL не снимает query-string на валидном пути: /lesson-1-line?x=1 открывает урок 1, но ?x=1 остаётся в адресной строке (init смотрит на hash, не на search). Найдено в 04-06 (e2e 36), вне плана — 04-stsenarii-klientskiy-routing-i-lektsionnyy-rezhim-revised-20/deferred-items.md №2",
+    "status": "open",
+    "reason": "",
+    "recorded_at": "2026-11-24T17:53:01.316Z",
+    "resolved_at": null,
+    "milestone": "v1.3"
+  },
+  {
+    "id": 9,
+    "kind": "deviation",
+    "phase": "04",
+    "file": "src/tensor/expanders.test.ts",
+    "line": 1,
+    "description": "04-06 Deviations №2: буквальный гейт GATES-UNTOUCHED неисполним вместе с D54-REMOVED — колокационный тест инварианта «drill-down = движок» импортировал XOR_SCENARIO и перепараметризован на спираль (a01e286); не-тестовые файлы src/tensor, .oxlintrc.json, src/structure.test.ts — без изменений. Прошу waive/подтвердить владельцу",
+    "status": "open",
+    "reason": "",
+    "recorded_at": "2026-11-24T17:53:01.399Z",
     "resolved_at": null,
     "milestone": "v1.3"
   }
