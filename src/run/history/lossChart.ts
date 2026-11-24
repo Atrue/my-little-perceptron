@@ -5,7 +5,7 @@
  */
 
 import type { EpochSummaryData } from '../types'
-import { sampleCount } from './series'
+import type { ScenarioModel } from '../scenario'
 import type { SessionGeometry } from './session'
 
 export interface LossPoint {
@@ -28,15 +28,18 @@ export interface LossChartData {
  * Геометрия графика лосса на единой оси сэмплов сессии: точка завершённой
  * эпохи стоит на её накопительной позиции (не (k+1)·SAMPLE_COUNT — сбросы
  * сдвигают ось), линия текущей эпохи продолжает вправо от базы сессии,
- * границы прогонов (runBounds) рисуются вертикальными разделителями.
+ * границы прогонов (runBounds) рисуются вертикальными разделителями. Спек —
+ * спек прогона, для которого построена геометрия (04-08): запасная позиция
+ * точки эпохи кратна числу сэмплов его эпохи.
  */
 export function buildLossChartData(
   lossPoints: readonly number[],
   summaries: readonly EpochSummaryData[],
   geometry: SessionGeometry,
+  spec: ScenarioModel,
 ): LossChartData {
   const dots: LossPoint[] = summaries.map((s, k) => ({
-    x: geometry.epochEndXs[k] ?? (k + 1) * sampleCount(),
+    x: geometry.epochEndXs[k] ?? (k + 1) * spec.samples.length,
     y: s.lossAfter,
   }))
   const base = geometry.samplesBefore

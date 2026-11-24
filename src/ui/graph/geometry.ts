@@ -3,10 +3,12 @@
  * детерминированная раскладка — координаты чистая функция структуры
  * (ранг-колонка × строка × фиксированный pitch), никаких авто-layout/
  * случайностей — одинаковый вход даёт бит-идентичную картину (e2e-дисциплина).
- * Чистый data-слой без React (fast-refresh-safe).
+ * Чистый data-слой без React (fast-refresh-safe). Спек — обязательный
+ * аргумент (04-08): таблицы строятся для урока прогона, а не для урока
+ * открытия страницы.
  */
 
-import { activeScenario, type ScenarioModel } from '../../run/scenario'
+import type { ScenarioModel } from '../../run/scenario'
 
 export type GraphNodeKind = 'value' | 'op'
 export type GraphNodeRole = 'const' | 'param' | 'computed' | 'op'
@@ -43,7 +45,7 @@ export const NODE_W = 48
 export const NODE_H = 48
 
 /** Рамки канвы из данных спека (максимум col/row + один pitch запас). */
-export function graphBounds(spec: ScenarioModel = activeScenario()): { w: number; h: number } {
+export function graphBounds(spec: ScenarioModel): { w: number; h: number } {
   let maxCol = 0
   let maxRow = 0
   for (const n of spec.render.nodes) {
@@ -54,7 +56,7 @@ export function graphBounds(spec: ScenarioModel = activeScenario()): { w: number
 }
 
 /** Полный граф с координатами и рамками (чистая функция структуры спека). */
-export function buildGraph(spec: ScenarioModel = activeScenario()): { nodes: readonly GraphNode[]; view: { w: number; h: number } } {
+export function buildGraph(spec: ScenarioModel): { nodes: readonly GraphNode[]; view: { w: number; h: number } } {
   const nodes = spec.render.nodes.map((s) => ({
     id: s.id,
     kind: s.kind,

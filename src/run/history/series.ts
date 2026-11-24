@@ -1,19 +1,28 @@
 /**
  * Серии истории звена из spec.render.series (перенос из history.ts телом,
- * D-34): узловые пики записей + плоские срезы весов + размерность сэмпла
- * активного сценария. Сценарий сессии фиксируется до импорта UI — SERIES
- * вычисляется на инициализации модуля (как прежде в history.ts).
+ * D-34): узловые пики записей + плоские срезы весов. Чистая функция ЯВНОГО
+ * спека (04-08): серии — производная урока и живут на инстансе TrainingRun
+ * (ленивое поле series — то же время жизни, что у прогона). Модульной
+ * константы урока открытия больше нет: смена урока без перезагрузки (D-59)
+ * обязана менять и серии.
  */
 
-import { activeScenario, type ScenarioModel } from '../scenario'
+import type { ScenarioModel } from '../scenario'
 import type { SegmentId, SampleRecord } from '../types'
 import type { NodePick } from './types'
 
-/** Сэмплов в эпохе — данные активного сценария (история сессии одного URL). */
-export const sampleCount = (): number => activeScenario().samples.length
+/** Серии истории звена одного урока (render.series спека прогона). */
+export interface HistorySeries {
+  readonly node: Readonly<Record<string, { readonly labels: readonly string[]; readonly pick: NodePick }>>
+  readonly weight: Readonly<Record<string, { readonly labels: readonly string[]; readonly from: number; readonly to: number }>>
+  /** Символ звена по умолчанию (выбор без символа). */
+  readonly defaultSymbol: Readonly<Record<SegmentId, string>>
+  /** Метки плоских весов в порядке среза — ряды звена W (SGD: все веса). */
+  readonly weightRows: readonly string[]
+}
 
-/** Серии истории из spec.render.series (тесты параметризуют XOR/neuron). */
-export function seriesOf(spec: ScenarioModel = activeScenario()) {
+/** Серии истории из spec.render.series — чистая функция явного спека. */
+export function seriesOf(spec: ScenarioModel): HistorySeries {
   const node: Record<string, { labels: readonly string[]; pick: NodePick }> = Object.fromEntries(
     Object.entries(spec.render.series.node).map(([sym, n]) => [
       sym,
@@ -36,6 +45,3 @@ export function seriesOf(spec: ScenarioModel = activeScenario()) {
     weightRows: Object.values(spec.render.series.weight).flatMap((w) => w.labels),
   }
 }
-
-/** Серии активного сценария (сценарий сессии фиксируется до импорта UI). */
-export const SERIES = seriesOf()

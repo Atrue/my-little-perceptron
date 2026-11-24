@@ -1,6 +1,6 @@
 import { run, swapLesson } from '../../run/run'
 import { useRunSlice } from '../../run/useRunSlice'
-import { activeScenario, netShapeOf } from '../../run/scenario'
+import { netShapeOf } from '../../run/scenario'
 import { isLegacyHash, parsePath, toPath } from '../../run/url'
 import type { Phase } from '../../tensor'
 import { useEffect } from 'react'
@@ -19,6 +19,7 @@ import { ResultPanel } from '../dataset/ResultPanel'
 import { StepControls } from '../stepper/StepControls'
 import { StepperBand } from '../stepper/StepperBand'
 import { LessonMenu } from './LessonMenu'
+import { ScenarioProvider } from '../scenario/ScenarioProvider'
 
 /**
  * Воркбенч walkthrough (01.2-01 «формула-хребет»): шапка-транспорт →
@@ -42,6 +43,15 @@ import { LessonMenu } from './LessonMenu'
  * и легаси-хэш клампятся к дефолту через history.replaceState до первого
  * рендера (роутинг — wouter@3.13.0 как библиотека локации; контракт и кламп
  * — наш модуль url.ts).
+ *
+ * Поддерево урока (04-08, решение владельца) живёт под ScenarioProvider с
+ * КЛЮЧОМ УРОКА: спек провайдер получает из прогона, таблицы урока держит как
+ * memo по спеку. Смена урока меню или кнопками браузера = новый прогон =
+ * другой ключ → React размонтирует старое поддерево: таблицы и локальное
+ * состояние урока (зум/коллапс графа, hover, режимы панелей) уничтожаются
+ * стандартным дестроем — семантика reload (D-59). Шапка с LessonMenu и
+ * транспорт остаётся вне ключа и не перемонтируется — фокус после выбора
+ * пункта возвращается на тот же триггер (клавиатурная доступность).
  */
 
 const PHASE_LABEL: Record<Phase, string> = {
@@ -69,6 +79,9 @@ if (initialPath.redirect || isLegacyHash(window.location.hash) || window.locatio
 
 export function App() {
   const [location] = useLocation()
+  // урок — ТОЛЬКО из прогона (04-08): спек идентичен внутри урока и меняется
+  // со сменой — он же ключ поддерева урока и источник таблиц ScenarioProvider
+  const spec = useRunSlice((r) => r.scenario)
   const scenarioTitle = useRunSlice((r) => r.scenario.title)
   const epoch = useRunSlice((r) => r.epoch)
   const sampleNumber = useRunSlice((r) => r.sampleIndex + 1)
@@ -77,7 +90,7 @@ export function App() {
   const screen = useRunSlice((r) => r.screen)
   const record = useRunSlice((r) => r.currentRecord)
   const drill = useRunSlice((r) => r.drill)
-  const phase = record?.phase ?? activeScenario().ops[0]!.phase
+  const phase = record?.phase ?? spec.ops[0]!.phase
   const phaseVar = PHASE_COLOR_VAR[phase]
 
   // popstate-путь (D-55/D-59): URL — источник истины. wouter слушает history
@@ -85,11 +98,13 @@ export function App() {
   // единый кодовый путь «смена локации → смена урока»: parsePath клампит
   // невалидное (никогда не бросает, T-04-11), swapLesson меняет урок честным
   // сбросом, когда URL разошёлся с активным (выбор в меню уже сделал swap —
-  // повтора не происходит). navigate здесь не вызывается: URL уже изменён
-  // браузером; прямой window-listener popstate не пишем — его слушает wouter.
+  // повтора не происходит). Guard сверяет урок ПРОГОНА, а не реестр (04-08):
+  // UI-слой не спрашивает у реестра, какой урок активен. navigate здесь не
+  // вызывается: URL уже изменён браузером; прямой window-listener popstate
+  // не пишем — его слушает wouter.
   useEffect(() => {
     const { lesson } = parsePath(location)
-    if (activeScenario().id !== lesson) swapLesson(lesson)
+    if (run.scenario.id !== lesson) swapLesson(lesson)
   }, [location])
 
   // document.title (UI-SPEC Copywriting): «<имя урока> — Backprop без магии»;
@@ -133,102 +148,108 @@ export function App() {
         </Button>
       </header>
 
-      {/* Формула-хребет (01.2-01): полная формула сети — навигационное ядро;
-          клик по символу выбирает звено (подсветка на диаграмме в 01.2-02+
-          панель звена под строкой) */}
-      <FormulaStrip />
-      <LinkPanel />
+      {/* Поддерево урока — под провайдером таблиц с КЛЮЧОМ УРОКА (04-08):
+          смена урока = новый спек прогона = другой ключ → React размонтирует
+          старое поддерево (таблицы, зум/коллапс графа, режимы панелей);
+          провайдер DOM-узла не добавляет — раскладка без изменений */}
+      <ScenarioProvider key={spec.id} spec={spec}>
+        {/* Формула-хребет (01.2-01): полная формула сети — навигационное ядро;
+            клик по символу выбирает звено (подсветка на диаграмме в 01.2-02+
+            панель звена под строкой) */}
+        <FormulaStrip />
+        <LinkPanel />
 
-      {/* Лента шагов — одна горизонтальная строка над сценой (testid step-band
-          сохранён — e2e-контракт); автоскролл к активной пилюле */}
-      <nav aria-label="Лента шагов сэмпла" className="step-nav">
-        <StepperBand />
-      </nav>
+        {/* Лента шагов — одна горизонтальная строка над сценой (testid step-band
+            сохранён — e2e-контракт); автоскролл к активной пилюле */}
+        <nav aria-label="Лента шагов сэмпла" className="step-nav">
+          <StepperBand />
+        </nav>
 
-      <main className="grid min-h-0 flex-1 grid-cols-1 gap-4 p-4 md:grid-cols-2 xl:grid-cols-12">
-        {/* Сцена (xl — 8 колонок): DAG 2-3-1 крупно — живые рёбра-веса,
-            активная op, клик → drill; ниже — история полосой (UX-05/UX-06).
-            Мобильный порядок: сцена первой — лента не закапывает диаграмму */}
-        <div className="flex min-h-0 flex-col gap-4 max-xl:order-first md:col-span-1 xl:col-span-8 xl:order-none">
-          <Card
-            aria-label="Слот графа вычислений"
-            data-testid="diagram-slot"
-            className="min-h-[320px] flex-1"
-          >
-            <CardHeader>
-              <span className="icon" aria-hidden="true">
-                hub
-              </span>
-              <CardTitle>Граф вычислений {netShapeOf(activeScenario())}</CardTitle>
-              <CardAction className="ui-label">живые значения и градиенты</CardAction>
-            </CardHeader>
-            <div className="screen min-h-0 flex-1">
-              <ComputationGraph record={record} />
-            </div>
-          </Card>
-          {/* История обучения (01.2-02; 01.2-05, пункт 3 UAT): полоса из двух
-              карточек — график лосса на оси сэмплов сессии | «Примеры»
-              (вся выборка XOR с вердиктами); таблица весов уступила место
-              истории звена в панели (LinkHistory); прогоны разделены */}
-          <div
-            aria-label="История обучения"
-            data-testid="history-zone"
-            className="grid min-h-0 grid-cols-1 gap-4 xl:h-60 xl:grid-cols-2"
-          >
-            <Card className="min-h-[220px] xl:min-h-0">
+        <main className="grid min-h-0 flex-1 grid-cols-1 gap-4 p-4 md:grid-cols-2 xl:grid-cols-12">
+          {/* Сцена (xl — 8 колонок): DAG 2-3-1 крупно — живые рёбра-веса,
+              активная op, клик → drill; ниже — история полосой (UX-05/UX-06).
+              Мобильный порядок: сцена первой — лента не закапывает диаграмму */}
+          <div className="flex min-h-0 flex-col gap-4 max-xl:order-first md:col-span-1 xl:col-span-8 xl:order-none">
+            <Card
+              aria-label="Слот графа вычислений"
+              data-testid="diagram-slot"
+              className="min-h-[320px] flex-1"
+            >
               <CardHeader>
                 <span className="icon" aria-hidden="true">
-                  monitoring
+                  hub
                 </span>
-                <CardTitle>Лосс по сэмплам</CardTitle>
-                <CardAction className="ui-label">сэмплы сессии</CardAction>
+                <CardTitle>Граф вычислений {netShapeOf(spec)}</CardTitle>
+                <CardAction className="ui-label">живые значения и градиенты</CardAction>
               </CardHeader>
               <div className="screen min-h-0 flex-1">
-                <LossChart />
+                <ComputationGraph record={record} />
               </div>
             </Card>
-            <ExamplesPanel />
+            {/* История обучения (01.2-02; 01.2-05, пункт 3 UAT): полоса из двух
+                карточек — график лосса на оси сэмплов сессии | «Примеры»
+                (вся выборка XOR с вердиктами); таблица весов уступила место
+                истории звена в панели (LinkHistory); прогоны разделены */}
+            <div
+              aria-label="История обучения"
+              data-testid="history-zone"
+              className="grid min-h-0 grid-cols-1 gap-4 xl:h-60 xl:grid-cols-2"
+            >
+              <Card className="min-h-[220px] xl:min-h-0">
+                <CardHeader>
+                  <span className="icon" aria-hidden="true">
+                    monitoring
+                  </span>
+                  <CardTitle>Лосс по сэмплам</CardTitle>
+                  <CardAction className="ui-label">сэмплы сессии</CardAction>
+                </CardHeader>
+                <div className="screen min-h-0 flex-1">
+                  <LossChart />
+                </div>
+              </Card>
+              <ExamplesPanel />
+            </div>
           </div>
-        </div>
 
-        {/* Правая колонка (xl — 4): «Результат» — текущий пример со всеми
-            входами, ŷ/L/тренд/вердикт + LOSS/LR (01.2-05, пункты 3/8 UAT) —
-            над панелью операции (операция / drill-down / экран эпохи) */}
-        <div className="flex min-h-0 flex-col gap-4 md:col-span-1 xl:col-span-4">
-          <ResultPanel />
-          <section aria-label="Панель шага" className="flex min-h-0 flex-1 flex-col">
-            {screen === 'epoch-end' ? (
-              <EpochSummary />
-            ) : drill !== null && record !== null ? (
-              <NumberDrilldown record={record} drill={drill} />
-            ) : (
-              <OperationPanel record={record} />
-            )}
-          </section>
-        </div>
-      </main>
+          {/* Правая колонка (xl — 4): «Результат» — текущий пример со всеми
+              входами, ŷ/L/тренд/вердикт + LOSS/LR (01.2-05, пункты 3/8 UAT) —
+              над панелью операции (операция / drill-down / экран эпохи) */}
+          <div className="flex min-h-0 flex-col gap-4 md:col-span-1 xl:col-span-4">
+            <ResultPanel />
+            <section aria-label="Панель шага" className="flex min-h-0 flex-1 flex-col">
+              {screen === 'epoch-end' ? (
+                <EpochSummary />
+              ) : drill !== null && record !== null ? (
+                <NumberDrilldown record={record} drill={drill} />
+              ) : (
+                <OperationPanel record={record} />
+              )}
+            </section>
+          </div>
+        </main>
 
-      {/* Статус-бар 48px (DESIGN.md §4; 01.2-05, пункт 8 UAT): слева —
-          индикатор позиции (первый элемент), справа — hotkeys; LOSS/LR
-          переехали в карточку «Результат»; нарратив живёт в панели операции */}
-      <footer className="status-bar flex h-12 shrink-0 flex-wrap items-center gap-x-4 gap-y-1 px-4">
-        <span data-testid="step-indicator" className="ui-label whitespace-nowrap text-on-surface-variant">
-          {/* «Эпоха N · пример N · шаг N» — точный текст e2e-контракта
-              (smoke.spec.ts); разделитель держит один dot на литерал (63) */}
-          {[
-            ['Эпоха', epoch],
-            ['пример', sampleNumber],
-            ['шаг', stepNumber],
-          ]
-            .map((pair) => pair.join(' '))
-            .join(' · ')}
-        </span>
-        <span className="ml-auto hidden items-center gap-2 whitespace-nowrap text-on-surface-variant ui-label lg:flex">
-          <Kbd>Space</Kbd> шаг
-          <span className="meta-sep" aria-hidden="true" />
-          <Kbd>Esc</Kbd> к шагу
-        </span>
-      </footer>
+        {/* Статус-бар 48px (DESIGN.md §4; 01.2-05, пункт 8 UAT): слева —
+            индикатор позиции (первый элемент), справа — hotkeys; LOSS/LR
+            переехали в карточку «Результат»; нарратив живёт в панели операции */}
+        <footer className="status-bar flex h-12 shrink-0 flex-wrap items-center gap-x-4 gap-y-1 px-4">
+          <span data-testid="step-indicator" className="ui-label whitespace-nowrap text-on-surface-variant">
+            {/* «Эпоха N · пример N · шаг N» — точный текст e2e-контракта
+                (smoke.spec.ts); разделитель держит один dot на литерал (63) */}
+            {[
+              ['Эпоха', epoch],
+              ['пример', sampleNumber],
+              ['шаг', stepNumber],
+            ]
+              .map((pair) => pair.join(' '))
+              .join(' · ')}
+          </span>
+          <span className="ml-auto hidden items-center gap-2 whitespace-nowrap text-on-surface-variant ui-label lg:flex">
+            <Kbd>Space</Kbd> шаг
+            <span className="meta-sep" aria-hidden="true" />
+            <Kbd>Esc</Kbd> к шагу
+          </span>
+        </footer>
+      </ScenarioProvider>
     </div>
       </MotionConfig>
     </Router>

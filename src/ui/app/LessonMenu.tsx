@@ -1,6 +1,7 @@
 import { useLocation } from 'wouter'
 import { swapLesson } from '../../run/run'
-import { LESSON_CATALOG, activeScenario, netShapeOf } from '../../run/scenario'
+import { useRunSlice } from '../../run/useRunSlice'
+import { LESSON_CATALOG, netShapeOf } from '../../run/scenario'
 import { toPath } from '../../run/url'
 import {
   Button,
@@ -28,9 +29,15 @@ import {
  * прогона (шаг 0, вводная панель, «н/д»), без экрана-перехода и анимации.
  * Popstate (назад/вперёд браузером) приходит тем же путём через
  * useLocation-подписку App (URL — источник истины, D-55).
+ *
+ * Меню живёт в шапке — ВНЕ поддерева урока с ключом провайдера (04-08):
+ * при смене урока шапка не перемонтируется, поэтому фокус после выбора
+ * пункта возвращается на тот же триггер (клавиатурная доступность). Текущий
+ * урок меню читает из прогона, а не из реестра.
  */
 export function LessonMenu() {
   const [, navigate] = useLocation()
+  const currentId = useRunSlice((r) => r.scenario.id)
 
   return (
     <DropdownMenu>
@@ -47,7 +54,7 @@ export function LessonMenu() {
         </Button>
       </DropdownMenuTrigger>
       <DropdownMenuContent aria-label="Уроки" align="start" className="max-w-[320px] shadow-panel">
-        <DropdownMenuRadioGroup value={activeScenario().id}>
+        <DropdownMenuRadioGroup value={currentId}>
           {LESSON_CATALOG.map((spec) => (
             <DropdownMenuRadioItem
               key={spec.id}

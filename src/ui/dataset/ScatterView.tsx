@@ -1,9 +1,9 @@
 import { useRunSlice } from '../../run/useRunSlice'
-import { activeScenario } from '../../run/scenario'
 import { formatKey } from '../../format'
 import { NumberHint } from '../numbers/NumberHint'
 import type { HintData } from '../numbers/hint'
 import { SCATTER_VIEWBOX, scatterLayout, scatterMap } from './scatterLayout'
+import { useScenario } from '../scenario/ScenarioProvider'
 
 /**
  * Режим «График» карточки «Примеры» (04-05, D-62): SVG-scatter датасета
@@ -33,7 +33,7 @@ export function ScatterView() {
   const runId = useRunSlice((r) => r.runId)
   const epoch = useRunSlice((r) => r.epoch)
   const history = useRunSlice((r) => r.sampleHistory)
-  const spec = activeScenario()
+  const { spec } = useScenario()
 
   const layout = scatterLayout(spec.samples)
   const { mapX, mapY } = scatterMap(layout.bounds)

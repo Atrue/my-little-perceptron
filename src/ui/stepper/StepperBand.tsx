@@ -1,8 +1,8 @@
 import { useEffect, useLayoutEffect, useRef } from 'react'
 import { useRunSlice } from '../../run/useRunSlice'
-import { activeScenario } from '../../run/scenario'
 import { formatKey } from '../../format'
 import { SubscriptText } from '../typography/SubscriptText'
+import { useScenario } from '../scenario/ScenarioProvider'
 
 /**
  * Лента шагов (DESIGN.md §4/§9; 01.2-01 пункт 5 ТЗ) — ОДНА горизонтальная
@@ -25,6 +25,8 @@ import { SubscriptText } from '../typography/SubscriptText'
  * нет; конфликт с DESIGN.md §7 зафиксирован в D-25. Точка пилюли — фазный
  * цвет (четвёртый канал фазы рядом с бейджем и окраской потока). Значения —
  * sampleOpValues прогона (заполняются и после fast-forward — те же числа).
+ * Спек операций — из контекста таблиц урока (04-08): лента отвечает текущему
+ * уроку прогона, а не уроку открытия страницы.
  */
 
 const PHASE_COLOR_VAR = {
@@ -43,6 +45,7 @@ export function StepperBand() {
   const stepInSample = useRunSlice((r) => r.stepInSample)
   const screen = useRunSlice((r) => r.screen)
   const values = useRunSlice((r) => r.sampleOpValues)
+  const { spec } = useScenario()
   const bandRef = useRef<HTMLDivElement>(null)
   const haloRef = useRef<HTMLDivElement>(null)
   const epochDone = screen === 'epoch-end'
@@ -80,11 +83,11 @@ export function StepperBand() {
       ref={bandRef}
       data-testid="step-band"
       role="list"
-      aria-label={`Лента шагов сэмпла: ${String(stepInSample)} из ${String(activeScenario().ops.length)}`}
+      aria-label={`Лента шагов сэмпла: ${String(stepInSample)} из ${String(spec.ops.length)}`}
       className="step-band"
     >
       <div ref={haloRef} className="step-halo" aria-hidden="true" />
-      {activeScenario().ops.map((meta, i) => {
+      {spec.ops.map((meta, i) => {
         const step = i + 1
         const done = epochDone || step < stepInSample
         const active = !epochDone && step === stepInSample

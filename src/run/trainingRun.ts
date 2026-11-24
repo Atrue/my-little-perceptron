@@ -8,6 +8,7 @@
 
 import { buildModel, SampleCursor, type ScenarioNet, type SampleTensors, type StepRecord } from '../tensor'
 import { activeScenario, type ScenarioModel } from './scenario'
+import { seriesOf, type HistorySeries } from './history/series'
 import { buildStepRecord, firstOpValue, flatWeights } from './stepRecords'
 import type { Drill, EpochSummaryData, HistoryRecord, LinkSelection, Mode, RunScreen, SegmentId } from './types'
 import { isCorrect } from './verdict'
@@ -48,6 +49,8 @@ export class TrainingRun {
   /** Recorder-флаг (R1): onOp-колбэк курсора пишет StepRecord только в true. */
   private recording = true
   private readonly listeners = new Set<Listener>()
+  /** Ленивый кэш серий (ленивое поле — тот же инстанс, что и прогон). */
+  private seriesTable: HistorySeries | null = null
 
   /** Сэмплов в эпохе — данные спека (per-scenario). */
   get sampleCount(): number {
@@ -76,6 +79,15 @@ export class TrainingRun {
   /** Курсор активного сэмпла — живые входы/метка для drill-down. */
   get activeCursor(): SampleCursor {
     return this.cursor
+  }
+
+  /** Серии истории звена урока — производная спека прогона (04-08): живут
+   *  на инстансе, то же время жизни, что у прогона (смена урока = новый
+   *  прогон = новые серии). Лениво; ссылка стабильна — селектор
+   *  useRunSlice((r) => r.series) не зацикливается (R4). */
+  get series(): HistorySeries {
+    if (this.seriesTable === null) this.seriesTable = seriesOf(this.scenario)
+    return this.seriesTable
   }
 
   /** Исполняет следующую операцию движка; record:true пишет StepRecord

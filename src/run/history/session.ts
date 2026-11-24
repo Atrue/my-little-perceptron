@@ -1,14 +1,13 @@
 /**
  * Накопительная геометрия сессии для графика лосса (01.2-02; перенос из
  * history.ts телом, D-34): границы прогонов, точки завершённых эпох, база
- * линии текущей эпохи + метки плоских весов активного сценария.
+ * линии текущей эпохи. Чистая функция истории и спека ПРОГОНА, для которого
+ * она построена (04-08): число сэмплов эпохи — данные переданного спека, а не
+ * активного урока реестра (смена урока = новый прогон = другой спек).
  */
 
+import type { ScenarioModel } from '../scenario'
 import { isSampleRecord, type HistoryRecord } from '../types'
-import { sampleCount, seriesOf } from './series'
-
-/** Метки плоских весов активного сценария (порядок среза) — series.weight. */
-export const WEIGHT_ROWS: readonly string[] = seriesOf().weightRows
 
 /** Накопленная геометрия сессии для графика лосса (01.2-02). */
 export interface SessionGeometry {
@@ -25,15 +24,18 @@ export interface SessionGeometry {
 
 /**
  * Геометрия сессии из sampleHistory: эпоха завершена ⇔ её группа сэмплов
- * (runId, epoch) насчитывает SAMPLE_COUNT записей — тогда её последняя
- * x-позиция идёт в epochEndXs (порядок соответствует completedEpochs).
- * Граница прогона — смена runId между соседними записями сэмплов.
+ * (runId, epoch) насчитывает spec.samples.length записей — тогда её
+ * последняя x-позиция идёт в epochEndXs (порядок соответствует
+ * completedEpochs). Граница прогона — смена runId между соседними записями
+ * сэмплов.
  */
 export function sessionGeometryOf(
   history: readonly HistoryRecord[],
   _summaryCount: number,
+  spec: ScenarioModel,
   currentRun?: { runId: number; epoch: number },
 ): SessionGeometry {
+  const samplesPerEpoch = spec.samples.length
   const runBounds: number[] = []
   const epochEndXs: number[] = []
   let samples = 0
@@ -44,7 +46,7 @@ export function sessionGeometryOf(
   let groupLen = 0
   const closeGroup = (): void => {
     // полная группа = завершённая эпоха: её последний сэмпл — точка эпохи
-    if (groupRun !== null && groupLen === sampleCount()) epochEndXs.push(samples)
+    if (groupRun !== null && groupLen === samplesPerEpoch) epochEndXs.push(samples)
   }
   for (const rec of history) {
     if (!isSampleRecord(rec)) {

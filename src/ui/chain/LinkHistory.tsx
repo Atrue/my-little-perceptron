@@ -150,7 +150,10 @@ function MultiSeries({ series }: { series: readonly LinkSeries[] }) {
 
 export function LinkHistory({ segment, symbol }: { segment: SegmentId; symbol: string }) {
   const history = useRunSlice((r) => r.sampleHistory)
-  const { series } = linkHistoryOf(history, segment, symbol)
+  // серии — производная спека прогона (TrainingRun.series, 04-08): история
+  // звена строится по таблицам именно того урока, чьи записи лежат в истории
+  const runSeries = useRunSlice((r) => r.series)
+  const { series } = linkHistoryOf(history, segment, symbol, runSeries)
   const live = liveValues(symbol)
   const total = series[0]?.points.length ?? 0
   const { hidden } = capLinkHistory(series[0]?.points ?? [])

@@ -2,9 +2,10 @@
  * Геометрия рамок-нейронов (2.1-03, фикс 4): bbox узлов-членов + отступ —
  * чистая функция структуры спека (детерминизм e2e: одинаковый вход даёт
  * бит-идентичную картину, без измерений DOM). Без React (fast-refresh-safe).
+ * Спек — обязательный аргумент (04-08): рамки строятся для урока прогона.
  */
 
-import { activeScenario, type ScenarioModel } from '../../run/scenario'
+import type { ScenarioModel } from '../../run/scenario'
 import { buildGraph, NODE_H, NODE_W } from './geometry'
 
 /** Отступ рамки от содержимого (квадратные блоки 48 + круги оп). */
@@ -28,7 +29,7 @@ export interface FrameBox {
 }
 
 /** Рамки спека в координатах канвы (bbox членов ± FRAME_PAD). */
-export function frameGeometry(spec: ScenarioModel = activeScenario()): readonly FrameBox[] {
+export function frameGeometry(spec: ScenarioModel): readonly FrameBox[] {
   const nodes = buildGraph(spec).nodes
   const byId = new Map(nodes.map((n) => [n.id, n]))
   return spec.render.frames.map((f) => {
@@ -55,7 +56,7 @@ export function frameGeometry(spec: ScenarioModel = activeScenario()): readonly 
 }
 
 /** id рамки узла-члена (для переприкрепления рёбер при коллапсе). */
-export function frameOfNode(spec: ScenarioModel = activeScenario()): ReadonlyMap<string, string> {
+export function frameOfNode(spec: ScenarioModel): ReadonlyMap<string, string> {
   const map = new Map<string, string>()
   for (const f of spec.render.frames) for (const id of f.nodes) map.set(id, f.id)
   return map

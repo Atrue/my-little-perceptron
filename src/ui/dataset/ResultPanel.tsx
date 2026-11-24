@@ -1,10 +1,10 @@
 import { useRunSlice } from '../../run/useRunSlice'
-import { activeScenario } from '../../run/scenario'
 import { isCorrect } from '../../run/verdict'
 import { formatKey } from '../../format'
 import { Card, CardAction, CardHeader, CardTitle } from '../kit'
 import { SubscriptText } from '../typography/SubscriptText'
 import { datasetColumns } from './datasetColumns'
+import { useScenario } from '../scenario/ScenarioProvider'
 
 /**
  * «Результат — текущий пример» (01.2-05, пункты 3/8 UAT): фокус-карточка
@@ -26,8 +26,8 @@ export function ResultPanel() {
   const values = useRunSlice((r) => r.sampleOpValues)
   const lossPoints = useRunSlice((r) => r.epochLossPoints)
 
-  // спек активного урока — на каждый рендер (смена урока = новый прогон)
-  const spec = activeScenario()
+  // спек урока прогона — из контекста таблиц (смена урока = новый спек)
+  const { spec } = useScenario()
   // ŷ — активация выхода, L — лосс-опа: индексы walked-оп выводятся из формы
   // walk 3K+2+2K+1 (без поиска по имени операции: identity+MSE и σ+BCE —
   // одна и та же форма walkthrough)

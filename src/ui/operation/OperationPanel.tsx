@@ -1,6 +1,5 @@
 import { Fragment } from 'react'
 import { run } from '../../run/run'
-import { activeScenario } from '../../run/scenario'
 import type { StepRecord } from '../../tensor'
 import { formatKey } from '../../format'
 import { Card, CardAction, CardHeader, CardTitle } from '../kit'
@@ -9,6 +8,7 @@ import { NarrativeLine } from '../typography/NarrativeLine'
 import { NumberHint } from '../numbers/NumberHint'
 import { buildHintData } from '../numbers/hint'
 import { SubscriptText } from '../typography/SubscriptText'
+import { useScenario } from '../scenario/ScenarioProvider'
 
 /**
  * Панель операции — дефолтный вид: формула + входы/выходы/градиенты операции,
@@ -20,11 +20,10 @@ import { SubscriptText } from '../typography/SubscriptText'
  * живёт в шапке карточки. Изменившееся (changed) — on-surface + tertiary-тинт
  * 10%, неизменившееся — вторичный текст. Клик по числу → openDrill,
  * hover/focus → тултип tier 1 (NumberHint, R5). Потолки чисел (≤7 ключевых /
- * ≤30 на экране) — чистая модель operationRows.
+ * ≤30 на экране) — чистая модель operationRows. Спек операций — из контекста
+ * таблиц урока (04-08): вводная панель и счётчик «шаг N/M» отвечают
+ * текущему уроку прогона.
  */
-
-// Вводная панель до первого шага — метаданные предстоящей операции спека
-const INTRO = activeScenario().ops[0]!
 
 function NumberRowView({ row, joiner, record }: { row: NumberRow; joiner: string; record: StepRecord }) {
   const valueClass = row.kind === 'input' || !row.changed ? 'value-unchanged' : 'value-changed'
@@ -54,8 +53,10 @@ function NumberRowView({ row, joiner, record }: { row: NumberRow; joiner: string
 }
 
 export function OperationPanel({ record }: { record: StepRecord | null }) {
+  const { spec } = useScenario()
   // До первого шага: предстоящая операция — без чисел (они появятся после «Шага»)
   if (record === null) {
+    const intro = spec.ops[0]!
     return (
       <Card data-testid="step-panel" className="h-full">
         <CardHeader>
@@ -63,11 +64,11 @@ export function OperationPanel({ record }: { record: StepRecord | null }) {
             functions
           </span>
           <CardTitle>Панель операции</CardTitle>
-          <CardAction className="ui-label">шаг 1/{String(activeScenario().ops.length)}</CardAction>
+          <CardAction className="ui-label">шаг 1/{String(spec.ops.length)}</CardAction>
         </CardHeader>
-        <NarrativeLine text={INTRO.narrative} />
+        <NarrativeLine text={intro.narrative} />
         <p data-testid="step-formula" className="num text-on-surface">
-          <SubscriptText text={INTRO.formula} />
+          <SubscriptText text={intro.formula} />
         </p>
         <p className="ui-text text-on-surface-variant">Нажмите «Шаг»: движок исполнит первую операцию, и здесь появятся её числа.</p>
       </Card>
@@ -84,7 +85,7 @@ export function OperationPanel({ record }: { record: StepRecord | null }) {
         </span>
         <CardTitle>Панель операции</CardTitle>
         <CardAction className="ui-label">
-          шаг {String(record.index + 1)}/{String(activeScenario().ops.length)}
+          шаг {String(record.index + 1)}/{String(spec.ops.length)}
         </CardAction>
       </CardHeader>
       <NarrativeLine text={record.narrative.ru} />

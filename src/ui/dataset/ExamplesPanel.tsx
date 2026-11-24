@@ -1,11 +1,11 @@
 import { useLayoutEffect, useRef, useState } from 'react'
 import { useRunSlice } from '../../run/useRunSlice'
-import { activeScenario } from '../../run/scenario'
 import { formatKey } from '../../format'
 import { Card, CardAction, CardHeader, CardTitle, Tabs, TabsContent, TabsList, TabsTrigger } from '../kit'
 import { SubscriptText } from '../typography/SubscriptText'
 import { ScatterView } from './ScatterView'
 import { datasetColumns } from './datasetColumns'
+import { useScenario } from '../scenario/ScenarioProvider'
 
 /**
  * «Примеры» (01.2-05; таблица-датасет — 01.2-07, пункт 8 цикла 2): режимы
@@ -38,29 +38,23 @@ type SamplesMode = 'formula' | 'table' | 'scatter'
 /** Дефолтный режим карточки (D-61): таблица у всех уроков. */
 const DEFAULT_MODE: SamplesMode = 'table'
 
-/** Режим в связке с уроком: чужой lessonId читается дефолтом (сброс D-59 без эффекта). */
-type ModeState = { lessonId: string; mode: SamplesMode }
-
 export function ExamplesPanel() {
   const sampleIndex = useRunSlice((r) => r.sampleIndex)
   const runId = useRunSlice((r) => r.runId)
   const epoch = useRunSlice((r) => r.epoch)
   const history = useRunSlice((r) => r.sampleHistory)
-  const spec = activeScenario()
+  const { spec } = useScenario()
   const columns = datasetColumns(spec)
   const wrapRef = useRef<HTMLDivElement>(null)
   const haloRef = useRef<HTMLDivElement>(null)
 
   // состав вкладок per-урок (D-60): «Формула» — только у линейных (datasetMeta.formula)
   const hasFormula = spec.datasetMeta?.formula !== undefined
-  // режим — локальное состояние карточки с привязкой к уроку: смена урока
-  // = reload-семантика (D-59) — режим ВЫВОДИТСЯ дефолтом первым кадром
-  // (без эффекта/лишнего рендера), явный выбор перезаписывает связку
-  const [modeState, setModeState] = useState<ModeState>({ lessonId: spec.id, mode: DEFAULT_MODE })
-  const mode: SamplesMode = modeState.lessonId === spec.id ? modeState.mode : DEFAULT_MODE
-  const setMode = (next: SamplesMode): void => {
-    setModeState({ lessonId: spec.id, mode: next })
-  }
+  // режим — локальное состояние карточки. Смена урока = reload-семантика
+  // (D-59): карточка перемонтируется вместе с поддеревом урока (ScenarioProvider
+  // с ключом урока, 04-08) и новый урок начинается с дефолта — первым кадром,
+  // без эффекта и лишнего рендера
+  const [mode, setMode] = useState<SamplesMode>(DEFAULT_MODE)
   // кламп кадра смены урока: у спирали вкладки «Формула» нет — дефолт без пустого кадра
   const tabsValue: SamplesMode = mode === 'formula' && !hasFormula ? DEFAULT_MODE : mode
 

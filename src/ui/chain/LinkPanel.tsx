@@ -1,13 +1,12 @@
 import { useEffect } from 'react'
 import { run } from '../../run/run'
 import { useRunSlice } from '../../run/useRunSlice'
-import { SEGMENTS } from './links'
-import { SEGMENT_NUMBER_SYMS } from './symbols'
 import { formatKey } from '../../format'
 import { Button } from '../kit'
 import { liveValues } from './liveValues'
 import { SubscriptText } from '../typography/SubscriptText'
 import { LinkHistory } from './LinkHistory'
+import { useScenario } from '../scenario/ScenarioProvider'
 
 /**
  * Панель звена (01.2-01): раскрывается под формульной строкой, когда выбран
@@ -17,7 +16,8 @@ import { LinkHistory } from './LinkHistory'
  * до вычисления в текущем сэмпле строка символа не показывается. Крестик +
  * Esc снимают выбор (Esc — capture-приоритет над закрытием drill: панель
  * звена закрывается первой). Ниже чисел — раскрывающаяся история звена по
- * сэмплам (LinkHistory, 01.2-02).
+ * сэмплам (LinkHistory, 01.2-02). Звенья и символы — таблицы урока из
+ * контекста ScenarioProvider (04-08): панель отвечает текущему уроку.
  */
 
 /** Живые числа звена: ≤3 значений на символ, остаток — «+N» (анти-«стена
@@ -36,6 +36,7 @@ function LinkNumberRow({ sym }: { sym: string }) {
 
 export function LinkPanel() {
   const selection = useRunSlice((r) => r.selection)
+  const { chain } = useScenario()
 
   // Esc закрывает панель звена; capture-фаза — раньше bubble-слушателя Esc
   // в StepControls (закрытие drill), панель звена закрывается первой
@@ -52,7 +53,7 @@ export function LinkPanel() {
   }, [selection])
 
   if (selection === null) return null
-  const segment = SEGMENTS.find((s) => s.id === selection.segment)!
+  const segment = chain.segments.find((s) => s.id === selection.segment)!
   return (
     <section data-testid="link-panel" className="link-panel" aria-label={`Панель звена: ${segment.title}`}>
       <Button
@@ -81,7 +82,7 @@ export function LinkPanel() {
         значения живого прогона — символ появляется после вычисления в текущем сэмпле
       </p>
       <div className="link-numbers">
-        {SEGMENT_NUMBER_SYMS[segment.id].map((sym) => (
+        {chain.numberSyms[segment.id].map((sym) => (
           <LinkNumberRow key={sym} sym={sym} />
         ))}
       </div>
