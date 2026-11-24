@@ -63,11 +63,29 @@ import { ETALON_LESSON1_SAMPLE_1, ETALON_NEURON_SAMPLE_1 } from '../src/run/etal
  * (24) popstate: назад/вперёд браузером переключают уроки тем же кодовым
  *     путём URL→swapLesson — URL и h1 согласованы, прогон с нуля (D-55);
  * (25) клавиатурный приоритет: открытое меню глотает → (индикатор шага не
- *     двигается), после Esc — → исполняет шаг (контракт проверки 7, T-04-12).
+ *     двигается), после Esc — → исполняет шаг (контракт проверки 7, T-04-12);
+ * (26) режимы «Примеров» (D-60/D-61/D-63): дефолт «Таблица» у всех, состав
+ *     вкладок per-урок (линейные — Формула/Таблица/График; спираль — без
+ *     «Формулы», мета-строка генерации из datasetMeta.note постоянна),
+ *     «Формула» — текст формулы/диапазона из datasetMeta, aria-selected;
+ * (27) «График» (D-62): SVG-scatter рендерит датасет точками (счёт = размеру
+ *     выборки: 9 урока 2, 50 у спирали), перекрестие осей + целые тики,
+ *     классы точек спирали pos/neg по y (25/25 — Okabe-Ito, продублировано
+ *     data-class); скрин-кадр scatter в baseline (детерминизм растеризации);
+ * (28) гало текущего примера (D-62): кольцо .sample-scatter-halo стоит на
+ *     точке текущего сэмпла, переезжает по «Шаг» (пер-поинт ассерт конечного
+ *     состояния), совпадает со строкой таблицы после смены режима; тултип
+ *     точки — числа датасета + живое ŷ и вердикт per-loss после прохождения
+ *     примера; клик по точке НЕ выбирает пример (индикатор «пример N» не
+ *     меняется — forward-only);
+ * (29) сброс режима при смене урока (D-59: семантика = reload — карточка снова
+ *     в «Таблице») + клавиатурный приоритет tablist: стрелки переключают
+ *     вкладки, глобальный шаг инертен, вне виджета — работает (контракт 04-04).
  *
- * Скриншот-self-check (baseline 18): перед записью директория очищается;
+ * Скриншот-self-check (baseline 19): перед записью директория очищается;
  * сохраняются скриншоты каждой операции сэмпла 1 (8) и экрана завершения
- * эпохи (1) в режимах default и .lecture — (8 + 1) × 2 = 18. Эталон-значения
+ * эпохи (1) в режимах default и .lecture — (8 + 1) × 2 = 18, плюс кадр
+ * scatter спирали (04-05: детерминизм растеризации нового вида) = 19. Эталон-значения
  * XOR — импортом констант из src/run/etalon-constants.ts (plain-TS, общий
  * для vitest и playwright — без чтения JSON и без vitest-зависимости).
  *
@@ -888,6 +906,172 @@ test('25) клавиатурный приоритет: открытое меню
   await expect(menu).toBeHidden()
   await page.keyboard.press('ArrowRight')
   await expect(page.getByTestId('step-indicator'), 'после закрытия меню → исполняет операцию').toHaveText(
+    'Эпоха 1 · пример 1 · шаг 2',
+  )
+})
+
+test('26) режимы «Примеров»: дефолт «Таблица», состав per-урок, «Формула» из datasetMeta (D-60/D-61/D-63)', async ({
+  page,
+}) => {
+  await page.goto('/lesson-1-line')
+  const panel = page.getByTestId('samples-panel')
+  const modes = page.getByTestId('samples-modes')
+  await expect(modes, 'переключатель режимов под шапкой карточки (kit Tabs)').toBeVisible()
+
+  // дефолт «Таблица» у всех уроков (D-61): панель таблицы видна без кликов
+  await expect(page.getByTestId('samples-table-view')).toBeVisible()
+  await expect(panel.getByTestId('sample-row'), 'таблица несёт датасет урока 1').toHaveCount(10)
+
+  // линейный урок: три вкладки; активная — «Таблица» (aria-selected)
+  const tabs = modes.getByRole('tab')
+  await expect(tabs).toHaveText(['Формула', 'Таблица', 'График'])
+  await expect(modes.getByRole('tab', { name: 'Таблица' })).toHaveAttribute('aria-selected', 'true')
+
+  // «Формула»: формула + мета-строка диапазона из datasetMeta; вкладка активна
+  await modes.getByRole('tab', { name: 'Формула' }).click()
+  const formula = page.getByTestId('samples-formula')
+  await expect(formula, 'панель формулы видна').toBeVisible()
+  await expect(formula).toContainText('y = 2x + 10')
+  await expect(formula, 'мета-строка диапазона — из datasetMeta.note').toContainText('10 точек: x от −4 до 5')
+  await expect(modes.getByRole('tab', { name: 'Формула' })).toHaveAttribute('aria-selected', 'true')
+  await expect(modes.getByRole('tab', { name: 'Таблица' })).toHaveAttribute('aria-selected', 'false')
+
+  // панели переключаются: Таблица ↔ График
+  await modes.getByRole('tab', { name: 'График' }).click()
+  await expect(page.getByTestId('samples-scatter'), 'панель графика сменила формулу').toBeVisible()
+  await expect(page.getByTestId('samples-formula')).toBeHidden()
+  await modes.getByRole('tab', { name: 'Таблица' }).click()
+  await expect(page.getByTestId('samples-table-view')).toBeVisible()
+
+  // спираль: вкладки только «Таблица»/«График» (D-60 — формулы нет), панель
+  // формулы отсутствует в DOM; мета-строка генерации постоянна под вкладками
+  await page.goto('/lesson-3-spiral')
+  const spiralModes = page.getByTestId('samples-modes')
+  await expect(spiralModes.getByRole('tab')).toHaveText(['Таблица', 'График'])
+  await expect(page.getByTestId('samples-formula'), 'панели формулы у спирали нет').toHaveCount(0)
+  await expect(page.getByTestId('samples-table-view'), 'дефолт «Таблица» у спирали').toBeVisible()
+  await expect(page.getByTestId('samples-panel')).toContainText('спираль TF: r = i/n·5')
+  await spiralModes.getByRole('tab', { name: 'График' }).click()
+  await expect(page.getByTestId('samples-scatter')).toBeVisible()
+  await expect(page.getByTestId('samples-panel'), 'мета-строка видима и в режиме «График»').toContainText(
+    'спираль TF: r = i/n·5',
+  )
+})
+
+test('27) «График»: scatter рендерит датасет (9/50), оси с целыми тиками, классы pos/neg спирали', async ({ page }) => {
+  await page.goto('/lesson-2-plane')
+  await page.getByTestId('samples-modes').getByRole('tab', { name: 'График' }).click()
+  const scatter2 = page.getByTestId('samples-scatter')
+  await expect(scatter2).toBeVisible()
+  await expect(page.getByTestId('scatter-point'), 'счёт точек = датасет урока 2 (9)').toHaveCount(9)
+  await expect(page.locator('.scatter-axis'), 'перекрестие x=0/y=0 (ноль в границах)').toHaveCount(2)
+  await expect(page.locator('.scatter-tick'), 'тиковые подписи целых шагов').toHaveCount(10)
+  await expect(page.locator('.scatter-tick').filter({ hasText: '0' }).first(), 'ноль тикуется').toBeVisible()
+
+  await page.goto('/lesson-3-spiral')
+  await page.getByTestId('samples-modes').getByRole('tab', { name: 'График' }).click()
+  const scatter3 = page.getByTestId('samples-scatter')
+  await expect(scatter3).toBeVisible()
+  await expect(page.getByTestId('scatter-point'), 'счёт точек = датасет спирали (50)').toHaveCount(50)
+  await expect(page.locator('.scatter-axis'), 'обе оси нулей у спирали').toHaveCount(2)
+  await expect(page.locator('.scatter-tick')).toHaveCount(10)
+  // классы точек различаются (Okabe-Ito pos/neg по y; класс продублирован
+  // атрибутом — не только цветом)
+  await expect(page.locator('[data-class="pos"]'), 'рукав pos — 25 точек').toHaveCount(25)
+  await expect(page.locator('[data-class="neg"]'), 'рукав neg — 25 точек').toHaveCount(25)
+  await expect(page.locator('[data-class="neutral"]'), 'нейтральных точек у спирали нет').toHaveCount(0)
+  await expect(scatter3, 'aria-label канвы — описание генерации из datasetMeta.note').toHaveAttribute(
+    'aria-label',
+    'спираль TF: r = i/n·5 · t = 0.75·i/n·2π + ΔT · шум U(−1,1)·0.1 · сид 42',
+  )
+  // baseline: кадр scatter (растеризация квадратной канвы/точек — доказательство
+  // детерминизма двойных прогонов для нового вида)
+  await page.screenshot({ path: 'e2e/screenshots/scatter-spiral.png' })
+})
+
+test('28) гало scatter: переезд по «Шаг», согласованность с таблицей; тултип точки; клик не выбирает (D-62)', async ({
+  page,
+}) => {
+  await page.goto('/lesson-1-line')
+  await page.getByTestId('samples-modes').getByRole('tab', { name: 'График' }).click()
+  await expect(page.getByTestId('samples-scatter')).toBeVisible()
+
+  // гало стоит на точке текущего примера (пер-поинт ассерт конечного
+  // состояния; под reduce transition погашен — координаты точные)
+  const halo = page.getByTestId('sample-scatter-halo')
+  await expect(halo).toBeAttached()
+  const assertHaloOnPoint = async (n: number, label: string): Promise<void> => {
+    const dot = page.getByTestId('scatter-point').nth(n)
+    await expect(dot).toBeVisible()
+    const h = await halo.evaluate((el) => el.getBoundingClientRect())
+    const d = await dot.evaluate((el) => el.getBoundingClientRect())
+    expect(Math.abs(h.x + h.width / 2 - (d.x + d.width / 2)), `${label}: центр гало = центр точки`).toBeLessThanOrEqual(1)
+    expect(Math.abs(h.y + h.height / 2 - (d.y + d.height / 2)), `${label}: центр гало = центр точки (Y)`).toBeLessThanOrEqual(1)
+  }
+  await assertHaloOnPoint(0, 'пример 1')
+
+  // живое ŷ/вердикт: пример 1 пройден (8 оп) — ŷ = 1 против y = 2, MSE-вердикт
+  // |ŷ−y| = 1 > 0.5 → ✗ (порог апрува 04-01 «ж», пер-loss предикат 04-05)
+  for (let i = 0; i < 8; i++) await page.getByTestId('btn-next').click()
+  await expect(page.getByTestId('step-indicator')).toHaveText('Эпоха 1 · пример 2 · шаг 1')
+  await assertHaloOnPoint(1, 'гало переехало на пример 2')
+
+  // тултип точки: метка «пример N», координаты моно, цель y, живое ŷ + вердикт
+  await page.locator('circle.scatter-dot-hit').nth(0).hover()
+  const hint = page.getByTestId('number-hint')
+  await expect(hint).toBeVisible()
+  await expect(hint).toContainText('пример 1')
+  await expect(hint).toContainText(/x\s*=\s*[-−]4/)
+  await expect(hint).toContainText(/y\s*=\s*2/)
+  await expect(hint, 'живое ŷ пройденного примера').toContainText(/ŷ\s*=\s*1/)
+  await expect(hint, 'вердикт MSE per-loss: |1 − 2| > 0.5 → ✗').toContainText('✗')
+  expect(await hint.evaluate((el) => el.closest('svg')), 'тултип в портале (не внутри SVG)').toBeNull()
+
+  // таблица и scatter подсвечивают ОДИН пример: гало строки = пример 2
+  await page.getByTestId('samples-modes').getByRole('tab', { name: 'Таблица' }).click()
+  await expect(page.getByTestId('samples-table-view')).toBeVisible()
+  await expect(page.locator('[data-index="1"]'), 'текущая строка таблицы — пример 2').toHaveClass(/sample-row-current/)
+  await page.getByTestId('samples-modes').getByRole('tab', { name: 'График' }).click()
+  await assertHaloOnPoint(1, 'после возврата в «График» гало на том же примере')
+
+  // клик по точке НЕ выбирает пример (D-62 — forward-only): точка 7 (x = 2)
+  // в верхней половине канвы — не под футером; индикатор не меняется
+  const before = await page.getByTestId('step-indicator').textContent()
+  await page.locator('circle.scatter-dot-hit').nth(6).click()
+  await expect(page.getByTestId('step-indicator'), 'клик по точке — не навигация').toHaveText(before ?? '')
+})
+
+test('29) сброс режима при смене урока (D-59) + клавиатурный приоритет tablist', async ({ page }) => {
+  await page.goto('/lesson-1-line')
+  // выбрать «График» → сменить урок меню → карточка снова в «Таблице»
+  await page.getByTestId('samples-modes').getByRole('tab', { name: 'График' }).click()
+  await expect(page.getByTestId('samples-scatter')).toBeVisible()
+  await page.getByTestId('lesson-menu-trigger').click()
+  await page.getByRole('menuitemradio').nth(1).click()
+  await expect(page.locator('h1')).toHaveText('Урок 2 · Плоскость: z = 10·x₁ + x₂')
+  await expect(page.getByTestId('samples-table-view'), 'смена урока = reload-семантика: дефолт «Таблица» (D-59)').toBeVisible()
+  await expect(page.getByTestId('samples-scatter')).toBeHidden()
+  await expect(page.getByTestId('samples-modes').getByRole('tab', { name: 'Таблица' })).toHaveAttribute(
+    'aria-selected',
+    'true',
+  )
+
+  // стрелки в tablist переключают вкладки (radix roving), глобальный шаг
+  // инертен, пока фокус в виджете (guard 04-04); вне виджета — работает
+  const tableTab = page.getByTestId('samples-modes').getByRole('tab', { name: 'Таблица' })
+  await tableTab.focus()
+  await page.keyboard.press('ArrowRight')
+  await expect(page.getByTestId('samples-modes').getByRole('tab', { name: 'График' }), 'стрелка → активирует «График»').toHaveAttribute(
+    'aria-selected',
+    'true',
+  )
+  await expect(page.getByTestId('samples-scatter')).toBeVisible()
+  await expect(page.getByTestId('step-indicator'), 'глобальный хоткей шага инертен при фокусе в tablist').toHaveText(
+    'Эпоха 1 · пример 1 · шаг 1',
+  )
+  await page.locator('h1').click()
+  await page.keyboard.press('ArrowRight')
+  await expect(page.getByTestId('step-indicator'), 'вне виджета → исполняет операцию (контракт 7)').toHaveText(
     'Эпоха 1 · пример 1 · шаг 2',
   )
 })
