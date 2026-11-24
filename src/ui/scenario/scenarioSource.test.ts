@@ -1,0 +1,136 @@
+import { readdirSync, readFileSync, statSync } from 'node:fs'
+import { fileURLToPath } from 'node:url'
+import { join, relative } from 'node:path'
+import { describe, expect, it } from 'vitest'
+
+/**
+ * СЦЕНАРИЙ-ГЕЙТ (04-08; решение владельца «б»): класс «модульное состояние от
+ * реестра» закрыт машинным правилом. До плана таблицы графа/цепочки/истории
+ * были модульными константами по уроку открытия на импорте (допущение 01.1
+ * «смена урока = reload») — D-59 меняет урок без перезагрузки, таблицы
+ * старого урока протухали, и 9-й «Шаг» ронял приложение (WINDOWS #7).
+ *
+ * Правила — ТОЛЬКО бинарные факты, без порогов и списков исключений (образец
+ * стиля — structure.test.ts; сам он по контракту D-34 не редактируется):
+ *   S1: src/ui (не-тесты) не вызывает activeScenario() — урок UI читает из
+ *       прогона (useRunSlice) или из контекста таблиц урока (useScenario);
+ *   S2: в src/ui и src/run (не-тесты) нет модульных таблиц без спека —
+ *       строители таблиц на верхнем уровне модуля вызываются только с
+ *       явным аргументом;
+ *   S3: src/ui (не-тесты) не держит модульного мемо по спеку (WeakMap) —
+ *       время жизни таблиц = время жизни урока (React-контекст с ключом).
+ *
+ * S1 смотрит и в комментарии: строка «таблицы строятся из activeScenario()»
+ * в шапке модуля после плана — ложь, которая вводит в заблуждение так же,
+ * как вызов. Негативы сканера проверяются фикстурами того же файла.
+ */
+
+const SRC_DIR = fileURLToPath(new URL('../../', import.meta.url))
+const TEST_FILE = /\.test\.tsx?$/
+
+function listSources(dir: string): string[] {
+  const out: string[] = []
+  for (const name of readdirSync(dir)) {
+    const full = join(dir, name)
+    if (statSync(full).isDirectory()) out.push(...listSources(full))
+    else if (/\.tsx?$/.test(name) && !TEST_FILE.test(name)) out.push(full)
+  }
+  return out
+}
+
+const UI_SOURCES = listSources(join(SRC_DIR, 'ui'))
+const RUN_SOURCES = listSources(join(SRC_DIR, 'run'))
+
+/** Строители производных урока — вызываются только с явным спеком/таблицами. */
+const TABLE_BUILDERS = [
+  'buildScenarioTables',
+  'buildGraph',
+  'buildInventory',
+  'chainGeometryOf',
+  'chainOf',
+  'frameGeometry',
+  'frameOfNode',
+  'graphBounds',
+  'seriesOf',
+]
+
+/** S1: вызов реестра (включая комментарии — см. шапку). */
+const REGISTRY_CALL = /activeScenario\(/
+/** S2: `const X(: T)? = <строитель>()` в начале строки — модульная таблица без спека. */
+const SPEC_LESS_TABLE = new RegExp(`^(?:export )?const [A-Za-z_$][\\w$]*(?:: [^=\\n]+)? = (?:${TABLE_BUILDERS.join('|')})\\(\\)`, 'm')
+/** S3: модульный мемо по спеку. */
+const MODULE_MEMO = /new WeakMap/
+
+/** Нарушения одного файла (путь — для читаемых сообщений). */
+function violationsOf(rel: string, text: string): string[] {
+  const out: string[] = []
+  if (REGISTRY_CALL.test(text)) out.push(`${rel}: S1 — вызов activeScenario()`)
+  if (SPEC_LESS_TABLE.test(text)) out.push(`${rel}: S2 — модульная таблица без спека`)
+  if (MODULE_MEMO.test(text)) out.push(`${rel}: S3 — модульный мемо (new WeakMap)`)
+  return out
+}
+
+/** Нарушения одного правила в файлах; пусто = правило зелёное. */
+function violationsWhere(files: readonly string[], rule: 'S1' | 'S2' | 'S3'): string[] {
+  const out: string[] = []
+  for (const file of files) {
+    const text = readFileSync(file, 'utf8')
+    out.push(...violationsOf(relative(SRC_DIR, file), text).filter((v) => v.includes(`: ${rule} —`)))
+  }
+  return out
+}
+
+describe('СЦЕНАРИЙ-ГЕЙТ: UI без реестра и модульных таблиц урока (04-08)', () => {
+  it('S1: в src/ui (не-тесты) нет вызовов activeScenario()', () => {
+    expect(violationsWhere(UI_SOURCES, 'S1'), 'UI читает урок из прогона/контекста, не из реестра').toEqual([])
+  })
+
+  it('S2: в src/ui и src/run (не-тесты) нет модульных таблиц без спека', () => {
+    expect(violationsWhere([...UI_SOURCES, ...RUN_SOURCES], 'S2'), 'таблицы строятся с явным спеком').toEqual([])
+  })
+
+  it('S3: в src/ui (не-тесты) нет модульного мемо по спеку (new WeakMap)', () => {
+    expect(violationsWhere(UI_SOURCES, 'S3'), 'время жизни таблиц = время жизни урока').toEqual([])
+  })
+
+  it('сканер: негативы ловятся (S1 — включая комментарий), легальные конструкции не затрагиваются', () => {
+    // S1 — вызов в коде и упоминание в комментарии
+    expect(violationsOf('a.ts', 'const FIRST = activeScenario().render.layerSymbols[0]!\n')).toEqual([
+      'a.ts: S1 — вызов activeScenario()',
+    ])
+    expect(violationsOf('a.ts', ' * константы строятся из activeScenario() на импорте\n')).toEqual([
+      'a.ts: S1 — вызов activeScenario()',
+    ])
+    // S2 — модульная таблица: строители плана и 04-08, с типом и без, экспорт
+    expect(violationsOf('a.ts', 'const INVENTORY = buildInventory()\n')).toEqual(['a.ts: S2 — модульная таблица без спека'])
+    expect(violationsOf('a.ts', 'export const SERIES: HistorySeries = seriesOf()\n')).toEqual([
+      'a.ts: S2 — модульная таблица без спека',
+    ])
+    expect(violationsOf('a.ts', 'const FRAMES: readonly FrameBox[] = frameGeometry()\n')).toEqual([
+      'a.ts: S2 — модульная таблица без спека',
+    ])
+    expect(violationsOf('a.ts', 'const WEIGHT_ROWS: readonly string[] = seriesOf().weightRows\n')).toEqual([
+      'a.ts: S2 — модульная таблица без спека',
+    ])
+    expect(violationsOf('a.ts', 'const T = buildScenarioTables()\n')).toEqual(['a.ts: S2 — модульная таблица без спека'])
+    // S3 — отклонённый владельцем модульный мемо по спеку
+    expect(violationsOf('a.ts', 'const memo = new WeakMap<ScenarioModel, ScenarioTables>()\n')).toEqual([
+      'a.ts: S3 — модульный мемо (new WeakMap)',
+    ])
+    // всё нарушение сразу
+    expect(violationsOf('a.ts', 'const A = buildInventory()\nconst m = new WeakMap()\n// x = activeScenario()\n')).toHaveLength(3)
+
+    // легальные конструкции: строители с явным аргументом (в т.ч. на верхнем
+    // уровне модуля), статические коллекции, локальные вызовы внутри функций
+    const legal = [
+      'const tables = buildScenarioTables(spec)',
+      'export const SEGMENTS: readonly ChainSegment[] = chainOf(spec).segments',
+      '  const local = chainOf(spec)',
+      'const EMPTY: ReadonlySet<string> = new Set<string>()',
+      'const nodeById = new Map(nodes.map((n) => [n.id, n]))',
+      'const ZOOM_MIN = 0.5',
+      '// реестр не читается: урок приходит спеком',
+    ].join('\n')
+    expect(violationsOf('ok.ts', legal)).toEqual([])
+  })
+})
