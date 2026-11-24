@@ -4,6 +4,7 @@ import { activeScenario } from '../../run/scenario'
 import { formatKey } from '../../format'
 import { Card, CardAction, CardHeader, CardTitle, Tabs, TabsContent, TabsList, TabsTrigger } from '../kit'
 import { SubscriptText } from '../typography/SubscriptText'
+import { ScatterView } from './ScatterView'
 
 /**
  * «Примеры» (01.2-05; таблица-датасет — 01.2-07, пункт 8 цикла 2): режимы
@@ -105,8 +106,10 @@ export function ExamplesPanel() {
           <TabsTrigger value="table" className="ui-label after:bg-primary">
             Таблица
           </TabsTrigger>
-          {/* «График»: вкладка появляется вместе с ScatterView (04-05 Task 2);
-              заглушка-плейсхолдер не ставится (план Task 1 п.4) */}
+          {/* «График» — режим всех уроков (датасет есть у всех, D-60) */}
+          <TabsTrigger value="scatter" className="ui-label after:bg-primary">
+            График
+          </TabsTrigger>
         </TabsList>
         {/* спираль (D-60): описание генерации — постоянная мета-строка под
             вкладками, видима в обоих режимах; вес 400 (ui-label 400) */}
@@ -117,7 +120,7 @@ export function ExamplesPanel() {
           <TabsContent
             value="formula"
             data-testid="samples-formula"
-            className="flex flex-col items-center justify-center gap-2 bg-surface-container-lowest px-4 py-6"
+            className="sample-arrive flex flex-col items-center justify-center gap-2 bg-surface-container-lowest px-4 py-6"
           >
             {/* статичная справка режима «Формула» (UI-SPEC): формула датасета
                 крупным моно (×1.25, tabular-nums, nowrap) + мета-строка
@@ -129,7 +132,7 @@ export function ExamplesPanel() {
           </TabsContent>
         )}
         <TabsContent value="table" data-testid="samples-table-view">
-          <div className="samples-table-wrap" ref={wrapRef}>
+          <div className="samples-table-wrap sample-arrive" ref={wrapRef}>
             <div ref={haloRef} className="samples-row-halo" aria-hidden="true" />
             <table className="samples-table num" aria-label="Примеры обучающей выборки: переменные по колонкам">
               <thead>
@@ -188,6 +191,14 @@ export function ExamplesPanel() {
                 })}
               </tbody>
             </table>
+          </div>
+        </TabsContent>
+        {/* «График» — SVG-scatter (ScatterView): квадратная канва, гало
+            текущего примера, NumberHint-тултипы; смена режима — fade+rise
+            контента (sample-arrive, Анимационный контракт UI-SPEC) */}
+        <TabsContent value="scatter">
+          <div className="sample-arrive">
+            <ScatterView />
           </div>
         </TabsContent>
       </Tabs>

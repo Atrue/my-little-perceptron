@@ -927,12 +927,14 @@ circle.diag-hit:focus-visible {
      анимаций фазы — enter/exit кита (тултип/коллапсибл, tw-animate-css),
      travel-гало ленты (transition → мгновенная позиция), fade+rise
      значений; delay-каскад волны погашен выше (.diag-flow) */
+  /* 04-05: scatter-гало текущего примера — тот же travel-паттерн */
   [data-slot='tooltip-content'],
   [data-slot='collapsible-content'],
   .step-halo,
   .value-changed,
   .graph-zoom-layer,
   .samples-row-halo,
+  .sample-scatter-halo,
   .sample-arrive,
   .sample-verdict-ok,
   .sample-verdict-miss,
@@ -1147,6 +1149,49 @@ circle.diag-hit:focus-visible {
   position: relative;
   overflow-x: auto;
   min-height: 0;
+}
+/* Режим «График» карточки «Примеры» (04-05, D-62): SVG-scatter — квадратная
+   канва container-lowest («экран»), растягивается по ширине карточки;
+   раскладка — чистая функция scatterLayout (детерминизм двойных прогонов);
+   точки/тики масштабируются лекционным --diag-scale через CSS r/font-size */
+.samples-scatter {
+  display: block;
+  width: 100%;
+  height: auto; /* квадрат через viewBox */
+  background: var(--color-surface-container-lowest);
+  font-variant-numeric: tabular-nums;
+}
+.scatter-axis { /* перекрестие x=0/y=0 — hairline */
+  stroke: var(--color-outline-variant);
+  stroke-width: 1;
+}
+.scatter-tick { /* тиковые подписи целых шагов — JBM 10px × --diag-scale (§9a) */
+  fill: var(--color-on-surface-variant);
+  font-family: var(--font-mono);
+  font-size: calc(10px * var(--diag-scale, 1));
+}
+.scatter-dot-neutral { /* линейные уроки — данные, не акцент */
+  fill: var(--color-on-surface-variant);
+}
+.scatter-dot-pos { /* спираль: класс pos — Okabe-Ito (продублирован текстом тултипа) */
+  fill: var(--color-pos);
+}
+.scatter-dot-neg { /* спираль: класс neg — Okabe-Ito */
+  fill: var(--color-neg);
+}
+.scatter-dot-hit { /* focusable-якорь тултипа: hit-зона ≥ 16px, прозрачна */
+  fill: transparent;
+}
+.sample-scatter-halo { /* travel-кольцо текущего примера: цель из структуры,
+   CSS-transition 250 мс (паттерн .samples-row-halo, interrupt-restart);
+   reduced-motion гасит глобальные гейты (*-селектор), print — ниже */
+  transition: transform 250ms cubic-bezier(0, 0, 0.2, 1);
+  will-change: transform;
+}
+.sample-scatter-halo circle {
+  stroke: var(--color-primary);
+  stroke-width: 2;
+  fill: color-mix(in srgb, var(--color-primary) 10%, transparent);
 }
 .samples-row-halo {
   position: absolute;

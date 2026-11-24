@@ -47,11 +47,11 @@ describe('scatterLayout: границы и семантика осей per-ур�
     }
   })
 
-  it('урок 1: точки лежат на возрастающей прямой (px и py монотонны)', () => {
+  it('урок 1: точки лежат на возрастающей прямой (px растёт, экранный py убывает — ось Y вверх)', () => {
     const l = scatterLayout(LESSON1_SCENARIO.samples)
     for (let i = 1; i < l.points.length; i++) {
       expect(l.points[i]!.x).toBeGreaterThan(l.points[i - 1]!.x)
-      expect(l.points[i]!.y).toBeGreaterThan(l.points[i - 1]!.y)
+      expect(l.points[i]!.y, 'математическая ось Y: больше цель — выше на экране').toBeLessThan(l.points[i - 1]!.y)
     }
   })
 
