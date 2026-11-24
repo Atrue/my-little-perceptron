@@ -87,6 +87,14 @@ import { LESSON1_SCENARIO, LESSON2_SCENARIO, SPIRAL_SCENARIO, type ScenarioModel
  * (28) гало текущего примера переезжает по «Шаг», согласовано с таблицей;
  *     тултип точки; клик по точке НЕ выбирает пример (forward-only);
  * (29) сброс режима при смене урока (D-59) + клавиатурный приоритет tablist.
+ * (37) смена урока меню (04-08, WINDOWS #7): урок 1 → меню → урок 3 —
+ *     9 «Шагов» за пределами 8 оп урока 1 без pageerror (слушатель
+ *     pageerror), таблицы спирали во всех слоях: граф 62 узла / 7 рамок,
+ *     формула-строка и звенья спирали, заголовок «2-3-3-1»; фокус после
+ *     выбора пункта — на триггере меню;
+ * (38) назад браузером (popstate): таблицы следуют за уроком в обе стороны —
+ *     «назад» на спираль + 9 «Шагов» и «назад» на урок 1 + 8 «Шагов» без
+ *     pageerror; граф = граф текущего урока (62/7 → 8/1), заголовок «1-1-1».
  *
  * Скриншот-self-check (baseline 20): перед записью директория очищается;
  * сохраняются скриншоты каждой операции сэмпла 1 урока 1 (8) и экрана
@@ -121,6 +129,9 @@ const lossOpOf = (spec: ScenarioModel): number => 3 * spec.net.length
 const L1_BACKWARD_CLICK = lossOpOf(L1) + 2
 const L1_NODES = L1.render.nodes.length
 const L1_GRAD_NODES = L1.render.nodes.filter((n) => n.grad !== undefined).length
+/** Рамки урока 1 (одна) и узлы спирали (62 звена) — таблицы после смены урока (04-08). */
+const L1_FRAMES = L1.render.frames.length
+const L3_NODES = L3.render.nodes.length
 /** Ряды истории звена W (SGD-обновление = все веса: W[0,0], b[0]). */
 const L1_WEIGHT_ROWS = Object.values(L1.render.series.weight).reduce((n, w) => n + w.labels.length, 0)
 /** Потолок отображения истории звена (LinkHistory, 01.2-02): последние точки ряда. */
@@ -170,6 +181,43 @@ async function expectScatterHaloOn(page: Page, n: number, label: string): Promis
   const dotBox = await dot.evaluate((el) => el.getBoundingClientRect())
   expect(Math.abs(haloBox.x + haloBox.width / 2 - (dotBox.x + dotBox.width / 2)), `${label}: центр гало = центр точки`).toBeLessThanOrEqual(1)
   expect(Math.abs(haloBox.y + haloBox.height / 2 - (dotBox.y + dotBox.height / 2)), `${label}: центр гало = центр точки (Y)`).toBeLessThanOrEqual(1)
+}
+
+/** Слушатель pageerror (04-08, WINDOWS #7): смена урока без перезагрузки
+ *  обязана перестраивать таблицы урока. Краш размонтирует корень React
+ *  (белый экран) — без слушателя тест пал бы таймаутом на исчезнувшей кнопке
+ *  без причины; ошибки страницы собираются и ассертуются пустыми. */
+function trackPageErrors(page: Page): () => readonly string[] {
+  const errors: string[] = []
+  page.on('pageerror', (error) => {
+    errors.push(error.message)
+  })
+  return () => errors
+}
+
+/** Два кадра страницы: pageerror приходит в тест асинхронно после клика —
+ *  даём ему дойти до ассерта (кадр не зависит от состояния React-корня). */
+async function settleFrames(page: Page): Promise<void> {
+  await page.evaluate(
+    () => new Promise<void>((done) => requestAnimationFrame(() => requestAnimationFrame(() => done()))),
+  )
+}
+
+/** Выбор урока меню мышью (порядок пунктов = каталог: уроки 1, 2, 3). */
+async function chooseLesson(page: Page, index: number): Promise<void> {
+  await page.getByTestId('lesson-menu-trigger').click()
+  await page.getByRole('menuitemradio').nth(index).click()
+}
+
+/** Выбор урока меню клавиатурой (доступность): триггер → Enter → стрелками ↓
+ *  на пункт index → Enter (radix roving-подсветка). */
+async function chooseLessonByKey(page: Page, index: number): Promise<void> {
+  await page.getByTestId('lesson-menu-trigger').focus()
+  await page.keyboard.press('Enter')
+  await expect(page.getByRole('menu')).toBeVisible()
+  for (let i = 0; i <= index; i++) await page.keyboard.press('ArrowDown')
+  await expect(page.getByRole('menuitemradio').nth(index)).toBeFocused()
+  await page.keyboard.press('Enter')
 }
 
 test('1) первый «Шаг» исполняет matvec движка: z = −4 (урок 1)', async ({ page }) => {
@@ -1369,4 +1417,94 @@ test('36) публичные закладки: бывшие пути /neuron и 
     expect(page.url(), `${hash}: хэш снят, URL — канонический путь урока 1`).toMatch(/\/lesson-1-line$/)
     await expect(page.locator('h1'), `${hash}: открыт урок 1`).toHaveText('Урок 1 · Прямая: y = 2x + 10')
   }
+})
+
+test('37) смена урока меню (WINDOWS #7): урок 1 → урок 3, 9 «Шагов» за пределами урока 1 — без pageerror; таблицы спирали во всех слоях', async ({
+  page,
+}) => {
+  const pageErrors = trackPageErrors(page)
+  await page.goto('/lesson-1-line')
+  const svg = page.getByTestId('architecture-diagram')
+  const band = page.getByTestId('step-band')
+  const trigger = page.getByTestId('lesson-menu-trigger')
+
+  // точка отсчёта: страница открыта на уроке 1 — граф урока 1 (8 узлов, 1 рамка)
+  await expect(svg.locator('g[data-node]')).toHaveCount(L1_NODES)
+  await expect(svg.locator('g[data-frame]')).toHaveCount(L1_FRAMES)
+
+  // меню → урок 3: тот же документ (pushState); шапка не перемонтируется —
+  // фокус после выбора пункта возвращается на триггер (клавиатурная доступность)
+  await chooseLesson(page, 2)
+  await expect(page.locator('h1')).toHaveText(L3.title)
+  await expect(trigger, 'фокус после выбора пункта меню — на триггере').toBeFocused()
+
+  // 8 «Шагов» = весь объём урока 1; следующая операция — за его пределами.
+  // Порядок ассертов: сначала проход с проверкой pageerror — на протухших
+  // таблицах 9-й «Шаг» роняет корень React, и это и есть доказательство краша
+  await step(page, L1_OPS)
+  await expect(band).toHaveAttribute('aria-label', `Лента шагов сэмпла: ${String(L1_OPS + 1)} из ${String(L3_OPS)}`)
+  await page.getByTestId('btn-next').click()
+  await settleFrames(page)
+  expect(pageErrors(), 'pageerror: 9-й «Шаг» спирали после смены урока меню — таблицы страницы следуют за уроком').toEqual([])
+  await expect(page.getByTestId('step-indicator')).toHaveText(`Эпоха 1 · пример 1 · шаг ${String(L1_OPS + 2)}`)
+  await expect(band).toHaveAttribute('aria-label', `Лента шагов сэмпла: ${String(L1_OPS + 2)} из ${String(L3_OPS)}`)
+  await expect(page.getByTestId('step-panel'), 'панель операции — объём спирали').toContainText(`шаг ${String(L1_OPS + 1)}/${String(L3_OPS)}`)
+
+  // таблицы спирали: граф (62 узла / 7 рамок), формула-строка, звенья, заголовок
+  await expect(svg.locator('g[data-node]'), 'граф = граф спирали').toHaveCount(L3_NODES)
+  await expect(svg.locator('g[data-frame]'), 'рамки спирали: 3 + 3 скрытых + выходной').toHaveCount(L3_FRAMES)
+  await expect(page.getByTestId('formula-sym-W1'), 'формула-строка — спирали').toHaveCount(1)
+  await expect(page.getByTestId('formula-sym-W'), 'символы урока 1 ушли из формулы-строки').toHaveCount(0)
+  await page.getByTestId('formula-sym-W1').click()
+  await expect(svg, 'символ W1 выбирает звено z1 спирали').toHaveAttribute('data-selection', 'z1')
+  await expect(page.getByTestId('link-formula'), 'панель звена — формула спирали').toContainText('z1 = W1·x + b1')
+  await page.getByTestId('formula-sym-W1').click()
+  await expect(page.getByTestId('diagram-slot').locator('h2'), 'заголовок графа — каноническая метка формы').toHaveText(
+    'Граф вычислений 2-3-3-1',
+  )
+  await expect(svg).toHaveAttribute('aria-label', /^Граф вычислений 2-3-3-1:/)
+  expect(pageErrors(), 'pageerror за весь сценарий').toEqual([])
+})
+
+test('38) назад браузером (popstate): таблицы следуют за уроком в обе стороны — шаги за пределами старого урока и возврат без pageerror', async ({
+  page,
+}) => {
+  const pageErrors = trackPageErrors(page)
+  await page.goto('/lesson-1-line')
+  const svg = page.getByTestId('architecture-diagram')
+  const trigger = page.getByTestId('lesson-menu-trigger')
+
+  // история: урок 1 → меню (мышь) → урок 3 → меню (клавиатура) → урок 1
+  await chooseLesson(page, 2)
+  await expect(page.locator('h1')).toHaveText(L3.title)
+  await chooseLessonByKey(page, 0)
+  await expect(page.locator('h1')).toHaveText(L1.title)
+  await expect(trigger, 'клавиатурный выбор пункта возвращает фокус на триггер').toBeFocused()
+
+  // «назад» → спираль: урок сменила кнопка браузера — таблицы перестроились,
+  // шаги за пределами 8 оп урока 1 не роняют страницу
+  await page.goBack()
+  await expect(page.locator('h1')).toHaveText(L3.title)
+  await step(page, L1_OPS + 1)
+  await settleFrames(page)
+  expect(pageErrors(), 'pageerror: «назад» на спираль + 9 «Шагов»').toEqual([])
+  await expect(page.getByTestId('step-indicator')).toHaveText(`Эпоха 1 · пример 1 · шаг ${String(L1_OPS + 2)}`)
+  await expect(svg.locator('g[data-node]'), 'граф = граф спирали').toHaveCount(L3_NODES)
+  await expect(svg.locator('g[data-frame]')).toHaveCount(L3_FRAMES)
+  await expect(page.getByTestId('formula-sym-W1'), 'формула-строка — спирали').toHaveCount(1)
+
+  // ещё раз «назад» → урок 1: граф урока 1 (8 узлов, одна рамка), 8 «Шагов»
+  await page.goBack()
+  await expect(page.locator('h1')).toHaveText(L1.title)
+  await expect(svg.locator('g[data-node]'), 'граф = граф урока 1').toHaveCount(L1_NODES)
+  await expect(svg.locator('g[data-frame]'), 'рамка урока 1 одна').toHaveCount(L1_FRAMES)
+  await expect(page.getByTestId('formula-sym-W1'), 'формула-строка — урока 1').toHaveCount(0)
+  await step(page, L1_OPS)
+  await settleFrames(page)
+  expect(pageErrors(), 'pageerror: возврат на урок 1 кнопкой «назад» + 8 «Шагов»').toEqual([])
+  await expect(page.getByTestId('step-indicator')).toHaveText('Эпоха 1 · пример 2 · шаг 1')
+  await expect(page.getByTestId('diagram-slot').locator('h2'), 'заголовок графа — каноническая метка формы').toHaveText(
+    'Граф вычислений 1-1-1',
+  )
+  expect(pageErrors(), 'pageerror за весь сценарий').toEqual([])
 })
