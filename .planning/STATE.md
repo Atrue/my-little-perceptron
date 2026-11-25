@@ -4,16 +4,16 @@ milestone: v1.3
 current_phase: 04
 current_phase_name: Сценарии, клиентский роутинг и лекционный режим
 status: executing
-stopped_at: Completed 04-06-PLAN.md
-last_updated: "2026-11-24T17:54:08.732Z"
-last_activity: 2026-11-24
-last_activity_desc: Phase 04 execution started
-state_head: 515f022949cec7988f0a707b094b2e1099beb82d
+stopped_at: Completed 04-08-PLAN.md
+last_updated: "2026-11-25T10:20:00.000Z"
+last_activity: 2026-11-25
+last_activity_desc: Plan 04-08 (gap) executed and verified
+state_head: c6fd48f7bd8ee48c755934a3e6f2f6101c645bce
 progress:
   total_phases: 7
   completed_phases: 6
-  total_plans: 43
-  completed_plans: 42
+  total_plans: 44
+  completed_plans: 43
 ---
 
 # Project State
@@ -28,9 +28,9 @@ See: .planning/PROJECT.md (updated 2026-11-19)
 ## Current Position
 
 Phase: 04 (Сценарии, клиентский роутинг и лекционный режим) — EXECUTING
-Plan: 7 of 7
-Status: Plans 04-01 + 04-03 + 04-02 + 04-04 + 04-05 + 04-06 complete (D-54 исполнен: библиотека «ровно три урока», дефолт lesson-1-line, neuron/xor удалены, e2e 36 на трёх уроках) — ready for Wave 6 (04-07 docs-sync: D-51..D-63, AGENTS.md URL-строка, ROADMAP критерий 1, док-слой из deferred-items.md фазы)
-Last activity: 2026-11-24 — 04-06 executed (git rm neuron/xor, DEFAULT_LESSON → lesson-1-line, кламп бывших путей/хэшей без 404; e2e мигрировали на уроки 1/2/3; юниты перепараметризованы; карточки «Результат»/«Примеры» адаптивны — WINDOWS 4/5 закрыты; 234 юнита, e2e 36 ×2 бит-идентичны, hash 045989099a6098dc)
+Plan: 8 of 8
+Status: Plans 04-01 + 04-03 + 04-02 + 04-04 + 04-05 + 04-06 + 04-08 (gap) complete — ready for Wave 7 (04-07 docs-sync: D-51..D-63, AGENTS.md URL-строка, ROADMAP критерий 1, DOCS-03, PROJECT.md, UI-SPEC inventory, док-слой deferred-items №3)
+Last activity: 2026-11-25 — 04-08 executed (производные урока → React-контекст ScenarioProvider с key=spec.id — WINDOWS #7 fixed; UI без activeScenario() — 0 вызовов, гейт scenarioSource.test.ts S1/S2 + history-слой; canonicalRedirect — WINDOWS #8 fixed; тултипы урока 1 identity/mse/grad — WINDOWS #6 fixed; shapeLabel в заголовке графа; e2e 41 ×2 бит-идентичны hash 3cd45baf413a3eb6, RED-краш 283dbfc воспроизведён; 273 юнита)
 
 Progress: [█████████░] 86%
 
@@ -183,13 +183,20 @@ Recent decisions affecting current work:
 - [Phase 04]: [04-06] Спираль не переносима между JS-движками на длинном горизонте: Node/vitest и Chromium совпадают до ≥28-й эпохи и расходятся к 60-й (e100: 100% vs 96% — реализации трансцендентных функций сборок V8); внутри одного движка детерминизм полный. e2e 33 утверждает свойство гейта 04-02 (точность ≥95% в окне 50–100), а не эпохи vitest — решение владельца (deferred-items.md фазы, №7)
 - [Phase 04]: [04-06] Найдено вне плана, не исправлялось (deferred-items.md фазы; WINDOWS fixme ×2, deviation ×1): смена урока через МЕНЮ оставляет граф/звенья старого урока и роняет приложение на 9-м шаге (модульные таблицы по activeScenario() на импорте — с 04-04; прямые ссылки работают); query-string не снимается канонизацией на валидном пути; prose-комментарии с именами удалённых носителей — док-слой для 04-07; WINDOWS #6 (hint.ts) остаётся открытым
 
+- [Phase 04]: [04-08] Gap исполнен (WINDOWS #6/#7/#8 fixed): производные урока — НЕ модульные константы реестра, а React-контекст ScenarioProvider (useMemo по спеку прогона, монтирование с key=spec.id, шапка с LessonMenu вне ключа) — смена урока/уход со страницы = стандартный реактовский дестрой таблиц и локального состояния (зум, коллапс рамок); механизм — решение владельца 2026-11-24, WeakMap-мемо отклонено
+- [Phase 04]: [04-08] Принцип 02-05 «UI не знает активный сценарий» доведён до машинного правила: 0 вызовов activeScenario() в src/ui (было 25 в 16 файлах) и в src/run/history (SERIES удалена — серий на инстансе TrainingRun); гейт src/ui/scenario/scenarioSource.test.ts S1/S2 со самотестом сканера; buildScenarioTables(spec) — чистая сборка производных (inventory→frames→chain→геометрия); symbols.ts удалён (оба экспорта — модульные таблицы)
+- [Phase 04]: [04-08] canonicalRedirect(pathname, search, hash) — чистая функция url.ts: query/hash снимаются replaceState до первого рендера, вход URL (в т.ч. open-redirect) в адрес не отражается (T-04-16); e2e 40 доказывает канонизацию без перезагрузки (framenavigated + navigation-entries=1); shapeLabel ?? netShapeOf — метки «1-1-1»/«2-2-1»/«2-3-3-1» в заголовке и aria-label графа
+- [Phase 04]: [04-08] Тултипы дефолтного урока полные (WINDOWS #6): hint.ts знает identity/mse/mse-grad/identity-grad/affine-grad — формулы только из чисел записи шага (AGENTS №5), e2e-литералы пинятся к ETALON_LESSON1_SAMPLE_1; остаток — градиенты активаций спирали без снапшота выхода в записи activate-grad (WINDOWS #10, решение владельца)
+- [Phase 04]: [04-08] e2e-краш-детектор: trackPageErrors (page.on('pageerror') + ассерт пустоты) обязателен в проверках смены состояния — краш размонтирует корень React, без слушателя тест падает таймаутом без причины; RED-доказательство — новые проверки падают на коммите до фикса (283dbfc): краш STEP_GROUPS[stepIdx]! воспроизведён; клавиатурный выбор урока детерминирован (radix сам фокусирует первый пункт)
+- [Phase 04]: [04-08] Находки вне плана (deferred-items №9–12, WINDOWS #10/#11): тултипы градиентов активаций спирали (stub — решение владельца а/б), isLegacyHash без производственных вызовов (сохранён маркером 04-06), два формата чисел в тултипе (formatKey vs fmt экспандера), lint-warning only-export-components в ScenarioProvider (18→19 предупреждений, ошибок 0) — кандидаты в verify-work/UI-REVIEW
+
 ### Pending Todos
 
 - `.planning/todos/pending/deferred-h2-h3-validation.md` — отложенный этап H2/H3 (сбор данных + вердикт). **Активация: только явный запрос владельца, после завершения разработки; в планы фаз не включать** (D-24).
 
 ### Blockers/Concerns
 
-Для 04-07 блокеров нет. Открыты (04-06, вне его плана — `deferred-items.md` в папке фазы 04, WINDOWS fixme ×2 / deviation ×1): (1) смена урока через меню оставляет граф старого урока и роняет приложение на 9-м шаге (04-04; прямые ссылки работают) — кандидат в отдельный план до verify-work; (2) query-string не снимается канонизацией на валидном пути; (3) буквальный гейт GATES-UNTOUCHED vs D54-REMOVED — отредактирован только тест `src/tensor/expanders.test.ts`, ждёт waive; (4) переносимость чисел спирали между JS-движками — решение владельца; (5) WINDOWS #6 (hint.ts). Advisory-находки 03-REVIEW — по-прежнему кандидаты в backlog.
+Для 04-07 блокеров нет. Открыты после 04-08 (не блокируют docs-sync — `deferred-items.md` фазы, WINDOWS): (1) WINDOWS #10 — тултипы градиентов активаций спирали без формулы (stub; решение владельца: снапшот выхода в записи activate-grad или живой тензор); (2) WINDOWS #11 — lint-warning react(only-export-components) в ScenarioProvider (принять в baseline или вынести useScenario.ts); (3) deferred №3 — остаток prose-комментариев с именами удалённых носителей (src/run/types.ts:49, bindings.ts:4, lesson1/2.ts, spiral.ts, App.tsx:198) — док-слой для 04-07; (4) deferred №7 — переносимость чисел спирали между JS-движками (решение владельца); (5) deferred №10 — isLegacyHash без производственных вызовов (пин маркером 04-06); (6) deferred №11 — два формата чисел в тултипе; (7) deferred №5 — сырые входы датасета спирали без formatKey. Advisory-находки 03-REVIEW — по-прежнему кандидаты в backlog. `.gitignore` — несвежая правка пользователя (.vercel, .env*) вне планов, не трогать исполнителем.
 
 ### Roadmap Evolution
 
@@ -211,6 +218,6 @@ Recent decisions affecting current work:
 
 ## Session Continuity
 
-Last session: 2026-11-24T17:54:08.256Z
-Stopped at: Completed 04-06-PLAN.md
+Last session: 2026-11-25T10:20:00.000Z
+Stopped at: Completed 04-08-PLAN.md — ready for Wave 7 (04-07 docs-sync)
 Resume file: None
