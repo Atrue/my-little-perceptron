@@ -12,8 +12,14 @@ import { describe, expect, it } from 'vitest'
  *
  * Правила — ТОЛЬКО бинарные факты, без порогов и списков исключений (образец
  * стиля — structure.test.ts; сам он по контракту D-34 не редактируется):
- *   S1: src/ui (не-тесты) не вызывает activeScenario() — урок UI читает из
- *       прогона (useRunSlice) или из контекста таблиц урока (useScenario);
+ *   S1: src/ui и src/run/history (не-тесты) не вызывает activeScenario() —
+ *       урок UI читает из прогона (useRunSlice) или из контекста таблиц
+ *       урока (useScenario); построители истории получают спек/серии прогона
+ *       явным аргументом. Слой истории входит в S1 потому же, что и в S2:
+ *       S2 ловит лишь вызов строителя БЕЗ аргумента — модульная таблица
+ *       history с явным activeScenario() ускользнула бы от S2 (must_have
+ *       04-08: «модульных констант-производных от activeScenario() в src/ui
+ *       и src/run/history не остаётся»);
  *   S2: в src/ui и src/run (не-тесты) нет модульных таблиц без спека —
  *       строители таблиц на верхнем уровне модуля вызываются только с
  *       явным аргументом;
@@ -39,7 +45,10 @@ function listSources(dir: string): string[] {
 }
 
 const UI_SOURCES = listSources(join(SRC_DIR, 'ui'))
+const HISTORY_SOURCES = listSources(join(SRC_DIR, 'run/history'))
 const RUN_SOURCES = listSources(join(SRC_DIR, 'run'))
+/** Слои без реестра (S1): UI и история урока — урок приходит спеком прогона. */
+const REGISTRY_FREE_SOURCES = [...UI_SOURCES, ...HISTORY_SOURCES]
 
 /** Строители производных урока — вызываются только с явным спеком/таблицами. */
 const TABLE_BUILDERS = [
@@ -81,8 +90,18 @@ function violationsWhere(files: readonly string[], rule: 'S1' | 'S2' | 'S3'): st
 }
 
 describe('СЦЕНАРИЙ-ГЕЙТ: UI без реестра и модульных таблиц урока (04-08)', () => {
-  it('S1: в src/ui (не-тесты) нет вызовов activeScenario()', () => {
-    expect(violationsWhere(UI_SOURCES, 'S1'), 'UI читает урок из прогона/контекста, не из реестра').toEqual([])
+  it('S1: в src/ui и src/run/history (не-тесты) нет вызовов activeScenario()', () => {
+    expect(
+      violationsWhere(REGISTRY_FREE_SOURCES, 'S1'),
+      'UI читает урок из прогона/контекста, история — из спека/серий прогона, не из реестра',
+    ).toEqual([])
+  })
+
+  it('сканер смотрит реальные файлы: слои без реестра непусты, тесты исключены', () => {
+    expect(REGISTRY_FREE_SOURCES.length).toBeGreaterThan(10)
+    expect(HISTORY_SOURCES.some((f) => f.endsWith(join('run', 'history', 'series.ts'))), 'src/run/history в области S1').toBe(true)
+    expect(REGISTRY_FREE_SOURCES.every((f) => !TEST_FILE.test(f)), 'тестовые файлы вне сканирования').toBe(true)
+    expect(RUN_SOURCES.length).toBeGreaterThan(HISTORY_SOURCES.length)
   })
 
   it('S2: в src/ui и src/run (не-тесты) нет модульных таблиц без спека', () => {
@@ -99,6 +118,11 @@ describe('СЦЕНАРИЙ-ГЕЙТ: UI без реестра и модульн�
       'a.ts: S1 — вызов activeScenario()',
     ])
     expect(violationsOf('a.ts', ' * константы строятся из activeScenario() на импорте\n')).toEqual([
+      'a.ts: S1 — вызов activeScenario()',
+    ])
+    // S1 — модульная таблица history с ЯВНЫМ activeScenario(): S2 её не
+    // видит (у строителя есть аргумент), ловит S1
+    expect(violationsOf('a.ts', 'export const SERIES = seriesOf(activeScenario())\n')).toEqual([
       'a.ts: S1 — вызов activeScenario()',
     ])
     // S2 — модульная таблица: строители плана и 04-08, с типом и без, экспорт
