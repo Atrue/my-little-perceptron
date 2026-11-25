@@ -239,7 +239,7 @@ export function ComputationGraph({ record }: { record: StepRecord | null }) {
           className="graph-canvas"
           style={{ transform: `scale(${zoom})`, transformOrigin: '0 0' }}
           role="img"
-          aria-label={`Граф вычислений ${netShapeOf(spec)}: константы x, параметры W и b, операции слоёв; внутри звена — живое значение, под звеном — градиент после backward`}
+          aria-label={`Граф вычислений ${spec.shapeLabel ?? netShapeOf(spec)}: константы x, параметры W и b, операции слоёв; внутри звена — живое значение, под звеном — градиент после backward`}
         >
         {/* рамки-нейроны (2.1-03): фон-контейнер ПОД рёбрами и узлами;
             двойной клик по рамке — коллапс, заголовок — кнопка (a11y) */}

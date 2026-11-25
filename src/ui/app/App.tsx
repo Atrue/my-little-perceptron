@@ -182,7 +182,11 @@ export function App() {
                 <span className="icon" aria-hidden="true">
                   hub
                 </span>
-                <CardTitle>Граф вычислений {netShapeOf(spec)}</CardTitle>
+                {/* метка формы — канонические данные спека (D-53: «1-1-1»/
+                    «2-2-1»/«2-3-3-1»), fallback netShapeOf — прецедент
+                    LessonMenu 04-04; netShapeOf линейных уроков даёт
+                    «1-1»/«2-1» (однослойная net, 04-08, deferred №4) */}
+                <CardTitle>Граф вычислений {spec.shapeLabel ?? netShapeOf(spec)}</CardTitle>
                 <CardAction className="ui-label">живые значения и градиенты</CardAction>
               </CardHeader>
               <div className="screen min-h-0 flex-1">
