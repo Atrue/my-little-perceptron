@@ -1,8 +1,8 @@
-import { expect, test, type Page } from 'playwright/test'
+import { expect, test, type Frame, type Page } from 'playwright/test'
 import { mkdirSync, rmSync } from 'node:fs'
 import { formatKey } from '../src/format'
 import { ETALON_LESSON1_SAMPLE_1 } from '../src/run/etalon-constants'
-import { LESSON1_SCENARIO, LESSON2_SCENARIO, SPIRAL_SCENARIO, type ScenarioModel } from '../src/run/scenario'
+import { LESSON1_SCENARIO, LESSON2_SCENARIO, LESSON_CATALOG, SPIRAL_SCENARIO, type ScenarioModel } from '../src/run/scenario'
 
 /**
  * Полная e2e фаз 01.1–01.2 + 02 + 04 на трёх уроках библиотеки (DOCS-03,
@@ -94,7 +94,14 @@ import { LESSON1_SCENARIO, LESSON2_SCENARIO, SPIRAL_SCENARIO, type ScenarioModel
  *     выбора пункта — на триггере меню;
  * (38) назад браузером (popstate): таблицы следуют за уроком в обе стороны —
  *     «назад» на спираль + 9 «Шагов» и «назад» на урок 1 + 8 «Шагов» без
- *     pageerror; граф = граф текущего урока (62/7 → 8/1), заголовок «1-1-1».
+ *     pageerror; граф = граф текущего урока (62/7 → 8/1), заголовок «1-1-1»;
+ * (39) дестрой по ключу урока (04-08): зум графа и коллапс рамки — локальное
+ *     состояние поддерева урока; смена урока (меню и «назад») сбрасывает его
+ *     (reload-семантика D-59): зум 100%, рамки развёрнуты;
+ * (40) канонизация адреса (04-08, WINDOWS #8): query-string и хэш снимаются
+ *     на валидном пути — URL несёт только урок (DOCS-04);
+ * (41) тултип урока 1 (04-08, WINDOWS #6): hover числа выхода identity, mse
+ *     и affine-grad — формула подстановки с числами записи.
  *
  * Скриншот-self-check (baseline 20): перед записью директория очищается;
  * сохраняются скриншоты каждой операции сэмпла 1 урока 1 (8) и экрана
@@ -111,7 +118,9 @@ import { LESSON1_SCENARIO, LESSON2_SCENARIO, SPIRAL_SCENARIO, type ScenarioModel
  * Направление потока по фазе: data-flow корня svg (forward → backward →
  * отсутствует на update-опе). Двойной прогон бит-идентичен (DPR2 — 01.1-04).
  * Носитель каждого теста открывается ГОТО по явному пути (чистый прогон
- * модуля: таблицы графа/звеньев строятся по activeScenario() на импорте).
+ * урока). Таблицы графа/звеньев — не модульные константы урока открытия:
+ * с 04-08 они собираются из спека ПРОГОНА в контексте ScenarioProvider
+ * (ключ урока), поэтому проверки 37–39 меняют урок без перезагрузки.
  * Дефолт корня — урок 1 (D-54 исполнён: реестр и URL — ровно три урока).
  */
 
@@ -217,13 +226,26 @@ async function chooseLesson(page: Page, index: number): Promise<void> {
 }
 
 /** Выбор урока меню клавиатурой (доступность): триггер → Enter → стрелками ↓
- *  на пункт index → Enter (radix roving-подсветка). */
+ *  на пункт index → Enter (radix roving-подсветка). Пункт фокусируется и
+ *  наведением указателя — мышь уводится из зоны меню (после выбора мышью
+ *  указатель стоит над пунктом): выбор чисто клавиатурный. Radix при
+ *  открытии с клавиатуры САМ фокусирует первый пункт, и ↓ с него уходит на
+ *  второй — поэтому навигация стартует с автофокуса на первом пункте
+ *  (дождан ассертом; переход фокуса по ↓ асинхронен — каждый шаг тоже
+ *  дождан), а не «первая ↓ входит в пункты». */
 async function chooseLessonByKey(page: Page, index: number): Promise<void> {
+  const vp = page.viewportSize()!
+  await page.mouse.move(vp.width - 1, vp.height - 1)
   await page.getByTestId('lesson-menu-trigger').focus()
   await page.keyboard.press('Enter')
   await expect(page.getByRole('menu')).toBeVisible()
-  for (let i = 0; i <= index; i++) await page.keyboard.press('ArrowDown')
-  await expect(page.getByRole('menuitemradio').nth(index)).toBeFocused()
+  const items = page.getByRole('menuitemradio')
+  await expect(items.nth(0), 'автофокус открытого меню — на первом пункте').toBeFocused()
+  for (let i = 1; i <= index; i++) {
+    await page.keyboard.press('ArrowDown')
+    await expect(items.nth(i)).toBeFocused()
+  }
+  await expect(items.nth(index)).toBeFocused()
   await page.keyboard.press('Enter')
 }
 
@@ -1514,4 +1536,132 @@ test('38) назад браузером (popstate): таблицы следую�
     'Граф вычислений 1-1-1',
   )
   expect(pageErrors(), 'pageerror за весь сценарий').toEqual([])
+})
+
+test('39) дестрой по ключу урока (04-08): зум и коллапс рамки — локальное состояние поддерева; смена урока его сбрасывает (D-59)', async ({
+  page,
+}) => {
+  const pageErrors = trackPageErrors(page)
+  await page.goto('/lesson-1-line')
+  const svg = page.getByTestId('architecture-diagram')
+  const zoomReset = page.getByTestId('graph-zoom-reset')
+  const frameOf = (id: string) => svg.locator(`g[data-frame="${id}"]`)
+
+  // урок 1: приблизить граф (100% → 125%) и свернуть единственную рамку
+  await expect(zoomReset, 'исходный зум — 100%').toHaveText('100%')
+  await page.getByTestId('graph-zoom-in').click()
+  await expect(zoomReset, 'зум применён').toHaveText('125%')
+  await frameOf('n1').locator('.g-frame-title-hit').click()
+  await expect(frameOf('n1'), 'рамка урока 1 свёрнута').toHaveAttribute('data-collapsed', 'true')
+  await expect(page.getByTestId('frame-block'), 'коллапс-блок нейрона').toHaveCount(1)
+
+  // меню → урок 3: поддерево урока перемонтировано по ключу — зум и коллапс
+  // уничтожены стандартным дестроем (семантика reload)
+  await chooseLesson(page, 2)
+  await expect(page.locator('h1')).toHaveText(L3.title)
+  await expect(zoomReset, 'зум сброшен на новом уроке').toHaveText('100%')
+  await expect(svg.locator('g[data-frame]'), 'рамки спирали на месте').toHaveCount(L3_FRAMES)
+  await expect(svg.locator('g[data-frame][data-collapsed="true"]'), 'свёрнутых рамок нет').toHaveCount(0)
+  await expect(page.getByTestId('frame-block'), 'коллапс-блок старого урока не пережил смену').toHaveCount(0)
+
+  // на спирали — свой зум и коллапс; «назад» на урок 1 — снова чистый лист
+  await page.getByTestId('graph-zoom-out').click()
+  await expect(zoomReset, 'зум спирали применён').toHaveText('75%')
+  await frameOf('n1').locator('.g-frame-title-hit').click()
+  await expect(frameOf('n1'), 'рамка спирали свёрнута').toHaveAttribute('data-collapsed', 'true')
+  await page.goBack()
+  await expect(page.locator('h1')).toHaveText(L1.title)
+  await expect(zoomReset, 'возврат кнопкой «назад»: зум урока 1 — 100%').toHaveText('100%')
+  await expect(svg.locator('g[data-frame]'), 'рамка урока 1 одна').toHaveCount(L1_FRAMES)
+  await expect(frameOf('n1'), 'рамка урока 1 — новое поддерево, развёрнута').not.toHaveAttribute('data-collapsed')
+  await expect(page.getByTestId('frame-block'), 'коллапс-блоков нет').toHaveCount(0)
+  await settleFrames(page)
+  expect(pageErrors(), 'pageerror за весь сценарий').toEqual([])
+})
+
+test('40) канонизация адреса (WINDOWS #8): query и хэш снимаются на валидном пути — URL несёт только урок (DOCS-04)', async ({
+  page,
+}) => {
+  // вход → канонический путь; страница ОТКРЫВАЕТСЯ с неканоническим адресом
+  // и канонизирует его само приложение (replaceState в init-блоке): ответ
+  // сервера — без редиректа, полная навигация документа — одна
+  const origin = 'http://localhost:4173'
+  const cases: readonly (readonly [string, string])[] = [
+    ['/lesson-1-line?x=1', '/lesson-1-line'],
+    ['/lesson-2-plane#frag', '/lesson-2-plane'],
+    ['/lesson-3-spiral?a=1#b', '/lesson-3-spiral'],
+    ['/lesson-2-plane?next=%2F%2Fevil.example#//evil.example', '/lesson-2-plane'],
+  ]
+  for (const [entry, canonical] of cases) {
+    const navigations: string[] = []
+    const onNavigated = (frame: Frame): void => {
+      if (frame === page.mainFrame()) navigations.push(frame.url())
+    }
+    page.on('framenavigated', onNavigated)
+    const response = await page.goto(entry)
+    page.off('framenavigated', onNavigated)
+    expect(response?.status(), `${entry}: 200 — без экрана-редиректа`).toBe(200)
+    expect(response?.request().redirectedFrom(), `${entry}: серверного редиректа нет`).toBeNull()
+    // хэш браузер на сервер не отправляет — в URL ответа только путь и query
+    const entryUrl = new URL(entry, origin)
+    expect(response?.url(), `${entry}: документ запрошен с исходными путём и query`).toBe(`${origin}${entryUrl.pathname}${entryUrl.search}`)
+    const url = new URL(page.url())
+    expect(url.pathname, `${entry}: путь — только урок`).toBe(canonical)
+    expect(url.search, `${entry}: query-string снят`).toBe('')
+    expect(url.hash, `${entry}: хэш снят`).toBe('')
+    // история навигаций документа: открытие с исходным адресом → замена на
+    // канонический тем же документом (replaceState), не перезагрузкой
+    expect(navigations[0], `${entry}: документ открыт с неканоническим адресом`).toBe(entryUrl.href)
+    expect(navigations.at(-1), `${entry}: итоговый адрес — канонический путь урока`).toBe(`${origin}${canonical}`)
+    expect(
+      await page.evaluate(() => performance.getEntriesByType('navigation').length),
+      `${entry}: документ загружен один раз — канонизация без перезагрузки`,
+    ).toBe(1)
+    const lesson = LESSON_CATALOG.find((spec) => `/${spec.id}` === canonical)!
+    await expect(page.locator('h1'), `${entry}: открыт урок пути`).toHaveText(lesson.title)
+    await expect(page.getByTestId('step-indicator'), `${entry}: прогон с первой операции`).toHaveText('Эпоха 1 · пример 1 · шаг 1')
+  }
+  // reload на каноническом адресе — query не возвращается, урок тот же
+  await page.reload()
+  expect(new URL(page.url()).search + new URL(page.url()).hash, 'после reload адрес каноничен').toBe('')
+  await expect(page.locator('h1')).toHaveText(L2.title)
+})
+
+test('41) тултип урока 1 (WINDOWS #6): hover числа выхода identity, mse и affine-grad — формула подстановки с числами записи', async ({
+  page,
+}) => {
+  await page.goto('/lesson-1-line')
+  const hint = page.getByTestId('number-hint')
+  const formula = page.getByTestId('hint-formula')
+  // привязка литералов формул к эталон-константам сэмпла 1 (x = −4 → y = 2)
+  const dW = (ETALON_LESSON1_SAMPLE_1[6]!.outputs as number[][])[0]![0]!
+  expect([lesson1Out(2), L1.samples[0]!.y, lesson1Out(3), lesson1Out(5), L1.samples[0]!.x[0], dW]).toEqual([1, 2, 1, -2, -4, 8])
+
+  /** Hover числа панели операции (data-ref) → тултип с формулой; затем уход. */
+  const hoverFormula = async (ref: string): Promise<void> => {
+    await page.locator(`[data-ref="${ref}"]`).hover()
+    await expect(hint, `${ref}: тултип числа`).toBeVisible()
+    await expect(formula, `${ref}: строка формулы в тултипе`).toBeVisible()
+  }
+
+  // 3 «Шага» = операции 0–2: identity исполнена — ŷ = z
+  await step(page, lossOpOf(L1))
+  await hoverFormula('ŷ[0]')
+  await expect(hint).toContainText(`ŷ = ${formatKey(lesson1Out(2))}`)
+  await expect(formula).toHaveText('ŷ[0] = z[0] = 1')
+
+  // 4-я операция — mse: L = (ŷ − y)²
+  await page.getByTestId('btn-next').click()
+  await hoverFormula('L[0]')
+  await expect(hint).toContainText(`L = ${formatKey(lesson1Out(3))}`)
+  await expect(formula).toHaveText('(ŷ[0] − y[0])·(ŷ[0] − y[0]) = (1 − 2)·(1 − 2) = 1')
+
+  // операции 4–6 (mse-grad, identity-grad, affine-grad): ∂L/∂W = ∂L/∂z · x
+  await step(page, 3)
+  await expect(page.getByTestId('step-indicator')).toHaveText(`Эпоха 1 · пример 1 · шаг ${String(L1_OPS)}`)
+  await hoverFormula('∂L/∂W[0]')
+  await expect(hint).toContainText(`∂L/∂W = ${formatKey(dW)}`)
+  await expect(formula).toHaveText('∂L/∂z[0]·x[0] = −2·−4 = 8')
+  await page.keyboard.press('Escape')
+  await expect(hint).toBeHidden()
 })
