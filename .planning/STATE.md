@@ -1,19 +1,19 @@
 ---
 gsd_state_version: "1.0"
 milestone: v1.3
-current_phase: 04
-status: completed
-stopped_at: Phase 04 complete — all phases complete
-last_updated: "2026-11-25T12:26:24.420Z"
+current_phase: 4.1
+status: planned
+stopped_at: Phase 4.1 inserted (D-64) — planning in progress
+last_updated: "2026-11-25T15:30:00.000Z"
 last_activity: 2026-11-25
-last_activity_desc: Phase 04 complete
+last_activity_desc: Phase 4.1 inserted (D-64) — 12 пунктов ТЗ владельца
 state_head: c922b53ab6c47d7ec4cfbeaf840969b6f48b8655
 progress:
-  total_phases: 7
+  total_phases: 8
   completed_phases: 7
   total_plans: 44
   completed_plans: 44
-  percent: 100
+  percent: 87
 ---
 
 # Project State
@@ -23,16 +23,16 @@ progress:
 See: .planning/PROJECT.md (updated 2026-11-25)
 
 **Core value:** Пользователь сам пошагово исполняет forward/backward-pass готового сценария и видит каждый градиент числом — в браузере, без регистрации, по одной ссылке (первый шаг < 1 мин).
-**Current focus:** Milestone v1.3 закрыт (7/7 фаз) — библиотека 3 уроков + роутинг + режимы «Примеров» готовы; далее — решение владельца: /gsd-complete-milestone v1.3, parking (DOCS-06/H2-H3) или новый milestone
+**Current focus:** Фаза 4.1 «Правки UX walkthrough» (INSERTED 2026-11-25, D-64) — 12 пунктов ТЗ владельца: teardown формулы-хребта (D-26), честная подсветка/анимация шага, identity из walk уроков 1–2 с регенерацией эталонов, loss-градиент на графе (D-32 супрессия), контролы в футер, интерактивная формула панели операции, каркас «граф + 3 блока», разделяющая плоскость scatter (D-62 супрессия)
 
 ## Current Position
 
-Phase: 04
+Phase: 4.1
 Plan: Not started
-Status: All phases complete
-Last activity: 2026-11-25 — Phase 04 complete
+Status: Planned (roadmap-ревизия D-64, планирование идёт)
+Last activity: 2026-11-25 — Phase 4.1 inserted (D-64)
 
-Progress: [██████████] 100%
+Progress: [███████▌--] 87% (7/8 фаз v1.3+4.1)
 
 ## Performance Metrics
 
@@ -210,8 +210,9 @@ Recent decisions affecting current work:
 - Phase 1.1 inserted after Phase 1: Архитектурный рефакторинг R1–R5 (URGENT)
 - Phase 01.2 inserted after Phase 01.1 (2026-11-05): Формула-хребет и история звена — UI-правки по ТЗ владельца (9 пунктов), чтобы не смешивать с фазой 2; фаза 2 стартует отдельно после закрытия 01.2
 - Phase 2.1 inserted after Phase 2 (2026-11-16): Правки визуализации графа вычислений — 5 UI-фиксов владельца (D-35)
-- Phase 3/4 перепрофилированы (2026-11-16, D-35): фаза 3 — «Сценарии, клиентский роутинг и лекционный режим» (библиотека из 3 сценариев, роутинг вместо хэша, режимы «Примеров»); фаза 4 — «shadcn и анимация действий»; «Замер понимания и подготовка к пилоту» → parking
+- Phase 3/4 перепрофилированы (2026-11-16, D-35): фаза 3 — «Сценарии, клиентский роутинг и лекционный режим» (библиотека из 3 сценариев, роутинг вместо хэша, режимы «Примеров»); фаза 4 — «shadcn и анимация действий»; «Замер понимания» → parking
 - Phase 3/4 поменяны местами (2026-11-17, D-37): сначала «shadcn и анимация действий» (фаза 3), затем «Сценарии, клиентский роутинг и лекционный режим» (фаза 4) — UI-платформа до сценарной библиотеки; состав фаз не меняется
+- Phase 4.1 inserted after Phase 4 (2026-11-25, D-64): Правки UX walkthrough — 12 пунктов ТЗ владельца после закрытия milestone v1.3 (супрессии D-26/D-32/D-60..D-63/D-62; identity из walk линейных уроков с регенерацией эталонов; fast-forward уходит из UI)
 
 ## Deferred Items
 
@@ -225,6 +226,6 @@ Recent decisions affecting current work:
 
 ## Session Continuity
 
-Last session: 2026-11-25T12:45:00.000Z
-Stopped at: Phase 04 complete — milestone v1.3 закрыт (7/7 фаз, 44/44 планов); готов к /gsd-complete-milestone v1.3
+Last session: 2026-11-25T15:30:00.000Z
+Stopped at: Phase 4.1 inserted (D-64) — roadmap/STATE/DECISIONS синхронизированы; далее CONTEXT + UI-SPEC + планы 4.1
 Resume file: None
