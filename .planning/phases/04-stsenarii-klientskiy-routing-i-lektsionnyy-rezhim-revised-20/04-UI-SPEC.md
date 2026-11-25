@@ -43,9 +43,9 @@ created: "2026-11-20"
 
 ## Component Inventory
 
-Enumerated by `ls src/ui/kit/*.tsx | wc -l` — 5 компонентов — radix-примитивы `@radix-ui/react-collapsible@1.2.1` + `@radix-ui/react-tooltip@1.4.1` (точные пины `package.json`, установка shadcn CLI 4.23.0 в фазе 03) — 2026-11-20.
+Enumerated by `ls src/ui/kit/*.tsx | wc -l` — 7 компонентов — 5 фазы 03 (`button/card/tooltip/collapsible/kbd`; radix `@radix-ui/react-collapsible@1.2.1` + `@radix-ui/react-tooltip@1.4.1`) + dropdown-menu (`@radix-ui/react-dropdown-menu@2.2.1`) + tabs (`@radix-ui/react-tabs@1.2.1`), генерация `npx --registry=https://registry.npmjs.org shadcn@4.23.0 add dropdown-menu tabs` с D-44-очисткой (пакетный апрув владельца 2026-11-23, 04-03-SUMMARY) — факт на 2026-11-25.
 
-Цель фазы 4 — 7 компонентов: `+ dropdown-menu` (radix `@2.2.1`), `+ tabs` (radix `@1.2.1`) через `npx --registry=https://registry.npmjs.org shadcn@4.23.0 add dropdown-menu tabs` с последующей очисткой генераций по D-44 (локальный `cn`, без монопакета `radix-ui`, без lucide — Pitfall 6 ресёрча). Таблица — non-exhaustive список, не закрытый allowlist.
+Цель фазы 4 достигнута (04-03): добавлены `dropdown-menu` (radix `@2.2.1`) и `tabs` (radix `@1.2.1`) через `npx --registry=https://registry.npmjs.org shadcn@4.23.0 add dropdown-menu tabs` с последующей очисткой генераций по D-44 (локальный `cn`, без монопакета `radix-ui`, без lucide — Pitfall 6 ресёрча). Таблица ниже — non-exhaustive список, не закрытый allowlist.
 
 | Component | Import path | Notes (когда использовать) |
 |-----------|-------------|----------------------------|
