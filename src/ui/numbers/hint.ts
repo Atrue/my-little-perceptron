@@ -6,7 +6,7 @@
  */
 
 import { run } from '../../run/run'
-import { expandScalar, type LazyExpansion, type Operand, type StepRecord, type TensorValues } from '../../tensor'
+import { expandScalar, type ExpandRequest, type Operand, type StepRecord, type TensorValues } from '../../tensor'
 import { flattenTensorValues, resolveRef } from './resolve'
 
 export interface HintData {
@@ -40,11 +40,24 @@ function snapshotOf(record: StepRecord, sym: string): TensorValues | null {
   return null
 }
 
-/** Скалярное раскрытие ВЫХОДА текущей операции (формула с подстановкой).
- *  Операнды — снапшоты самой записи: числа формулы соответствуют шагу в
- *  точности (включая «до»-значение sgd-обновления). Символы — layerSymbols
- *  активного сценария (D-30): один код служит XOR и «одному нейрону». */
-function expandOutput(record: StepRecord, flatIndex: number): LazyExpansion | null {
+/** Проходная операция (D-51: identity «ŷ = z», identity-grad «∂L/∂z =
+ *  ∂L/∂ŷ») — выход равен единственному входу. Её экспандер — лист без
+ *  родителей, формула листа называет лишь вход («z[0] = 1»); подстановка
+ *  тултипа — «выход[i] = вход[i] = число»: число и его формат остаются
+ *  экспандера, как у остальных формул. */
+function passThrough(record: StepRecord, index: number, formula: string): string {
+  return `${record.outputs.sym}[${String(index)}] = ${formula}`
+}
+
+/** Формула с подстановкой ВЫХОДА текущей операции (скалярное раскрытие
+ *  экспандеров); null — в записи нет нужных операндов. Операнды — снапшоты
+ *  самой записи: числа формулы соответствуют шагу в точности (включая
+ *  «до»-значение sgd-обновления). Символы — layerSymbols урока прогона
+ *  (D-30): один код служит всем трём урокам. Вид формул и порядок
+ *  вычисления — экспандеры src/tensor (инвариант «drill-down = движок»).
+ *  Кейс есть у каждой операции каждого урока (04-08, WINDOWS #6; гейт —
+ *  hint.test.ts). */
+function outputFormula(record: StepRecord, flatIndex: number): string | null {
   const L = run.scenario.render.layerSymbols
   const K = L.length
   // meta.layer — 1-based номер слоя (sgd: 0 — особый случай ниже)
@@ -58,45 +71,69 @@ function expandOutput(record: StepRecord, flatIndex: number): LazyExpansion | nu
     return ops.some((o) => o === null) ? null : (ops as Operand[])
   }
   const inputSym = (layer: number): string => (layer === 0 ? 'x' : L[layer - 1]!.h)
+  /** Тултипу нужна только строка формулы раскрытия. */
+  const formulaOf = (req: ExpandRequest): string => expandScalar(req).formula
   switch (record.op) {
     case 'matvec': {
       const o = need(L[k]!.w, inputSym(k))
-      return o === null ? null : expandScalar({ kind: 'matvec', w: o[0]!, x: o[1]!, row: flatIndex })
+      return o === null ? null : formulaOf({ kind: 'matvec', w: o[0]!, x: o[1]!, row: flatIndex })
     }
     case 'add': {
       const o = need(L[k]!.z, L[k]!.b)
-      return o === null ? null : expandScalar({ kind: 'add', a: o[0]!, b: o[1]!, index: flatIndex })
+      return o === null ? null : formulaOf({ kind: 'add', a: o[0]!, b: o[1]!, index: flatIndex })
     }
     case 'tanh': {
       const o = need(L[k]!.z)
-      return o === null ? null : expandScalar({ kind: 'tanh', z: o[0]!, index: flatIndex })
+      return o === null ? null : formulaOf({ kind: 'tanh', z: o[0]!, index: flatIndex })
     }
     case 'sigmoid': {
       const o = need(L[k]!.z)
-      return o === null ? null : expandScalar({ kind: 'sigmoid', z: o[0]!, index: flatIndex })
+      return o === null ? null : formulaOf({ kind: 'sigmoid', z: o[0]!, index: flatIndex })
+    }
+    case 'identity': {
+      // ŷ = z — проходная активация линейных уроков (D-51)
+      const o = need(L[k]!.z)
+      return o === null ? null : passThrough(record, flatIndex, formulaOf({ kind: 'identity', z: o[0]!, index: flatIndex }))
     }
     case 'bce': {
       const o = need(L[K - 1]!.h, 'y')
-      return o === null ? null : expandScalar({ kind: 'bce', p: o[0]!, t: o[1]! })
+      return o === null ? null : formulaOf({ kind: 'bce', p: o[0]!, t: o[1]! })
     }
     case 'bce-grad': {
       const o = need(L[K - 1]!.h, 'y')
-      return o === null ? null : expandScalar({ kind: 'bce-grad', p: o[0]!, t: o[1]! })
+      return o === null ? null : formulaOf({ kind: 'bce-grad', p: o[0]!, t: o[1]! })
+    }
+    case 'mse': {
+      // L = (ŷ − y)² — квадрат одной разности, как mseForward
+      const o = need(L[K - 1]!.h, 'y')
+      return o === null ? null : formulaOf({ kind: 'mse', p: o[0]!, t: o[1]! })
+    }
+    case 'mse-grad': {
+      // ∂L/∂ŷ = 2(ŷ − y), как mseGradP
+      const o = need(L[K - 1]!.h, 'y')
+      return o === null ? null : formulaOf({ kind: 'mse-grad', p: o[0]!, t: o[1]! })
     }
     case 'tanh-grad': {
       const o = need(L[k]!.h, `∂L/∂${L[k]!.h as string}`)
-      return o === null ? null : expandScalar({ kind: 'tanh-grad', a: o[0]!, gOut: o[1]!, index: flatIndex })
+      return o === null ? null : formulaOf({ kind: 'tanh-grad', a: o[0]!, gOut: o[1]!, index: flatIndex })
     }
     case 'sigmoid-grad': {
       const o = need(L[k]!.h, `∂L/∂${L[k]!.h as string}`)
-      return o === null ? null : expandScalar({ kind: 'sigmoid-grad', out: o[0]!, gOut: o[1]!, index: flatIndex })
+      return o === null ? null : formulaOf({ kind: 'sigmoid-grad', out: o[0]!, gOut: o[1]!, index: flatIndex })
     }
-    case 'matvec-grad': {
+    case 'identity-grad': {
+      // ∂L/∂z = ∂L/∂ŷ — проходная производная тождества (D-51)
+      const o = need(`∂L/∂${L[k]!.h as string}`)
+      return o === null ? null : passThrough(record, flatIndex, formulaOf({ kind: 'identity-grad', gOut: o[0]!, index: flatIndex }))
+    }
+    case 'matvec-grad':
+    case 'affine-grad': {
       // выход ∂L/∂W [units, inputs]: плоский индекс → row/col по форме слоя
+      // (matvec-grad — имя опа спирали, affine-grad — линейных уроков)
       const o = need(`∂L/∂${L[k]!.z as string}`, inputSym(k))
       if (o === null) return null
       const inputs = record.outputs.shape[1] ?? 1
-      return expandScalar({ kind: 'matvec-grad-w', gOut: o[0]!, x: o[1]!, row: Math.floor(flatIndex / inputs), col: flatIndex % inputs })
+      return formulaOf({ kind: 'matvec-grad-w', gOut: o[0]!, x: o[1]!, row: Math.floor(flatIndex / inputs), col: flatIndex % inputs })
     }
     case 'sgd': {
       const wSym = L[K - 1]!.w
@@ -106,7 +143,7 @@ function expandOutput(record: StepRecord, flatIndex: number): LazyExpansion | nu
       if (before === null || grad === null || lr === null) return null
       const w: Operand = { sym: wSym, get: () => flattenTensorValues(before) }
       const g: Operand = { sym: `∂L/∂${wSym}`, get: () => flattenTensorValues(grad) }
-      return expandScalar({ kind: 'sgd', w, g, lr: flattenTensorValues(lr)[0]!, index: 0 })
+      return formulaOf({ kind: 'sgd', w, g, lr: flattenTensorValues(lr)[0]!, index: 0 })
     }
     default:
       return null
@@ -120,7 +157,7 @@ export function buildHintData(record: StepRecord | null, ref: string): HintData 
   const resolved = resolveRef(record, ref)
   if (resolved === null) return null
   const i = indexOf(ref)
-  const formula = resolved.sym === record.outputs.sym ? (expandOutput(record, i)?.formula ?? null) : null
+  const formula = resolved.sym === record.outputs.sym ? outputFormula(record, i) : null
   const gradValues =
     record.grads !== null && resolved.sym !== record.outputs.sym
       ? record.grads[`${GRAD_PREFIX}${resolved.sym}`]
