@@ -10,9 +10,10 @@
  * закладки продолжают открывать продукт — T-04-17/D-54: кламп живёт
  * навсегда, сами спеки удалены).
  *
- * Модуль чистый (без DOM): pathname/hash читают run.ts/App до первого
- * рендера, канонизация — history.replaceState на старте (и при выборе урока
- * с 04-04). wouter — библиотека локации; этот контракт он НЕ заменяет.
+ * Модуль чистый (без DOM): pathname/search/hash читают run.ts/App до
+ * первого рендера; канонизация адреса — решение canonicalRedirect (04-08),
+ * исполнение — history.replaceState на старте. wouter — библиотека
+ * локации; этот контракт он НЕ заменяет.
  */
 
 /** Слаги уроков в пути — белый список «ровно три» (DOCS-03/D-54); слаг
@@ -52,4 +53,20 @@ export function toPath(lesson: LessonSlug): string {
  *  без 404. Формат хэша умер вместе со спеками neuron/xor (D-54). */
 export function isLegacyHash(hash: string): boolean {
   return /^#scenario=/.test(hash)
+}
+
+/**
+ * canonicalRedirect (04-08, WINDOWS #8): адрес для history.replaceState ДО
+ * первого рендера либо null, когда URL уже каноничен. Неканонично всё, кроме
+ * точного `/<слаг>` без query и без хэша: корень, невалидный или бывший путь,
+ * query-string, любой хэш (включая легаси #scenario=…). Раньше init смотрел
+ * только на хэш — и ?x=1 оставался в адресной строке на валидном пути.
+ * В замену попадает ТОЛЬКО toPath(урока из белого списка): pathname, search
+ * и hash входа не интерполируются — открытое перенаправление и path
+ * traversal невозможны (T-04-16/T-04-17); parsePath не меняется (T-04-01).
+ */
+export function canonicalRedirect(pathname: string, search: string, hash: string): string | null {
+  const { lesson, redirect } = parsePath(pathname)
+  if (redirect || search !== '' || hash !== '') return toPath(lesson)
+  return null
 }

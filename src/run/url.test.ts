@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { activateScenario, activeScenario, LESSON1_SCENARIO, LESSON_CATALOG, SCENARIO_IDS } from './scenario'
-import { DEFAULT_LESSON, isLegacyHash, LESSON_SLUGS, parsePath, toPath } from './url'
+import { DEFAULT_LESSON, canonicalRedirect, isLegacyHash, LESSON_SLUGS, parsePath, toPath } from './url'
 
 /**
  * URL-контракт урока (D-55, фаза 4 — финальное состояние, D-54): путь
@@ -106,5 +106,45 @@ describe('url ↔ реестр: инвариант-компаньон (assumptio
     expect(activeScenario().id).toBe(DEFAULT_LESSON)
     activateScenario('neuron')
     expect(activeScenario().id, 'бывший id не резолвится — кламп к дефолту').toBe(DEFAULT_LESSON)
+  })
+})
+
+describe('url: canonicalRedirect — канонизация query/hash до первого рендера (04-08, WINDOWS #8)', () => {
+  it.each([
+    // канонический адрес — только точный слаг без query и без хэша
+    ['/lesson-1-line', '', '', null],
+    ['/lesson-2-plane', '', '', null],
+    ['/lesson-3-spiral', '', '', null],
+    // query-string на валидном пути снимается (WINDOWS #8: init смотрел лишь на hash)
+    ['/lesson-1-line', '?x=1', '', '/lesson-1-line'],
+    ['/lesson-2-plane', '', '#frag', '/lesson-2-plane'],
+    ['/lesson-3-spiral', '?a=1', '#b', '/lesson-3-spiral'],
+    ['/lesson-1-line', '', '#scenario=xor', '/lesson-1-line'],
+    // корень, пусто, невалидное и инъекция — кламп к дефолту (T-04-01/T-04-17)
+    ['/', '', '', '/lesson-1-line'],
+    ['', '', '', '/lesson-1-line'],
+    ['/foo', '?a=1', '#b', '/lesson-1-line'],
+    ['/lesson-1-<script>', '', '', '/lesson-1-line'],
+  ] as const)('canonicalRedirect(%j, %j, %j) → %j', (pathname, search, hash, expected) => {
+    expect(canonicalRedirect(pathname, search, hash)).toBe(expected)
+  })
+
+  it('в адрес замены попадает только путь белого списка — вход URL не интерполируется (T-04-16/T-04-17)', () => {
+    const hostile = [
+      '/lesson-1-line?next=//evil.example',
+      '/lesson-1-line#//evil.example',
+      '/lesson-1-line?x=<script>alert(1)</script>',
+      '/lesson-1-line#"><script>',
+      '/%2F%2Fevil.example',
+      '/..%2F..%2Fetc%2Fpasswd',
+      '/lesson-1-line%0d%0aLocation:%20https://evil.example',
+      '//evil.example/lesson-1-line',
+    ]
+    for (const path of hostile) {
+      const url = new URL(`https://trainer.example${path}`)
+      const target = canonicalRedirect(url.pathname, url.search, url.hash)
+      expect(target, `вход ${path}`).toMatch(/^\/lesson-[123]-(line|plane|spiral)$/)
+      expect(target, `вход ${path}: подстроки входа нет`).not.toMatch(/evil|script|passwd|Location/i)
+    }
   })
 })

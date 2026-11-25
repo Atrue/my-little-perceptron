@@ -1,7 +1,7 @@
 import { run, swapLesson } from '../../run/run'
 import { useRunSlice } from '../../run/useRunSlice'
 import { netShapeOf } from '../../run/scenario'
-import { isLegacyHash, parsePath, toPath } from '../../run/url'
+import { canonicalRedirect, parsePath } from '../../run/url'
 import type { Phase } from '../../tensor'
 import { useEffect } from 'react'
 import { MotionConfig } from 'motion/react'
@@ -39,10 +39,10 @@ import { ScenarioProvider } from '../scenario/ScenarioProvider'
  * Слоты фиксированы (проекторная стабильность); лекционный режим — класс
  * .lecture на корне (CSS-переменные).
  *
- * URL (R3/D-55): путь /lesson-N-slug несёт только урок; корень, невалидное
- * и легаси-хэш клампятся к дефолту через history.replaceState до первого
- * рендера (роутинг — wouter@3.13.0 как библиотека локации; контракт и кламп
- * — наш модуль url.ts).
+ * URL (R3/D-55): путь /lesson-N-slug несёт только урок; корень, невалидное,
+ * бывшие пути, ЛЮБОЙ хэш и query-string заменяются каноническим путём урока
+ * через history.replaceState до первого рендера (роутинг — wouter@3.13.0
+ * как библиотека локации; контракт и кламп — наш модуль url.ts).
  *
  * Поддерево урока (04-08, решение владельца) живёт под ScenarioProvider с
  * КЛЮЧОМ УРОКА: спек провайдер получает из прогона, таблицы урока держит как
@@ -68,13 +68,16 @@ const PHASE_COLOR_VAR: Record<Phase, string> = {
   update: '--color-phase-upd',
 }
 
-// URL-канонизация путей (R3/D-55): pathname+hash читаются при старте — модуль
-// исполняется раньше createRoot; корень/невалидное/легаси-хэш (#scenario=…,
-// isLegacyHash) и прочий хэш клампятся к дефолту через history.replaceState
-// ДО первого рендера — тот же синхронный init, что был у хэша.
-const initialPath = parsePath(window.location.pathname)
-if (initialPath.redirect || isLegacyHash(window.location.hash) || window.location.hash !== '') {
-  window.history.replaceState(null, '', toPath(initialPath.lesson))
+// URL-канонизация (R3/D-55): pathname + search + hash читаются при старте —
+// модуль исполняется раньше createRoot; неканонический адрес (корень,
+// невалидное и бывшие пути, ЛЮБОЙ хэш — включая легаси #scenario=… — и
+// query-string, 04-08) заменяется каноническим путём урока через
+// history.replaceState ДО первого рендера. Решение принимает чистый
+// canonicalRedirect: в адрес замены попадает только путь белого списка,
+// вход URL не интерполируется (T-04-16).
+const canonicalPath = canonicalRedirect(window.location.pathname, window.location.search, window.location.hash)
+if (canonicalPath !== null) {
+  window.history.replaceState(null, '', canonicalPath)
 }
 
 export function App() {
