@@ -2,37 +2,37 @@
 gsd_state_version: "1.0"
 milestone: v1.3
 current_phase: 04
-current_phase_name: Сценарии, клиентский роутинг и лекционный режим
-status: executing
-stopped_at: Completed 04-07-PLAN.md — Phase 4 execution complete (8/8), ready for verify-work
-last_updated: "2026-11-25T10:30:00.000Z"
+status: completed
+stopped_at: Phase 04 complete — all phases complete
+last_updated: "2026-11-25T12:26:24.420Z"
 last_activity: 2026-11-25
-last_activity_desc: Plans 04-08 (gap) and 04-07 (docs-sync) executed; phase 4 fully executed
-state_head: 574ad38
+last_activity_desc: Phase 04 complete
+state_head: c922b53ab6c47d7ec4cfbeaf840969b6f48b8655
 progress:
   total_phases: 7
-  completed_phases: 6
+  completed_phases: 7
   total_plans: 44
   completed_plans: 44
+  percent: 100
 ---
 
 # Project State
 
 ## Project Reference
 
-See: .planning/PROJECT.md (updated 2026-11-19)
+See: .planning/PROJECT.md (updated 2026-11-25)
 
 **Core value:** Пользователь сам пошагово исполняет forward/backward-pass готового сценария и видит каждый градиент числом — в браузере, без регистрации, по одной ссылке (первый шаг < 1 мин).
-**Current focus:** Phase 04 — Сценарии, клиентский роутинг и лекционный режим
+**Current focus:** Milestone v1.3 закрыт (7/7 фаз) — библиотека 3 уроков + роутинг + режимы «Примеров» готовы; далее — решение владельца: /gsd-complete-milestone v1.3, parking (DOCS-06/H2-H3) или новый milestone
 
 ## Current Position
 
-Phase: 04 (Сценарии, клиентский роутинг и лекционный режим) — EXECUTED (8/8 планов), готова к verify-work
-Plan: 8 of 8 (все исполнены)
-Status: Plans 04-01 + 04-03 + 04-02 + 04-04 + 04-05 + 04-06 + 04-08 (gap) + 04-07 (docs-sync) complete — ready for /gsd-verify-work 04 (ревизия критериев по D-58, UAT, UI-REVIEW: WINDOWS #10/#11, deferred №5/7/9..12)
-Last activity: 2026-11-25 — 04-07 executed (docs-sync: DECISIONS D-51..D-63 с константами апрува 04-01; AGENTS «URL несёт только урок» — супрессия D-55; ROADMAP критерий 1 + REQUIREMENTS DOCS-03 по D-58 (v1.3.1); PROJECT Active + глоссарий +6 терминов; UI-SPEC Inventory «— 7 компонентов —»; гейты DOCS-SYNC/CRITERION-1-REVISED/INVENTORY-FACT, 273 юнита)
+Phase: 04
+Plan: Not started
+Status: All phases complete
+Last activity: 2026-11-25 — Phase 04 complete
 
-Progress: [█████████░] 86%
+Progress: [██████████] 100%
 
 ## Performance Metrics
 
@@ -51,6 +51,7 @@ Progress: [█████████░] 86%
 | 02 | 12 | - | - |
 | 2.1 | 3 | - | - |
 | 03 | 5 | - | - |
+| 04 | 8 | - | - |
 
 **Recent Trend:**
 - Last 5 plans: -
@@ -194,6 +195,7 @@ Recent decisions affecting current work:
 
 - [Phase 04]: [04-07] Docs-sync исполнен: DECISIONS.md раздел «Фаза 4» — 13 записей D-51..D-63 с константами апрува 04-01 (слаги/имена уроков, спираль turns 0.75/noise 0.1/radius 5/25+25 сид 42 lr 0.3, lr 0.02/0.03, identity 8-оп walk 3K+2+2K+1, MSE-вердикт |ŷ−y|≤0.5) и «Отброшено» с альтернативами ресёрча; AGENTS.md «URL несёт только урок (слаг пути /lesson-N-slug)» — супрессия D-55 исполнена; ROADMAP критерий 1 + REQUIREMENTS DOCS-03 (шапка v1.3.1, AC happy path) по D-58; PROJECT Active синхронизирован, глоссарий +6 терминов (lesson/slug/wouter/scatter/SamplesMode/mulberry32); UI-SPEC Inventory «— 7 компонентов —» (факт 2026-11-25)
 - [Phase 04 → исполнение фазы завершено, 2026-11-25]: 8/8 планов (7 + gap 04-08); финальные гейты — 273 юнита / lint 0 ошибок / build / e2e 41 ×2 бит-идентичны (3cd45baf413a3eb6); следующая команда — /gsd-verify-work 04
+- [Phase 04 → закрыта, 2026-11-25]: полный verify-цикл — шлюз api-coverage снят декларацией (браузерный History API ≠ внешний сервис, reason ≤ 200 символов); UAT 52/52 (46 automated-coverage + 6 owner-confirmed: интерим урока 1, читаемость графа спирали, визуал меню/режимов/экранов, кламп легаси-закладок); SECURITY.md создан (threats_open 0, ASVS L1, 23 угрозы + 8×supply-chain закрыты); UI-REVIEW 18/24 (3 приоритетных фикса: formatKey сырых 17-значных входов спирали, копия мета-строки генерации, dark:-варианты в ките); code review 0 critical / 2 warning / 5 info (ledger 7/7 open — advisory: WR-01 повторный выбор текущего урока сбрасывает прогон, WR-02 пустая история звена b); regression gate 273/273 (11 prior-phase тест-файлов); VERIFICATION passed (13/13 must-haves, верификатор прогнал тесты сам: 273 юнита + 41 e2e на ad06f47); transition — ROADMAP/STATE completed, DOCS-01..05 → Validated в PROJECT.md; **milestone v1.3 — 7/7 фаз, 44/44 планов**
 
 ### Pending Todos
 
@@ -223,6 +225,6 @@ Recent decisions affecting current work:
 
 ## Session Continuity
 
-Last session: 2026-11-25T10:30:00.000Z
-Stopped at: Completed 04-07-PLAN.md — Phase 4 execution complete (8/8 планов); следующая команда — /gsd-verify-work 04
+Last session: 2026-11-25T12:45:00.000Z
+Stopped at: Phase 04 complete — milestone v1.3 закрыт (7/7 фаз, 44/44 планов); готов к /gsd-complete-milestone v1.3
 Resume file: None
