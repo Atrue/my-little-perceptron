@@ -1,10 +1,10 @@
 ---
 schema_version: 1
-open_count: 4
+open_count: 2
 waived_count: 1
-fixed_count: 4
-total_count: 9
-last_updated: 2026-11-24T18:28:10.947Z
+fixed_count: 7
+total_count: 10
+last_updated: 2026-11-25T06:56:34.629Z
 ---
 
 # Broken Windows Ledger
@@ -20,10 +20,11 @@ last_updated: 2026-11-24T18:28:10.947Z
 | 3 | 1 | stub | src/ui/StepPanel.tsx |  | Клик по числу вызывает openDrill; панель NumberDrilldown не рендерится — план 01-03 (отложено objective плана 01-02) | fixed |  | 2026-11-02T12:58:55.635Z | 2026-11-02T13:15:07.217Z |
 | 4 | 4 | stub | src/ui/dataset/ResultPanel.tsx |  | Интерим трейсера: YHAT_OP/LOSS_OP ищут 'sigmoid'/'bce' — на MSE-уроках ŷ/L показывают «н/д»; входы захардкожены x1/x2 (адаптация — 04-04/04-05) | fixed |  | 2026-11-23T13:36:52.929Z | 2026-11-24T17:17:13.448Z |
 | 5 | 4 | stub | src/ui/dataset/ExamplesPanel.tsx |  | Интерим трейсера: колонки таблицы примеров захардкожены под 2 входа — на уроке 1 колонка x2 пустая (режимы D-60..63 — 04-05) | fixed |  | 2026-11-23T13:36:53.028Z | 2026-11-24T17:17:13.529Z |
-| 6 | 4 | stub | src/ui/numbers/hint.ts |  | Интерим трейсера: expandOutput не знает kinds identity/mse — tier-1 тултипы новых оп без формулы (инвариант экспандеров зелёный; подключение — 04-04/04-05) | open |  | 2026-11-23T13:36:53.122Z |  |
-| 7 | 04 | fixme | src/ui/graph/inventory.ts | 50 | Смена урока через меню (04-04) оставляет граф/звенья старого урока: таблицы GRAPH_NODES/STEP_GROUPS/SEGMENT_GROUPS/symbolToSegment/renderNodeById — модульные константы по activeScenario() на импорте; урок 1 → меню → урок 3: граф 8 узлов урока 1, 9-й «Шаг» роняет приложение (Cannot read properties of undefined 'nodes'). Найдено в 04-06, вне его плана — 04-stsenarii-klientskiy-routing-i-lektsionnyy-rezhim-revised-20/deferred-items.md №1 | open |  | 2026-11-24T17:53:01.232Z |  |
-| 8 | 04 | fixme | src/ui/app/App.tsx | 65 | Канонизация URL не снимает query-string на валидном пути: /lesson-1-line?x=1 открывает урок 1, но ?x=1 остаётся в адресной строке (init смотрит на hash, не на search). Найдено в 04-06 (e2e 36), вне плана — 04-stsenarii-klientskiy-routing-i-lektsionnyy-rezhim-revised-20/deferred-items.md №2 | open |  | 2026-11-24T17:53:01.316Z |  |
+| 6 | 4 | stub | src/ui/numbers/hint.ts |  | Интерим трейсера: expandOutput не знает kinds identity/mse — tier-1 тултипы новых оп без формулы (инвариант экспандеров зелёный; подключение — 04-04/04-05). Исправлено: 6045d50 (план 04-08 — раскрытие выхода знает все walk-опы; гейт hint.test.ts, e2e 41) | fixed |  | 2026-11-23T13:36:53.122Z | 2026-11-25T06:56:09.459Z |
+| 7 | 04 | fixme | src/ui/graph/inventory.ts | 50 | Смена урока через меню (04-04) оставляет граф/звенья старого урока: таблицы GRAPH_NODES/STEP_GROUPS/SEGMENT_GROUPS/symbolToSegment/renderNodeById — модульные константы по activeScenario() на импорте; урок 1 → меню → урок 3: граф 8 узлов урока 1, 9-й «Шаг» роняет приложение (Cannot read properties of undefined 'nodes'). Найдено в 04-06, вне его плана — 04-stsenarii-klientskiy-routing-i-lektsionnyy-rezhim-revised-20/deferred-items.md №1. Исправлено: a2de8cd (план 04-08 — таблицы урока в React-контексте с ключом урока, гейт scenarioSource.test.ts; e2e 37–39) | fixed |  | 2026-11-24T17:53:01.232Z | 2026-11-25T06:56:09.536Z |
+| 8 | 04 | fixme | src/ui/app/App.tsx | 65 | Канонизация URL не снимает query-string на валидном пути: /lesson-1-line?x=1 открывает урок 1, но ?x=1 остаётся в адресной строке (init смотрит на hash, не на search). Найдено в 04-06 (e2e 36), вне плана — 04-stsenarii-klientskiy-routing-i-lektsionnyy-rezhim-revised-20/deferred-items.md №2. Исправлено: 0c3264a (план 04-08 — canonicalRedirect: любой query или хэш → канонический путь урока; e2e 40) | fixed |  | 2026-11-24T17:53:01.316Z | 2026-11-25T06:56:09.609Z |
 | 9 | 04 | deviation | src/tensor/expanders.test.ts | 1 | 04-06 Deviations №2: буквальный гейт GATES-UNTOUCHED неисполним вместе с D54-REMOVED — колокационный тест инварианта «drill-down = движок» импортировал XOR_SCENARIO и перепараметризован на спираль (a01e286); не-тестовые файлы src/tensor, .oxlintrc.json, src/structure.test.ts — без изменений. Прошу waive/подтвердить владельцу | waived | Подтверждено владельцем 2026-11-24: колокационный тест-инвариант «drill-down = движок» обязан следовать за составом реестра (XOR удалён по D-54); правка op-for-op только в src/tensor/expanders.test.ts, не-тестовые файлы src/tensor без изменений | 2026-11-24T17:53:01.399Z | 2026-11-24T18:28:10.947Z |
+| 10 | 04 | stub | src/ui/numbers/hint.ts |  | Тултип выхода градиентов активаций спирали (шаги 12 sigmoid-grad, 14 и 16 tanh-grad) без формулы подстановки: в записи activate-grad нет снапшота выхода активации — операнд формулы нечем взять из записи шага; так было до 04-08 (найдено тестом src/ui/numbers/hint.test.ts — пин известного пробела; вне плана — 04-stsenarii-klientskiy-routing-i-lektsionnyy-rezhim-revised-20/deferred-items.md №9) | open |  | 2026-11-25T06:56:34.629Z |  |
 
 ````json
 [
@@ -98,11 +99,11 @@ last_updated: 2026-11-24T18:28:10.947Z
     "phase": "4",
     "file": "src/ui/numbers/hint.ts",
     "line": null,
-    "description": "Интерим трейсера: expandOutput не знает kinds identity/mse — tier-1 тултипы новых оп без формулы (инвариант экспандеров зелёный; подключение — 04-04/04-05)",
-    "status": "open",
+    "description": "Интерим трейсера: expandOutput не знает kinds identity/mse — tier-1 тултипы новых оп без формулы (инвариант экспандеров зелёный; подключение — 04-04/04-05). Исправлено: 6045d50 (план 04-08 — раскрытие выхода знает все walk-опы; гейт hint.test.ts, e2e 41)",
+    "status": "fixed",
     "reason": "",
     "recorded_at": "2026-11-23T13:36:53.122Z",
-    "resolved_at": null,
+    "resolved_at": "2026-11-25T06:56:09.459Z",
     "milestone": "v1.3"
   },
   {
@@ -111,11 +112,11 @@ last_updated: 2026-11-24T18:28:10.947Z
     "phase": "04",
     "file": "src/ui/graph/inventory.ts",
     "line": 50,
-    "description": "Смена урока через меню (04-04) оставляет граф/звенья старого урока: таблицы GRAPH_NODES/STEP_GROUPS/SEGMENT_GROUPS/symbolToSegment/renderNodeById — модульные константы по activeScenario() на импорте; урок 1 → меню → урок 3: граф 8 узлов урока 1, 9-й «Шаг» роняет приложение (Cannot read properties of undefined 'nodes'). Найдено в 04-06, вне его плана — 04-stsenarii-klientskiy-routing-i-lektsionnyy-rezhim-revised-20/deferred-items.md №1",
-    "status": "open",
+    "description": "Смена урока через меню (04-04) оставляет граф/звенья старого урока: таблицы GRAPH_NODES/STEP_GROUPS/SEGMENT_GROUPS/symbolToSegment/renderNodeById — модульные константы по activeScenario() на импорте; урок 1 → меню → урок 3: граф 8 узлов урока 1, 9-й «Шаг» роняет приложение (Cannot read properties of undefined 'nodes'). Найдено в 04-06, вне его плана — 04-stsenarii-klientskiy-routing-i-lektsionnyy-rezhim-revised-20/deferred-items.md №1. Исправлено: a2de8cd (план 04-08 — таблицы урока в React-контексте с ключом урока, гейт scenarioSource.test.ts; e2e 37–39)",
+    "status": "fixed",
     "reason": "",
     "recorded_at": "2026-11-24T17:53:01.232Z",
-    "resolved_at": null,
+    "resolved_at": "2026-11-25T06:56:09.536Z",
     "milestone": "v1.3"
   },
   {
@@ -124,11 +125,11 @@ last_updated: 2026-11-24T18:28:10.947Z
     "phase": "04",
     "file": "src/ui/app/App.tsx",
     "line": 65,
-    "description": "Канонизация URL не снимает query-string на валидном пути: /lesson-1-line?x=1 открывает урок 1, но ?x=1 остаётся в адресной строке (init смотрит на hash, не на search). Найдено в 04-06 (e2e 36), вне плана — 04-stsenarii-klientskiy-routing-i-lektsionnyy-rezhim-revised-20/deferred-items.md №2",
-    "status": "open",
+    "description": "Канонизация URL не снимает query-string на валидном пути: /lesson-1-line?x=1 открывает урок 1, но ?x=1 остаётся в адресной строке (init смотрит на hash, не на search). Найдено в 04-06 (e2e 36), вне плана — 04-stsenarii-klientskiy-routing-i-lektsionnyy-rezhim-revised-20/deferred-items.md №2. Исправлено: 0c3264a (план 04-08 — canonicalRedirect: любой query или хэш → канонический путь урока; e2e 40)",
+    "status": "fixed",
     "reason": "",
     "recorded_at": "2026-11-24T17:53:01.316Z",
-    "resolved_at": null,
+    "resolved_at": "2026-11-25T06:56:09.609Z",
     "milestone": "v1.3"
   },
   {
@@ -142,6 +143,19 @@ last_updated: 2026-11-24T18:28:10.947Z
     "reason": "Подтверждено владельцем 2026-11-24: колокационный тест-инвариант «drill-down = движок» обязан следовать за составом реестра (XOR удалён по D-54); правка op-for-op только в src/tensor/expanders.test.ts, не-тестовые файлы src/tensor без изменений",
     "recorded_at": "2026-11-24T17:53:01.399Z",
     "resolved_at": "2026-11-24T18:28:10.947Z",
+    "milestone": "v1.3"
+  },
+  {
+    "id": 10,
+    "kind": "stub",
+    "phase": "04",
+    "file": "src/ui/numbers/hint.ts",
+    "line": null,
+    "description": "Тултип выхода градиентов активаций спирали (шаги 12 sigmoid-grad, 14 и 16 tanh-grad) без формулы подстановки: в записи activate-grad нет снапшота выхода активации — операнд формулы нечем взять из записи шага; так было до 04-08 (найдено тестом src/ui/numbers/hint.test.ts — пин известного пробела; вне плана — 04-stsenarii-klientskiy-routing-i-lektsionnyy-rezhim-revised-20/deferred-items.md №9)",
+    "status": "open",
+    "reason": "",
+    "recorded_at": "2026-11-25T06:56:34.629Z",
+    "resolved_at": null,
     "milestone": "v1.3"
   }
 ]
