@@ -4,16 +4,16 @@ milestone: v1.3
 current_phase: 04
 current_phase_name: Сценарии, клиентский роутинг и лекционный режим
 status: executing
-stopped_at: Completed 04-08-PLAN.md
-last_updated: "2026-11-25T10:20:00.000Z"
+stopped_at: Completed 04-07-PLAN.md — Phase 4 execution complete (8/8), ready for verify-work
+last_updated: "2026-11-25T10:30:00.000Z"
 last_activity: 2026-11-25
-last_activity_desc: Plan 04-08 (gap) executed and verified
-state_head: c6fd48f7bd8ee48c755934a3e6f2f6101c645bce
+last_activity_desc: Plans 04-08 (gap) and 04-07 (docs-sync) executed; phase 4 fully executed
+state_head: 63838c3b96e72da3995bb367f7b907a9c48a3b1b
 progress:
   total_phases: 7
   completed_phases: 6
   total_plans: 44
-  completed_plans: 43
+  completed_plans: 44
 ---
 
 # Project State
@@ -27,17 +27,17 @@ See: .planning/PROJECT.md (updated 2026-11-19)
 
 ## Current Position
 
-Phase: 04 (Сценарии, клиентский роутинг и лекционный режим) — EXECUTING
-Plan: 8 of 8
-Status: Plans 04-01 + 04-03 + 04-02 + 04-04 + 04-05 + 04-06 + 04-08 (gap) complete — ready for Wave 7 (04-07 docs-sync: D-51..D-63, AGENTS.md URL-строка, ROADMAP критерий 1, DOCS-03, PROJECT.md, UI-SPEC inventory, док-слой deferred-items №3)
-Last activity: 2026-11-25 — 04-08 executed (производные урока → React-контекст ScenarioProvider с key=spec.id — WINDOWS #7 fixed; UI без activeScenario() — 0 вызовов, гейт scenarioSource.test.ts S1/S2 + history-слой; canonicalRedirect — WINDOWS #8 fixed; тултипы урока 1 identity/mse/grad — WINDOWS #6 fixed; shapeLabel в заголовке графа; e2e 41 ×2 бит-идентичны hash 3cd45baf413a3eb6, RED-краш 283dbfc воспроизведён; 273 юнита)
+Phase: 04 (Сценарии, клиентский роутинг и лекционный режим) — EXECUTED (8/8 планов), готова к verify-work
+Plan: 8 of 8 (все исполнены)
+Status: Plans 04-01 + 04-03 + 04-02 + 04-04 + 04-05 + 04-06 + 04-08 (gap) + 04-07 (docs-sync) complete — ready for /gsd-verify-work 04 (ревизия критериев по D-58, UAT, UI-REVIEW: WINDOWS #10/#11, deferred №5/7/9..12)
+Last activity: 2026-11-25 — 04-07 executed (docs-sync: DECISIONS D-51..D-63 с константами апрува 04-01; AGENTS «URL несёт только урок» — супрессия D-55; ROADMAP критерий 1 + REQUIREMENTS DOCS-03 по D-58 (v1.3.1); PROJECT Active + глоссарий +6 терминов; UI-SPEC Inventory «— 7 компонентов —»; гейты DOCS-SYNC/CRITERION-1-REVISED/INVENTORY-FACT, 273 юнита)
 
 Progress: [█████████░] 86%
 
 ## Performance Metrics
 
 **Velocity:**
-- Total plans completed: 36
+- Total plans completed: 44
 - Average duration: -
 - Total execution time: -
 
@@ -92,6 +92,8 @@ Progress: [█████████░] 86%
 | Phase 04 P04-04 | 45 min | 2 tasks | 12 files |
 | Phase 04 P05 | 25 min | 3 tasks | 8 files |
 | Phase 04 P06 | 45 min | 2 tasks | 30 files |
+| Phase 04 P08 | ~1h 30m (2 сессии) | 3 tasks | 42 files |
+| Phase 04 P07 | 9 min | 2 tasks | 6 files |
 
 ## Accumulated Context
 
@@ -190,13 +192,16 @@ Recent decisions affecting current work:
 - [Phase 04]: [04-08] e2e-краш-детектор: trackPageErrors (page.on('pageerror') + ассерт пустоты) обязателен в проверках смены состояния — краш размонтирует корень React, без слушателя тест падает таймаутом без причины; RED-доказательство — новые проверки падают на коммите до фикса (283dbfc): краш STEP_GROUPS[stepIdx]! воспроизведён; клавиатурный выбор урока детерминирован (radix сам фокусирует первый пункт)
 - [Phase 04]: [04-08] Находки вне плана (deferred-items №9–12, WINDOWS #10/#11): тултипы градиентов активаций спирали (stub — решение владельца а/б), isLegacyHash без производственных вызовов (сохранён маркером 04-06), два формата чисел в тултипе (formatKey vs fmt экспандера), lint-warning only-export-components в ScenarioProvider (18→19 предупреждений, ошибок 0) — кандидаты в verify-work/UI-REVIEW
 
+- [Phase 04]: [04-07] Docs-sync исполнен: DECISIONS.md раздел «Фаза 4» — 13 записей D-51..D-63 с константами апрува 04-01 (слаги/имена уроков, спираль turns 0.75/noise 0.1/radius 5/25+25 сид 42 lr 0.3, lr 0.02/0.03, identity 8-оп walk 3K+2+2K+1, MSE-вердикт |ŷ−y|≤0.5) и «Отброшено» с альтернативами ресёрча; AGENTS.md «URL несёт только урок (слаг пути /lesson-N-slug)» — супрессия D-55 исполнена; ROADMAP критерий 1 + REQUIREMENTS DOCS-03 (шапка v1.3.1, AC happy path) по D-58; PROJECT Active синхронизирован, глоссарий +6 терминов (lesson/slug/wouter/scatter/SamplesMode/mulberry32); UI-SPEC Inventory «— 7 компонентов —» (факт 2026-11-25)
+- [Phase 04 → исполнение фазы завершено, 2026-11-25]: 8/8 планов (7 + gap 04-08); финальные гейты — 273 юнита / lint 0 ошибок / build / e2e 41 ×2 бит-идентичны (3cd45baf413a3eb6); следующая команда — /gsd-verify-work 04
+
 ### Pending Todos
 
 - `.planning/todos/pending/deferred-h2-h3-validation.md` — отложенный этап H2/H3 (сбор данных + вердикт). **Активация: только явный запрос владельца, после завершения разработки; в планы фаз не включать** (D-24).
 
 ### Blockers/Concerns
 
-Для 04-07 блокеров нет. Открыты после 04-08 (не блокируют docs-sync — `deferred-items.md` фазы, WINDOWS): (1) WINDOWS #10 — тултипы градиентов активаций спирали без формулы (stub; решение владельца: снапшот выхода в записи activate-grad или живой тензор); (2) WINDOWS #11 — lint-warning react(only-export-components) в ScenarioProvider (принять в baseline или вынести useScenario.ts); (3) deferred №3 — остаток prose-комментариев с именами удалённых носителей (src/run/types.ts:49, bindings.ts:4, lesson1/2.ts, spiral.ts, App.tsx:198) — док-слой для 04-07; (4) deferred №7 — переносимость чисел спирали между JS-движками (решение владельца); (5) deferred №10 — isLegacyHash без производственных вызовов (пин маркером 04-06); (6) deferred №11 — два формата чисел в тултипе; (7) deferred №5 — сырые входы датасета спирали без formatKey. Advisory-находки 03-REVIEW — по-прежнему кандидаты в backlog. `.gitignore` — несвежая правка пользователя (.vercel, .env*) вне планов, не трогать исполнителем.
+Финальные гейты фазы зелёные (2026-11-25: 273 юнита / lint 0 / build / e2e 41 ×2 бит-идентичны). Блокеров для verify-work нет. Открытые находки — кандидаты в UI-REVIEW/UAT/verify-work (не блокируют): (1) WINDOWS #10 — тултипы градиентов активаций спирали без формулы (stub; решение владельца: снапшот выхода в записи activate-grad или живой тензор); (2) WINDOWS #11 — lint-warning react(only-export-components) в ScenarioProvider (принять в baseline или вынести useScenario.ts); (3) deferred №3 — остаток prose-комментариев с именами удалённых носителей (src/run/types.ts:49, bindings.ts:4, lesson1/2.ts, spiral.ts, App.tsx:198) — док-слой, не закрыт 04-07 (остаток передан ниже); (4) deferred №7 — переносимость чисел спирали между JS-движками (решение владельца); (5) deferred №10 — isLegacyHash без производственных вызовов (пин маркером 04-06); (6) deferred №11 — два формата чисел в тултипе; (7) deferred №5 — сырые входы датасета спирали без formatKey. Advisory-находки 03-REVIEW — по-прежнему кандидаты в backlog. `.gitignore` — несвежая правка пользователя (.vercel, .env*) вне планов, не трогать исполнителем.
 
 ### Roadmap Evolution
 
@@ -218,6 +223,6 @@ Recent decisions affecting current work:
 
 ## Session Continuity
 
-Last session: 2026-11-25T10:20:00.000Z
-Stopped at: Completed 04-08-PLAN.md — ready for Wave 7 (04-07 docs-sync)
+Last session: 2026-11-25T10:30:00.000Z
+Stopped at: Completed 04-07-PLAN.md — Phase 4 execution complete (8/8 планов); следующая команда — /gsd-verify-work 04
 Resume file: None
