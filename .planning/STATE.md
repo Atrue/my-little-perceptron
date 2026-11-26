@@ -4,16 +4,16 @@ milestone: v1.3
 current_phase: "4.1"
 current_phase_name: Правки UX walkthrough (INSERTED 2026-11-25, D-64)
 status: executing
-stopped_at: Phase 4.1 inserted (D-64) — planning in progress
-last_updated: "2026-11-26T17:47:12.350Z"
+stopped_at: Completed 4.1-01-PLAN.md
+last_updated: "2026-11-26T18:30:57.570Z"
 last_activity: 2026-11-26
 last_activity_desc: Phase 4.1 execution started
-state_head: 4be8f8199441305074efc366f1812d0a87d035a0
+state_head: 17c84054086afbfd7c59e41f8bfbf4f1194ffdac
 progress:
   total_phases: 8
   completed_phases: 7
   total_plans: 51
-  completed_plans: 44
+  completed_plans: 45
 ---
 
 # Project State
@@ -28,8 +28,8 @@ See: .planning/PROJECT.md (updated 2026-11-25)
 ## Current Position
 
 Phase: 4.1 (Правки UX walkthrough (INSERTED 2026-11-25, D-64)) — EXECUTING
-Plan: 1 of 7
-Status: Executing Phase 4.1
+Plan: 2 of 7
+Status: Ready to execute
 Last activity: 2026-11-26 — Phase 4.1 execution started
 
 Progress: [███████▌--] 87% (7/8 фаз v1.3+4.1)
@@ -95,6 +95,7 @@ Progress: [███████▌--] 87% (7/8 фаз v1.3+4.1)
 | Phase 04 P06 | 45 min | 2 tasks | 30 files |
 | Phase 04 P08 | ~1h 30m (2 сессии) | 3 tasks | 42 files |
 | Phase 04 P07 | 9 min | 2 tasks | 6 files |
+| Phase 4.1 P01 | 38 min | 6 tasks | 23 files |
 
 ## Accumulated Context
 
@@ -196,6 +197,9 @@ Recent decisions affecting current work:
 - [Phase 04]: [04-07] Docs-sync исполнен: DECISIONS.md раздел «Фаза 4» — 13 записей D-51..D-63 с константами апрува 04-01 (слаги/имена уроков, спираль turns 0.75/noise 0.1/radius 5/25+25 сид 42 lr 0.3, lr 0.02/0.03, identity 8-оп walk 3K+2+2K+1, MSE-вердикт |ŷ−y|≤0.5) и «Отброшено» с альтернативами ресёрча; AGENTS.md «URL несёт только урок (слаг пути /lesson-N-slug)» — супрессия D-55 исполнена; ROADMAP критерий 1 + REQUIREMENTS DOCS-03 (шапка v1.3.1, AC happy path) по D-58; PROJECT Active синхронизирован, глоссарий +6 терминов (lesson/slug/wouter/scatter/SamplesMode/mulberry32); UI-SPEC Inventory «— 7 компонентов —» (факт 2026-11-25)
 - [Phase 04 → исполнение фазы завершено, 2026-11-25]: 8/8 планов (7 + gap 04-08); финальные гейты — 273 юнита / lint 0 ошибок / build / e2e 41 ×2 бит-идентичны (3cd45baf413a3eb6); следующая команда — /gsd-verify-work 04
 - [Phase 04 → закрыта, 2026-11-25]: полный verify-цикл — шлюз api-coverage снят декларацией (браузерный History API ≠ внешний сервис, reason ≤ 200 символов); UAT 52/52 (46 automated-coverage + 6 owner-confirmed: интерим урока 1, читаемость графа спирали, визуал меню/режимов/экранов, кламп легаси-закладок); SECURITY.md создан (threats_open 0, ASVS L1, 23 угрозы + 8×supply-chain закрыты); UI-REVIEW 18/24 (3 приоритетных фикса: formatKey сырых 17-значных входов спирали, копия мета-строки генерации, dark:-варианты в ките); code review 0 critical / 2 warning / 5 info (ledger 7/7 open — advisory: WR-01 повторный выбор текущего урока сбрасывает прогон, WR-02 пустая история звена b); regression gate 273/273 (11 prior-phase тест-файлов); VERIFICATION passed (13/13 must-haves, верификатор прогнал тесты сам: 273 юнита + 41 e2e на ad06f47); transition — ROADMAP/STATE completed, DOCS-01..05 → Validated в PROJECT.md; **milestone v1.3 — 7/7 фаз, 44/44 планов**
+- [Phase 4.1]: [4.1-01] Клик «Шаг» = исполнение до ближайшей видимой опы: скрытая loss-опа исполняется тихо вместе со следующей backward-опой; индикатор = номер следующей видимой опы (1,2,4,5,6; 5 кликов/сэмпл)
+- [Phase 4.1]: [4.1-01] Provenance/оп-индексы потребителей (stepRecords, ResultPanel) переведены с формул 3K+… на lookup (cursor.walk / фазы spec.ops): форма walk зависит от активаций (identity-слой шагов не порождает, D-64 п.4)
+- [Phase 4.1]: [4.1-01] Per-op сверка инвариантов — lookup контрольного шага эталона по имени операции: переживает регенерацию констант; hidden-флаг = единое правило A1 (mse/bce), индексы spec.ops остаются = walked-опам; h = alias zPost в курсоре для identity-слоя (числовые ядра diff = 0)
 
 ### Pending Todos
 
@@ -226,6 +230,6 @@ Recent decisions affecting current work:
 
 ## Session Continuity
 
-Last session: 2026-11-25T15:30:00.000Z
-Stopped at: Phase 4.1 inserted (D-64) — roadmap/STATE/DECISIONS синхронизированы; далее CONTEXT + UI-SPEC + планы 4.1
+Last session: 2026-11-26T18:30:45.892Z
+Stopped at: Completed 4.1-01-PLAN.md
 Resume file: None
