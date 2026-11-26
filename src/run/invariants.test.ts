@@ -62,8 +62,8 @@ function runEpochOf(spec: ScenarioModel, record: boolean): EpochResult {
   return { weights: model.params().map((p) => Float64Array.from(p.data)), losses, records }
 }
 
-describe('инварианты урока 1 «2x+10» (D-51: identity + MSE)', () => {
-  it('«пошагово = fast-forward» бит-в-бит: веса и лосс-точки эпохи идентичны (10 сэмплов × 8 оп)', () => {
+describe('инварианты урока 1 «2x+10» (D-51/D-64: walk 6 оп — identity удалены)', () => {
+  it('«пошагово = fast-forward» бит-в-бит: веса и лосс-точки эпохи идентичны (10 сэмплов × 6 оп)', () => {
     const stepwise = runEpochOf(LESSON1_SCENARIO, true)
     const batch = runEpochOf(LESSON1_SCENARIO, false)
     expect(stepwise.weights).toHaveLength(batch.weights.length)
@@ -72,9 +72,7 @@ describe('инварианты урока 1 «2x+10» (D-51: identity + MSE)', (
     }
     expect(stepwise.losses).toEqual(batch.losses)
     expect(stepwise.losses).toHaveLength(LESSON1_SCENARIO.samples.length)
-    expect(stepwise.records, '10 сэмплов × 8 оп = 80 записей').toHaveLength(
-      LESSON1_SCENARIO.samples.length * LESSON1_SCENARIO.ops.length,
-    )
+    expect(stepwise.records, '10 сэмплов × 6 оп = 60 записей').toHaveLength(LESSON1_SCENARIO.samples.length * 6)
   })
 
   it('детерминизм: два независимых прогона идентичны', () => {
@@ -87,8 +85,8 @@ describe('инварианты урока 1 «2x+10» (D-51: identity + MSE)', (
   })
 })
 
-describe('инварианты урока 2 «10x+y» (D-51: identity + MSE, 2 входа)', () => {
-  it('«пошагово = fast-forward» бит-в-бит: веса и лосс-точки эпохи идентичны (9 сэмплов × 8 оп)', () => {
+describe('инварианты урока 2 «10x+y» (D-51/D-64: walk 6 оп — identity удалены, 2 входа)', () => {
+  it('«пошагово = fast-forward» бит-в-бит: веса и лосс-точки эпохи идентичны (9 сэмплов × 6 оп)', () => {
     const stepwise = runEpochOf(LESSON2_SCENARIO, true)
     const batch = runEpochOf(LESSON2_SCENARIO, false)
     expect(stepwise.weights).toHaveLength(batch.weights.length)
@@ -97,9 +95,7 @@ describe('инварианты урока 2 «10x+y» (D-51: identity + MSE, 2 �
     }
     expect(stepwise.losses).toEqual(batch.losses)
     expect(stepwise.losses).toHaveLength(LESSON2_SCENARIO.samples.length)
-    expect(stepwise.records, '9 сэмплов × 8 оп = 72 записи').toHaveLength(
-      LESSON2_SCENARIO.samples.length * LESSON2_SCENARIO.ops.length,
-    )
+    expect(stepwise.records, '9 сэмплов × 6 оп = 54 записи').toHaveLength(LESSON2_SCENARIO.samples.length * 6)
   })
 
   it('детерминизм: два независимых прогона идентичны', () => {

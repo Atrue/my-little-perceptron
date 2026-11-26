@@ -29,15 +29,13 @@ describe('LESSON1_SCENARIO: состав (D-51/D-53, константы план
     }
   })
 
-  it('8 операций walkthrough: matvec/add/identity/mse/mse-grad/identity-grad/affine-grad/sgd; формулы/нарративы RU непустые', () => {
-    expect(LESSON1_SCENARIO.ops).toHaveLength(8)
+  it('6 операций walkthrough: matvec/add/mse/mse-grad/affine-grad/sgd — identity/identity-grad удалены из walk (D-64 п.4); формулы/нарративы RU непустые', () => {
+    expect(LESSON1_SCENARIO.ops).toHaveLength(6)
     expect(LESSON1_SCENARIO.ops.map((o) => o.op)).toEqual([
       'matvec',
       'add',
-      'identity',
       'mse',
       'mse-grad',
-      'identity-grad',
       'affine-grad',
       'sgd',
     ])
@@ -46,9 +44,17 @@ describe('LESSON1_SCENARIO: состав (D-51/D-53, константы план
       expect(o.narrative.trim().length, `нарратив ${o.op}`).toBeGreaterThan(0)
     }
   })
+
+  it('loss-шаг скрыт из ленты (D-64 п.5): ops[2] (mse).hidden === true, остальные скрыты не являются', () => {
+    expect(LESSON1_SCENARIO.ops[2]!.op, '3-я опа — mse (скрытая)').toBe('mse')
+    expect(LESSON1_SCENARIO.ops[2]!.hidden, 'mse — скрытая опа ленты').toBe(true)
+    for (const [i, o] of LESSON1_SCENARIO.ops.entries()) {
+      if (i !== 2) expect(o.hidden, `${o.op} — видимая опа`).not.toBe(true)
+    }
+  })
 })
 
-describe('LESSON1_SCENARIO: правило первого шага (эмпирика ресёрча — ДО съёма эталон-констант, 02-09)', () => {
+describe('LESSON1_SCENARIO: форма walk и правило первого шага (D-64 п.4 — identity вне маршрута; эмпирика ДО съёма эталон-констант, 02-09)', () => {
   /** Курсор сэмпла 1 урока 1 на свежей модели, исполнено ops операций. */
   function lesson1Cursor(ops: number): { model: ReturnType<typeof buildModel>; cursor: SampleCursor } {
     const fresh = buildModel(LESSON1_SCENARIO)
@@ -58,23 +64,40 @@ describe('LESSON1_SCENARIO: правило первого шага (эмпири
     return { model: fresh, cursor }
   }
 
-  it('первый шаг читаемый: z = −4, ŷ = 1 (не NaN), L = 1 — однозначные числа урока 1', () => {
+  it('walk = 6 оп (matvec, add, loss, loss-grad, affine-grad, sgd); activate/activate-grad для identity-слоя не эмитятся', () => {
+    const { cursor } = lesson1Cursor(0)
+    expect(cursor.walk).toHaveLength(6)
+    expect(cursor.walk.map((w) => w.kind)).toEqual([
+      'matvec',
+      'add',
+      'loss',
+      'loss-grad',
+      'affine-grad',
+      'sgd',
+    ])
+    for (const w of cursor.walk) {
+      expect(w.kind === 'activate' || w.kind === 'activate-grad', `${w.kind} — не activate-шаг у identity-урока`).toBe(false)
+    }
+  })
+
+  it('первый шаг читаемый: z = −4; после add ŷ = 1 (h — alias zPost, шага активации нет); L = 1 на скрытой 3-й опе — числа те же', () => {
     const { cursor } = lesson1Cursor(1)
     expect(cursor.tensors.zPre[0]!.data[0]!, 'z = W·x = 1·(−4)').toBe(-4)
     const step2 = lesson1Cursor(2)
-    expect(step2.cursor.tensors.zPost[0]!.data[0]!, 'z + b = −4 + 5').toBe(1)
+    expect(step2.cursor.tensors.h[0], 'h[0] доступен сразу после add — alias zPost (identity-шага нет)').not.toBeNull()
+    expect(step2.cursor.tensors.h[0]!.data[0]!, 'ŷ = z = 1').toBe(1)
+    expect(step2.cursor.tensors.h[0], 'alias: h[0] и zPost[0] — один тензор (без тензор-узла identity)').toBe(step2.cursor.tensors.zPost[0])
     const step3 = lesson1Cursor(3)
-    const yhat = step3.cursor.tensors.h[0]!.data[0]!
-    expect(Number.isNaN(yhat), 'ŷ₀ не NaN').toBe(false)
-    expect(yhat, 'identity: ŷ = z').toBe(1)
-    const step4 = lesson1Cursor(4)
-    expect(step4.cursor.tensors.L!.data[0]!, 'L = (1 − 2)²').toBe(1)
+    expect(step3.cursor.tensors.L, 'L исполнен на скрытой 3-й опе — loss остаётся в движке (D-64 п.5)').not.toBeNull()
+    expect(step3.cursor.tensors.L!.data[0]!, 'L = (1 − 2)²').toBe(1)
   })
 
-  it('градиенты первого шага: ∂L/∂ŷ = −2, ∂L/∂W = +8, ∂L/∂b = −2 (знаки разнообразны)', () => {
-    const { cursor } = lesson1Cursor(5)
+  it('градиенты первого шага: ∂L/∂ŷ = −2 после скрытой mse-опы (4-й клик), ∂L/∂W = +8, ∂L/∂b = −2 (знаки разнообразны)', () => {
+    const { cursor } = lesson1Cursor(4)
+    expect(cursor.tensors.h[0]!.grad, '∂L/∂ŷ посчитан на 4-м клике (mse-grad — 4-я опа walk)').not.toBeNull()
     expect(cursor.tensors.h[0]!.grad![0]!, '∂L/∂ŷ = 2(ŷ−y)').toBe(-2)
-    const done = lesson1Cursor(7)
+    const done = lesson1Cursor(6)
+    expect(done.model.weights[0]!.grad, '∂L/∂W посчитан (affine-grad — 5-я опа walk)').not.toBeNull()
     expect(done.model.weights[0]!.grad![0]!, '∂L/∂W = ∂L/∂z · x = −2·(−4)').toBe(8)
     expect(done.model.biases[0]!.grad![0]!, '∂L/∂b = ∂L/∂z').toBe(-2)
   })
@@ -121,15 +144,13 @@ describe('LESSON2_SCENARIO: состав (D-51/D-53, константы апру
     }
   })
 
-  it('8 операций walkthrough: matvec/add/identity/mse/mse-grad/identity-grad/affine-grad/sgd; формулы/нарративы RU непустые', () => {
-    expect(LESSON2_SCENARIO.ops).toHaveLength(8)
+  it('6 операций walkthrough: matvec/add/mse/mse-grad/affine-grad/sgd — identity/identity-grad удалены из walk (D-64 п.4); формулы/нарративы RU непустые', () => {
+    expect(LESSON2_SCENARIO.ops).toHaveLength(6)
     expect(LESSON2_SCENARIO.ops.map((o) => o.op)).toEqual([
       'matvec',
       'add',
-      'identity',
       'mse',
       'mse-grad',
-      'identity-grad',
       'affine-grad',
       'sgd',
     ])
@@ -138,9 +159,17 @@ describe('LESSON2_SCENARIO: состав (D-51/D-53, константы апру
       expect(o.narrative.trim().length, `нарратив ${o.op}`).toBeGreaterThan(0)
     }
   })
+
+  it('loss-шаг скрыт из ленты (D-64 п.5): ops[2] (mse).hidden === true, остальные скрыты не являются', () => {
+    expect(LESSON2_SCENARIO.ops[2]!.op, '3-я опа — mse (скрытая)').toBe('mse')
+    expect(LESSON2_SCENARIO.ops[2]!.hidden, 'mse — скрытая опа ленты').toBe(true)
+    for (const [i, o] of LESSON2_SCENARIO.ops.entries()) {
+      if (i !== 2) expect(o.hidden, `${o.op} — видимая опа`).not.toBe(true)
+    }
+  })
 })
 
-describe('LESSON2_SCENARIO: правило первого шага и учебные моменты (эмпирика ресёрча — ДО съёма эталон-констант)', () => {
+describe('LESSON2_SCENARIO: форма walk, правило первого шага и учебные моменты (D-64 п.4; эмпирика ресёрча — ДО съёма эталон-констант)', () => {
   /** Модель урока 2 после исполнения ops операций с начала эпохи (сэмпл 1 = (−1,−1)). */
   function lesson2Cursor(ops: number): { model: ReturnType<typeof buildModel>; cursor: SampleCursor } {
     const fresh = buildModel(LESSON2_SCENARIO)
@@ -150,21 +179,31 @@ describe('LESSON2_SCENARIO: правило первого шага и учебн
     return { model: fresh, cursor }
   }
 
-  it('первый шаг читаемый: ŷ = −3 (identity), L = 64 — однозначные числа урока 2', () => {
-    const step1 = lesson2Cursor(1)
-    expect(step1.cursor.tensors.zPre[0]!.data[0]!, 'z = W·x = 2·(−1)+1·(−1)').toBe(-3)
-    const step3 = lesson2Cursor(3)
-    const yhat = step3.cursor.tensors.h[0]!.data[0]!
-    expect(Number.isNaN(yhat), 'ŷ₀ не NaN').toBe(false)
-    expect(yhat, 'identity: ŷ = z = −3').toBe(-3)
-    const step4 = lesson2Cursor(4)
-    expect(step4.cursor.tensors.L!.data[0]!, 'L = (−3 − (−11))²').toBe(64)
+  it('walk = 6 оп; activate/activate-grad для identity-слоя не эмитятся', () => {
+    const { cursor } = lesson2Cursor(0)
+    expect(cursor.walk).toHaveLength(6)
+    for (const w of cursor.walk) {
+      expect(w.kind === 'activate' || w.kind === 'activate-grad', `${w.kind} — не activate-шаг у identity-урока`).toBe(false)
+    }
   })
 
-  it('градиенты первого шага: ∂L/∂ŷ = 16, ∂L/∂w₁ = ∂L/∂w₂ = −16, ∂L/∂b = 16 (симметрия)', () => {
-    const { cursor } = lesson2Cursor(5)
+  it('первый шаг читаемый: z = −3; после add ŷ = −3 (h — alias zPost); L = 64 на скрытой 3-й опе', () => {
+    const step1 = lesson2Cursor(1)
+    expect(step1.cursor.tensors.zPre[0]!.data[0]!, 'z = W·x = 2·(−1)+1·(−1)').toBe(-3)
+    const step2 = lesson2Cursor(2)
+    expect(step2.cursor.tensors.h[0], 'h[0] доступен сразу после add — alias zPost').not.toBeNull()
+    expect(step2.cursor.tensors.h[0]!.data[0]!, 'ŷ = z = −3').toBe(-3)
+    const step3 = lesson2Cursor(3)
+    expect(step3.cursor.tensors.L, 'L исполнен на скрытой 3-й опе').not.toBeNull()
+    expect(step3.cursor.tensors.L!.data[0]!, 'L = (−3 − (−11))²').toBe(64)
+  })
+
+  it('градиенты первого шага: ∂L/∂ŷ = 16 после скрытой mse-опы (4-й клик), ∂L/∂w₁ = ∂L/∂w₂ = −16, ∂L/∂b = 16 (симметрия)', () => {
+    const { cursor } = lesson2Cursor(4)
+    expect(cursor.tensors.h[0]!.grad, '∂L/∂ŷ посчитан на 4-м клике').not.toBeNull()
     expect(cursor.tensors.h[0]!.grad![0]!, '∂L/∂ŷ = 2(ŷ−y)').toBe(16)
-    const done = lesson2Cursor(7)
+    const done = lesson2Cursor(6)
+    expect(done.model.weights[0]!.grad, '∂L/∂W посчитан (affine-grad — 5-я опа walk)').not.toBeNull()
     expect(done.model.weights[0]!.grad![0]!, '∂L/∂w₁ = 16·(−1)').toBe(-16)
     expect(done.model.weights[0]!.grad![1]!, '∂L/∂w₂ = 16·(−1)').toBe(-16)
     expect(done.model.biases[0]!.grad![0]!, '∂L/∂b = 16').toBe(16)
@@ -177,7 +216,8 @@ describe('LESSON2_SCENARIO: правило первого шага и учебн
     while (!c1.done) c1.advance() // сэмпл 1 завершён (веса обновлены)
     const zero = LESSON2_SCENARIO.samples[1]! // (0, 0) — второй сэмпл эпохи
     const c2 = new SampleCursor(lesson2Model, zero.x, zero.y, LESSON2_SCENARIO.lr)
-    for (let k = 0; k <= 6; k++) c2.advance() // …affine-grad (7-я оп сэмпла)
+    for (let k = 0; k <= 4; k++) c2.advance() // …affine-grad (5-я опа walk)
+    expect(lesson2Model.weights[0]!.grad, '∂L/∂W посчитан на affine-grad').not.toBeNull()
     expect(Math.abs(lesson2Model.weights[0]!.grad![0]!), '∂L/∂w₁ = ∂L/∂z · x₁ = ∂L/∂z · 0').toBe(0)
     expect(Math.abs(lesson2Model.weights[0]!.grad![1]!), '∂L/∂w₂ = ∂L/∂z · x₂ = ∂L/∂z · 0').toBe(0)
     expect(lesson2Model.biases[0]!.grad![0]!, 'биас всё же шагает').not.toBe(0)
@@ -252,7 +292,7 @@ describe('SPIRAL_SCENARIO: состав (D-52/D-53, константы апру�
     expect(w.b3[0]!).toBe(-0.1136903433362022)
   })
 
-  it('18 операций walkthrough (3K+2+2K+1 при K=3); формулы/нарративы RU непустые', () => {
+  it('18 операций walkthrough (tanh/sigmoid шаги на месте); формулы/нарративы RU непустые', () => {
     const spec = SPIRAL_SCENARIO
     expect(spec.ops).toHaveLength(18)
     expect(spec.ops.map((o) => o.op)).toEqual([
@@ -278,6 +318,23 @@ describe('SPIRAL_SCENARIO: состав (D-52/D-53, константы апру�
     for (const o of spec.ops) {
       expect(o.formula.trim().length, `формула ${o.op}`).toBeGreaterThan(0)
       expect(o.narrative.trim().length, `нарратив ${o.op}`).toBeGreaterThan(0)
+    }
+  })
+
+  it('walk = 18 оп на живом движке (tanh/sigmoid шаги не тронуты); bce-шаг скрыт из ленты — единое правило A1 (D-64 п.5)', () => {
+    const spec = SPIRAL_SCENARIO
+    const bce = spec.ops.find((o) => o.phase === 'loss')
+    expect(bce?.op, 'лосс-опа спирали — bce').toBe('bce')
+    expect(bce?.hidden, 'bce — скрытая опа ленты').toBe(true)
+    const spiralModel = buildModel(spec)
+    const s = spec.samples[0]!
+    const cursor = new SampleCursor(spiralModel, s.x, s.y, spec.lr)
+    expect(cursor.walk).toHaveLength(18)
+    const kinds = cursor.walk.map((w) => w.kind)
+    expect(kinds.filter((k) => k === 'activate'), '3 activate-шага (tanh×2, sigmoid)').toHaveLength(3)
+    expect(kinds.filter((k) => k === 'activate-grad'), '3 activate-grad-шага').toHaveLength(3)
+    for (const o of spec.ops) {
+      if (o.phase !== 'loss') expect(o.hidden, `${o.op} — видимая опа`).not.toBe(true)
     }
   })
 
