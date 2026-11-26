@@ -7,7 +7,7 @@
  * etalon-тест и UI.
  */
 
-import { gradIo, tensorIo, type Phase, type SampleCursor, type StepRecord, type Tensor, type TensorIo } from '../tensor'
+import { gradIo, tensorIo, type Phase, type SampleCursor, type StepRecord, type Tensor, type TensorIo, type WalkOp } from '../tensor'
 import { activeScenario, type ScenarioModel } from './scenario'
 
 const PROV_WEIGHT = 'вес модели (стартовые константы сценария)'
@@ -17,6 +17,32 @@ const PROV_LR = 'гиперпараметр SGD'
 
 function stepProv(opIndex: number, spec: ScenarioModel): string {
   return `шаг ${String(opIndex + 1)} (${spec.ops[opIndex]!.op})`
+}
+
+/** Позиция walked-опы в маршруте сэмпла — lookup вместо формул 3K+…: форма
+ *  walk зависит от активаций (identity-слой не порождает activate-шагов,
+ *  D-64 п.4). Нет такого шага — ошибка: спек и walk разъехались. */
+function stepIndexOf(walk: SampleCursor['walk'], kind: WalkOp['kind'], layer?: number): number {
+  const idx = walk.findIndex((s) => s.kind === kind && (layer === undefined || s.layer === layer))
+  if (idx < 0) {
+    throw new Error(`stepIndexOf: в walk нет шага ${kind}${layer === undefined ? '' : ` слоя ${String(layer)}`}`)
+  }
+  return idx
+}
+
+/** Шаг — источник h[k]: identity-слой проходной (h = zPost сразу после add,
+ *  D-64 п.4), остальные — activate-шаг слоя. */
+function activationStepOf(cursor: SampleCursor, k: number): number {
+  return cursor.model.layers[k]!.activation === 'identity'
+    ? stepIndexOf(cursor.walk, 'add', k)
+    : stepIndexOf(cursor.walk, 'activate', k)
+}
+
+/** Шаг — источник ∂L/∂z слоя k: activate-grad слоя; у identity-проходного
+ *  градиент пришёл от loss-grad (выходной слой) или affine-grad следующего. */
+function dzStepOf(cursor: SampleCursor, k: number, K: number): number {
+  if (cursor.model.layers[k]!.activation !== 'identity') return stepIndexOf(cursor.walk, 'activate-grad', k)
+  return k === K - 1 ? stepIndexOf(cursor.walk, 'loss-grad') : stepIndexOf(cursor.walk, 'affine-grad', k + 1)
 }
 
 function scalarIo(sym: string, values: readonly number[], provenance?: string): TensorIo {
@@ -58,7 +84,7 @@ export function flatWeights(m: { weights: readonly Tensor[]; biases: readonly Te
  */
 export function buildStepRecord(cursor: SampleCursor, opIndex: number, spec: ScenarioModel = activeScenario()): StepRecord {
   const meta = spec.ops[opIndex]!
-  const walk = cursor.walk[opIndex]!
+  const w = cursor.walk[opIndex]!
   const t = cursor.tensors
   const m = cursor.model
   const K = m.layers.length
@@ -71,15 +97,14 @@ export function buildStepRecord(cursor: SampleCursor, opIndex: number, spec: Sce
     formula: meta.formula,
     narrative: { ru: meta.narrative },
   }
-  // индексы walked-оп (зеркало buildWalk): forward 3 на слой, loss, bce-grad,
-  // backward парами от выхода, sgd
-  const actIdx = (k: number): number => 3 * k + 2
-  const actGradIdx = (k: number): number => 3 * K + 2 + 2 * (K - 1 - k)
-  const affGradIdx = (k: number): number => 3 * K + 3 + 2 * (K - 1 - k)
-  switch (walk.kind) {
+  // provenance-индексы — lookup по cursor.walk (форма walk зависит от
+  // активаций, D-64 п.4): matvec/add/activate шаги, loss-grad и пары
+  // affine-grad от выхода ко входу
+  switch (w.kind) {
     case 'matvec': {
-      const k = walk.layer
-      const input = k === 0 ? tensorIo('x', cursor.x, PROV_INPUT) : tensorIo(L[k - 1]!.h, t.h[k - 1]!, stepProv(actIdx(k - 1), spec))
+      const k = w.layer
+      const input =
+        k === 0 ? tensorIo('x', cursor.x, PROV_INPUT) : tensorIo(L[k - 1]!.h, t.h[k - 1]!, stepProv(activationStepOf(cursor, k - 1), spec))
       return {
         ...base,
         inputs: [tensorIo(L[k]!.w, m.weights[k]!, PROV_WEIGHT), input],
@@ -89,20 +114,23 @@ export function buildStepRecord(cursor: SampleCursor, opIndex: number, spec: Sce
       }
     }
     case 'add': {
-      const k = walk.layer
+      const k = w.layer
       return {
         ...base,
-        inputs: [tensorIo(L[k]!.z, t.zPre[k]!, stepProv(3 * k, spec)), tensorIo(L[k]!.b, m.biases[k]!, PROV_WEIGHT)],
+        inputs: [
+          tensorIo(L[k]!.z, t.zPre[k]!, stepProv(stepIndexOf(cursor.walk, 'matvec', k), spec)),
+          tensorIo(L[k]!.b, m.biases[k]!, PROV_WEIGHT),
+        ],
         outputs: tensorIo(L[k]!.z, t.zPost[k]!),
         grads: null,
         changed: [ascii(L[k]!.z)],
       }
     }
     case 'activate': {
-      const k = walk.layer
+      const k = w.layer
       return {
         ...base,
-        inputs: [tensorIo(L[k]!.z, t.zPost[k]!, stepProv(3 * k + 1, spec))],
+        inputs: [tensorIo(L[k]!.z, t.zPost[k]!, stepProv(stepIndexOf(cursor.walk, 'add', k), spec))],
         outputs: tensorIo(L[k]!.h, t.h[k]!),
         grads: null,
         changed: [ascii(L[k]!.h)],
@@ -111,7 +139,7 @@ export function buildStepRecord(cursor: SampleCursor, opIndex: number, spec: Sce
     case 'loss':
       return {
         ...base,
-        inputs: [tensorIo(L[K - 1]!.h, t.h[K - 1]!, stepProv(actIdx(K - 1), spec)), tensorIo('y', cursor.y, PROV_TARGET)],
+        inputs: [tensorIo(L[K - 1]!.h, t.h[K - 1]!, stepProv(activationStepOf(cursor, K - 1), spec)), tensorIo('y', cursor.y, PROV_TARGET)],
         outputs: tensorIo('L', t.L!),
         grads: null,
         changed: ['L'],
@@ -121,17 +149,20 @@ export function buildStepRecord(cursor: SampleCursor, opIndex: number, spec: Sce
       const sym = `∂L/∂${L[K - 1]!.h}`
       return {
         ...base,
-        inputs: [tensorIo(L[K - 1]!.h, t.h[K - 1]!, stepProv(actIdx(K - 1), spec)), tensorIo('y', cursor.y, PROV_TARGET)],
+        inputs: [tensorIo(L[K - 1]!.h, t.h[K - 1]!, stepProv(activationStepOf(cursor, K - 1), spec)), tensorIo('y', cursor.y, PROV_TARGET)],
         outputs: scalarIo(sym, dOut),
         grads: { [sym]: dOut },
         changed: [dAscii(L[K - 1]!.h)],
       }
     }
     case 'activate-grad': {
-      const k = walk.layer
+      const k = w.layer
       const dz = gradVec(t.zPost[k]!)
       const sym = `∂L/∂${L[k]!.z}`
-      const upFrom = k === K - 1 ? 3 * K + 1 : affGradIdx(k + 1)
+      const upFrom =
+        k === K - 1
+          ? stepIndexOf(cursor.walk, 'loss-grad')
+          : stepIndexOf(cursor.walk, 'affine-grad', k + 1)
       return {
         ...base,
         inputs: [scalarIo(`∂L/∂${L[k]!.h}`, gradVec(t.h[k]!), stepProv(upFrom, spec))],
@@ -141,15 +172,15 @@ export function buildStepRecord(cursor: SampleCursor, opIndex: number, spec: Sce
       }
     }
     case 'affine-grad': {
-      const k = walk.layer
+      const k = w.layer
       const layer = m.layers[k]!
       const dW = gradIo(`∂L/∂${L[k]!.w}`, m.weights[k]!)
       const inputSym = k === 0 ? 'x' : L[k - 1]!.h
       const input =
-        k === 0 ? tensorIo('x', cursor.x, PROV_INPUT) : tensorIo(L[k - 1]!.h, t.h[k - 1]!, stepProv(actIdx(k - 1), spec))
+        k === 0 ? tensorIo('x', cursor.x, PROV_INPUT) : tensorIo(L[k - 1]!.h, t.h[k - 1]!, stepProv(activationStepOf(cursor, k - 1), spec))
       return {
         ...base,
-        inputs: [scalarIo(`∂L/∂${L[k]!.z}`, gradVec(t.zPost[k]!), stepProv(actGradIdx(k), spec)), input],
+        inputs: [scalarIo(`∂L/∂${L[k]!.z}`, gradVec(t.zPost[k]!), stepProv(dzStepOf(cursor, k, K), spec)), input],
         outputs: { sym: `∂L/∂${L[k]!.w}`, shape: [layer.units, layer.inputs], values: dW },
         grads: {
           [`∂L/∂${L[k]!.w}`]: dW,
@@ -167,7 +198,7 @@ export function buildStepRecord(cursor: SampleCursor, opIndex: number, spec: Sce
         ...base,
         inputs: [
           scalarIo(ref, [before], PROV_WEIGHT),
-          scalarIo(`∂L/∂${ref}`, [wOut.grad![0]!], stepProv(affGradIdx(K - 1), spec)),
+          scalarIo(`∂L/∂${ref}`, [wOut.grad![0]!], stepProv(stepIndexOf(cursor.walk, 'affine-grad', K - 1), spec)),
           scalarIo('η', [cursor.lr], PROV_LR),
         ],
         outputs: scalarIo(ref, [before, wOut.data[0]!]),

@@ -76,6 +76,12 @@ export class SampleCursor {
       }
       case 'add':
         t.zPost[w.layer] = t.zPre[w.layer]!.add(this.model.biases[w.layer]!)
+        // identity-слой — проходной (D-64 п.4): шага activate нет, h = zPost
+        // (alias: loss читает h[K-1], mse-grad сеет grad на h — цепь backward
+        // сходится бит-в-бит с прежней семантикой identity-активации)
+        if (this.model.layers[w.layer]!.activation === 'identity') {
+          t.h[w.layer] = t.zPost[w.layer]!
+        }
         break
       case 'activate': {
         const act = w.activation

@@ -181,7 +181,8 @@ describe('инвариант «drill-down = движок» per-op (урок 1: i
   })
 
   it('affine-градиенты и sgd урока 1: ∂L/∂W, ∂L/∂b и обновление W', () => {
-    const { model, cursor } = lesson1To(7)
+    // 4.1 (D-64 п.4): walk урока 1 = 6 оп — affine-grad 5-я, sgd следующим шагом
+    const { model, cursor } = lesson1To(5)
     const gOut = snapOp('∂L/∂z', Array.from(cursor.tensors.zPost[0]!.grad!))
     const x = snapOp('x', Array.from(cursor.x.data))
     const dW = expandScalar({ kind: 'matvec-grad-w', gOut: gOut.op, x: x.op, row: 0, col: 0 })
