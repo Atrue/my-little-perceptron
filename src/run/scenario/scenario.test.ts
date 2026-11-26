@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import { buildModel, SampleCursor } from '../../tensor'
 import { LESSON1_SCENARIO, LESSON2_SCENARIO, SPIRAL_SCENARIO, spiralSamples } from './index'
-import type { ScenarioModel } from './types'
+import type { RenderNode, ScenarioModel, ScenarioRender } from './types'
 
 /**
  * Гейты спеков трёх уроков библиотеки (DOCS-03; план 04-06, D-54 — носители
@@ -367,15 +367,11 @@ describe('SPIRAL_SCENARIO: состав (D-52/D-53, константы апру�
       const internal = n.role === 'param' || (n.kind === 'op' && (n.label === '·' || n.label === '+'))
       expect(members.has(n.id), `${n.id} ${internal ? '— внутренний — член рамки' : '— последующее вычисление — вне рамки'}`).toBe(internal)
     }
-    // группы шагов/звеньев без dangling-ссылок; шагов = ops.length
+    // группы шагов без dangling-ссылок; шагов = ops.length
     expect(r.stepGroups).toHaveLength(spec.ops.length)
     for (const [step, ids] of r.stepGroups.entries()) {
       expect(ids.length, `шаг ${String(step)}: группа непуста`).toBeGreaterThan(0)
       for (const id of ids) expect(known.has(id), `шаг ${String(step)}: узел ${id} существует`).toBe(true)
-    }
-    for (const seg of r.segments) {
-      expect(seg.nodes.length, `звено ${seg.id}: группа непуста`).toBeGreaterThan(0)
-      for (const id of seg.nodes) expect(known.has(id), `звено ${seg.id}: узел ${id} существует`).toBe(true)
     }
   })
 })
@@ -439,5 +435,42 @@ describe('SPIRAL_SCENARIO: детерминизм и сходимость (эм�
     }
     const ms = performance.now() - t0
     expect(ms, `FF-эпоха ≈ ${ms.toFixed(2)} мс (эмпирика ≈ 0.2 мс)`).toBeLessThan(100)
+  })
+})
+
+/**
+ * Гейты teardown звеньевого слоя (D-64 п.1, план 4.1-02): у ScenarioRender нет
+ * formula/segments/series — формула-хребет, звенья цепи и ряды истории звена
+ * удалены целиком (супрессия D-26); клик по узлу графа — только drill или
+ * отсутствует (панель операции — план 04). Компиляция-гейты фиксируют состав
+ * типа: лишнее поле ScenarioRender и звеньевой вариант RenderNode.click роняют
+ * tsc -b (гейт webServer e2e); рантайм-гейты — состав данных всех трёх спеков.
+ */
+describe('ScenarioRender без звеньевого слоя (D-64 п.1 — формула-хребет удалён целиком)', () => {
+  const LESSONS = [LESSON1_SCENARIO, LESSON2_SCENARIO, SPIRAL_SCENARIO] as const
+
+  it.each(LESSONS)('$id: render — ровно 5 канонических полей, без formula/segments/series', (spec) => {
+    // Компиляция-гейт: любое поле типа вне канонического набора роняет tsc -b.
+    const compositionGate: keyof ScenarioRender extends
+      'layerSymbols' | 'nodes' | 'edges' | 'stepGroups' | 'frames' ? true : never = true
+    expect(compositionGate, 'состав типа ScenarioRender = 5 канонических полей').toBe(true)
+    expect(Object.keys(spec.render).sort(), `${spec.id}: ключи render`).toEqual([
+      'edges',
+      'frames',
+      'layerSymbols',
+      'nodes',
+      'stepGroups',
+    ])
+  })
+
+  it.each(LESSONS)('$id: RenderNode.click — только {drill} или отсутствует (звеньевые клики удалены)', (spec) => {
+    // Компиляция-гейт: union типа click сводится только к drill-варианту.
+    const clickTypeGate: RenderNode['click'] extends { drill: string } | undefined ? true : never = true
+    expect(clickTypeGate, 'тип RenderNode.click = { drill } | undefined').toBe(true)
+    for (const n of spec.render.nodes) {
+      if (n.click !== undefined) {
+        expect(Object.keys(n.click), `${spec.id}: клик ${n.id} — только drill`).toEqual(['drill'])
+      }
+    }
   })
 })
