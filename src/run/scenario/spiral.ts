@@ -170,6 +170,7 @@ const SPIRAL_OPS: readonly ScenarioOpMeta[] = [
     phase: 'loss',
     formula: 'L = −[y·ln ŷ + (1−y)·ln(1−ŷ)]',
     narrative: 'Binary cross-entropy измеряет, насколько прогноз ŷ промахнулся относительно метки y ∈ {0, 1}. Именно это число будем уменьшать.',
+    hidden: true,
   },
   {
     op: 'bce-grad',
