@@ -119,7 +119,8 @@ describe('TrainingRun: курсор прогона', () => {
   it('лосс-точка пишется на скрытой mse-опе: 3-й клик исполняет loss тихо и предъявляет mse-grad (D-64 п.5)', () => {
     for (let i = 0; i < 2; i++) run.advance()
     expect(run.epochLossPoints).toHaveLength(0)
-    run.advance() // клик 3: loss (скрыто) + mse-grad
+    // клик 3: loss (скрыто) + mse-grad
+    run.advance()
     expect(run.epochLossPoints).toHaveLength(1)
     expect(run.epochLossPoints[0]).toBe(FIRST_LOSS)
     expect(run.currentRecord?.op, 'предъявлена backward-опа, а не скрытая loss').toBe('mse-grad')
@@ -328,7 +329,8 @@ describe('TrainingRun: эпохи и fast-forward (R3)', () => {
       const ff = new TrainingRun(SPEC)
       ff.advance()
       ff.runEpoch()
-      ff.advance() // экран эпохи → эпоха 2
+      // экран эпохи → эпоха 2
+      ff.advance()
 
       expect(jumped.screen).toBe('walkthrough')
       expect(ff.screen).toBe('walkthrough')

@@ -50,11 +50,13 @@ export function StepperBand() {
   const haloRef = useRef<HTMLDivElement>(null)
   const epochDone = screen === 'epoch-end'
 
-  // автоскролл к активной пилюле (центр полосы); reduced-motion → auto
+  // автоскролл к активной пилюле (центр полосы); reduced-motion → auto.
+  // Активная пилюля — по walked-ордеру (data-step): скрытые опы ленты
+  // (D-64 п.5) пилюлю не порождают и активными не бывают
   useEffect(() => {
     const band = bandRef.current
     if (band === null || epochDone) return
-    const active = band.querySelectorAll('.step-pill')[stepInSample - 1]
+    const active = band.querySelector(`.step-pill[data-step="${String(stepInSample)}"]`)
     if (active === undefined) return
     const reduce = window.matchMedia('(prefers-reduced-motion: reduce)').matches
     active.scrollIntoView({ block: 'nearest', inline: 'center', behavior: reduce ? 'auto' : 'smooth' })
@@ -68,7 +70,7 @@ export function StepperBand() {
     const halo = haloRef.current
     const band = bandRef.current
     if (halo === null || band === null) return
-    const active = epochDone ? undefined : band.querySelectorAll('.step-pill')[stepInSample - 1]
+    const active = epochDone ? undefined : band.querySelector(`.step-pill[data-step="${String(stepInSample)}"]`)
     if (active === undefined || !(active instanceof HTMLElement)) {
       halo.style.opacity = '0'
       return
@@ -88,13 +90,16 @@ export function StepperBand() {
     >
       <div ref={haloRef} className="step-halo" aria-hidden="true" />
       {spec.ops.map((meta, i) => {
+        // скрытая loss-опа (D-64 п.5): исполняется движком, пилюли не имеет.
+        // step = walked-ордер — скрытые ордера никогда не активны
+        if (meta.hidden === true) return null
         const step = i + 1
         const done = epochDone || step < stepInSample
         const active = !epochDone && step === stepInSample
         const state = done ? 'done' : active ? 'active' : 'future'
         const value = values[i]
         return (
-          <div key={step} role="listitem" className={`step-pill step-pill-${state}`} aria-current={active ? 'step' : undefined}>
+          <div key={step} data-step={step} role="listitem" className={`step-pill step-pill-${state}`} aria-current={active ? 'step' : undefined}>
             <span className="step-pill-dot" style={{ background: `var(${PHASE_COLOR_VAR[meta.phase]})` }} />
             <span className="step-pill-label">
               <SubscriptText text={pillLabel(meta.formula)} />

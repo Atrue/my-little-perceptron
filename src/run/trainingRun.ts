@@ -70,10 +70,18 @@ export class TrainingRun {
     return this.scenario.ops.length
   }
 
-  /** Номер следующей операции в сэмпле, 1-based (курсор индикатора R3);
-   *  на завершённом сэмпле (экран эпохи) — последняя, без «шага N+1». */
+  /** Номер следующей ВИДИМОЙ операции сэмпла, 1-based (индикатор R3;
+   *  D-64 п.5: скрытая loss-опа клика не требует — индикатор её
+   *  проскакивает); на завершённом сэмпле (экран эпохи) — opsCount. */
   get stepInSample(): number {
-    return Math.min(this.cursor.opIndex + 1, this.opsCount)
+    return Math.min(this.nextVisibleIndex(), this.opsCount)
+  }
+
+  /** 1-based номер следующей видимой опы: пока ops[i].hidden — i+1. */
+  private nextVisibleIndex(): number {
+    let i = this.cursor.opIndex
+    while (i < this.opsCount && this.scenario.ops[i]!.hidden === true) i += 1
+    return i + 1
   }
 
   /** Курсор активного сэмпла — живые входы/метка для drill-down. */
@@ -130,24 +138,32 @@ export class TrainingRun {
     }
   }
 
-  /** Исполняет следующую операцию (record:true); на границе сэмплов меняет
-   *  курсор, на границе эпохи открывает экран завершения эпохи (R3). */
+  /** Исполняет операции до ближайшей ВИДИМОЙ (D-64 п.5): скрытая loss-опа
+   *  исполняется тихо вместе со следующей backward-опой — один клик «Шаг»;
+   *  после исполненной видимой опы цикл останавливается. На границе
+   *  сэмплов меняет курсор, на границе эпохи открывает экран завершения
+   *  эпохи (R3). */
   advance(): void {
     if (this.screen === 'epoch-end') {
       this.startNextEpoch()
       return
     }
-    this.execOp(true)
+    let executedHidden = false
+    do {
+      const i = this.cursor.opIndex
+      this.execOp(true)
+      executedHidden = this.scenario.ops[i]?.hidden === true
+    } while (!this.cursor.done && executedHidden)
     this.drill = null
     this.afterOpBoundary()
     this.version += 1
     this.emit()
   }
 
-  /** Fast-forward «Запустить эпоху ⏩»: весь остаток эпохи пакетно с
-   *  record:false (тот же код исполнения, что advance()) и экран эпохи. */
-  runEpoch(): void {
-    if (this.screen === 'epoch-end') return
+  /** Тихое пакетное исполнение остатка сэмпла и всех оставшихся сэмплов
+   *  эпохи (record:false — тот же код исполнения, что advance(), R3);
+   *  recording восстанавливается. */
+  private flushRestOfEpoch(): void {
     while (!this.cursor.done) this.execOp(false)
     while (this.sampleIndex + 1 < this.sampleCount) {
       this.sampleIndex += 1
@@ -155,10 +171,44 @@ export class TrainingRun {
       while (!this.cursor.done) this.execOp(false)
     }
     this.recording = true
+  }
+
+  /** Fast-forward «Запустить эпоху ⏩»: весь остаток эпохи пакетно и экран
+   *  эпохи (поведение прежнее; механика — общий flushRestOfEpoch). */
+  runEpoch(): void {
+    if (this.screen === 'epoch-end') return
+    this.flushRestOfEpoch()
     this.drill = null
     this.finalizeEpoch()
     this.version += 1
     this.emit()
+  }
+
+  /** Тихий прыжок «Следующий пример» (D-64 п.7): FF остатка сэмпла (веса и
+   *  лосс-точки — как пошагово) + курсор на первую опу следующего примера,
+   *  ничего не предъявляя. На экране эпохи и на последнем сэмпле — no-op
+   *  (кнопка disable — план 05). */
+  nextSampleStart(): void {
+    if (this.screen === 'epoch-end' || this.sampleIndex + 1 >= this.sampleCount) return
+    while (!this.cursor.done) this.execOp(false)
+    this.recording = true
+    this.sampleIndex += 1
+    this.cursor = this.newCursor(this.sampleIndex)
+    this.currentRecord = null
+    this.sampleOpValues = []
+    this.drill = null
+    this.version += 1
+    this.emit()
+  }
+
+  /** Тихий прыжок «Следующая эпоха» (D-64 п.7): FF остатка сэмпла и всех
+   *  оставшихся сэмплов (flushRestOfEpoch — тот же код, что runEpoch),
+   *  сводка эпохи (finalizeEpoch — лосс-чарт непрерывен), затем тело
+   *  startNextEpoch(): экран walkthrough, эпоха N+1, пример 1, позиция 1. */
+  nextEpochStart(): void {
+    this.flushRestOfEpoch()
+    this.finalizeEpoch()
+    this.startNextEpoch()
   }
 
   /** Граница сэмпла/эпохи после исполнения операции пошагово. */
