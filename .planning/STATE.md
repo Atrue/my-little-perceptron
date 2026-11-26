@@ -1,19 +1,19 @@
 ---
 gsd_state_version: "1.0"
 milestone: v1.3
-current_phase: 4.1
-status: planned
+current_phase: "4.1"
+current_phase_name: Правки UX walkthrough (INSERTED 2026-11-25, D-64)
+status: executing
 stopped_at: Phase 4.1 inserted (D-64) — planning in progress
-last_updated: "2026-11-25T15:30:00.000Z"
-last_activity: 2026-11-25
-last_activity_desc: Phase 4.1 inserted (D-64) — 12 пунктов ТЗ владельца
-state_head: c922b53ab6c47d7ec4cfbeaf840969b6f48b8655
+last_updated: "2026-11-26T17:47:12.350Z"
+last_activity: 2026-11-26
+last_activity_desc: Phase 4.1 execution started
+state_head: 4be8f8199441305074efc366f1812d0a87d035a0
 progress:
   total_phases: 8
   completed_phases: 7
-  total_plans: 44
+  total_plans: 51
   completed_plans: 44
-  percent: 87
 ---
 
 # Project State
@@ -23,14 +23,14 @@ progress:
 See: .planning/PROJECT.md (updated 2026-11-25)
 
 **Core value:** Пользователь сам пошагово исполняет forward/backward-pass готового сценария и видит каждый градиент числом — в браузере, без регистрации, по одной ссылке (первый шаг < 1 мин).
-**Current focus:** Фаза 4.1 «Правки UX walkthrough» (INSERTED 2026-11-25, D-64) — 12 пунктов ТЗ владельца: teardown формулы-хребта (D-26), честная подсветка/анимация шага, identity из walk уроков 1–2 с регенерацией эталонов, loss-градиент на графе (D-32 супрессия), контролы в футер, интерактивная формула панели операции, каркас «граф + 3 блока», разделяющая плоскость scatter (D-62 супрессия)
+**Current focus:** Phase 4.1 — Правки UX walkthrough (INSERTED 2026-11-25, D-64)
 
 ## Current Position
 
-Phase: 4.1
-Plan: Not started
-Status: Planned (roadmap-ревизия D-64, планирование идёт)
-Last activity: 2026-11-25 — Phase 4.1 inserted (D-64)
+Phase: 4.1 (Правки UX walkthrough (INSERTED 2026-11-25, D-64)) — EXECUTING
+Plan: 1 of 7
+Status: Executing Phase 4.1
+Last activity: 2026-11-26 — Phase 4.1 execution started
 
 Progress: [███████▌--] 87% (7/8 фаз v1.3+4.1)
 
