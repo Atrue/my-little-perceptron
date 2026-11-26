@@ -65,19 +65,24 @@ function inventoryGates(spec: ScenarioModel, label: string): void {
       }
     }
     for (const [step, stepIds] of spec.render.stepGroups.entries()) {
-      expect(stepIds.length, `${label}: шаг ${String(step)}: группа непуста`).toBeGreaterThan(0)
+      // скрытая loss-опа (D-64 п.5) — шаг без подсветки: пустая группа легальна
+      if (spec.ops[step]?.hidden !== true) {
+        expect(stepIds.length, `${label}: шаг ${String(step)}: группа непуста`).toBeGreaterThan(0)
+      }
       for (const id of stepIds) {
         expect(known.has(id), `${label}: шаг ${String(step)}: узел ${id} существует`).toBe(true)
       }
     }
   })
 
-  it(`${label}: каждое звено цепи и каждая группа шагов непустые; шагов = ops.length`, () => {
+  it(`${label}: каждое звено цепи непустое; шагов = ops.length; группы видимых шагов непустые`, () => {
     for (const seg of spec.render.segments) {
       expect(inv.segmentGroups[seg.id]!.nodes.size, `${label}: группа ${seg.id} непуста`).toBeGreaterThan(0)
     }
     expect(inv.stepGroups).toHaveLength(spec.ops.length)
     for (const [step, g] of Object.entries(inv.stepGroups)) {
+      // скрытый шаг — пустая группа легальна (D-64 п.5)
+      if (spec.ops[Number(step)]?.hidden === true) continue
       expect(g.nodes.size, `${label}: шаг ${step} имеет группу узлов`).toBeGreaterThan(0)
     }
   })
@@ -180,22 +185,43 @@ describe('compGraph: инвентарь звеньев спирали 2-(3-3)-1 
   })
 })
 
-describe('compGraph: инвентарь звеньев урока 1 «Прямая» 1-1-1 (D-51)', () => {
+describe('compGraph: инвентарь звеньев урока 1 «Прямая» 1-1-1 (D-51/D-64: без узла «=»)', () => {
   const inv = buildInventory(LESSON1_SCENARIO)
 
-  it('8 звеньев: 1 константа (x) + 2 параметра (W, b) + 3 операции (· + =) + 2 значения (z, ŷ); лосс и update вне графа (D-32/2.1)', () => {
-    expect(inv.nodes).toHaveLength(8)
+  it('7 звеньев: 1 константа (x) + 2 параметра (W, b) + 2 операции (· +) + 2 значения (z, ŷ); лосс, update и identity-шаг вне графа (D-32/2.1/D-64 п.4)', () => {
+    expect(inv.nodes).toHaveLength(7)
     expect(ids(inv.nodes.filter((n) => n.role === 'const')).sort()).toEqual(['x[0]'])
     expect(ids(inv.nodes.filter((n) => n.role === 'param')).sort()).toEqual(['W[0]', 'b[0]'])
-    expect(inv.nodes.filter((n) => n.kind === 'op').map((n) => n.label)).toEqual(['·', '+', '='])
+    expect(inv.nodes.filter((n) => n.kind === 'op').map((n) => n.label)).toEqual(['·', '+'])
     expect(ids(inv.nodes.filter((n) => n.role === 'computed')).sort()).toEqual(['z', 'ŷ'])
   })
 
-  it('8 групп шагов ленты; 8-я (sgd) — только параметры (update-узла нет)', () => {
-    expect(inv.stepGroups).toHaveLength(8)
-    const g = inv.stepGroups[7]!
+  it('6 групп шагов; loss-группа (№3) пуста — шаг скрыт (D-64 п.5); 6-я (sgd) — только параметры', () => {
+    expect(inv.stepGroups).toHaveLength(6)
+    expect(inv.stepGroups[2]!.nodes.size, 'loss-группа скрытого шага пуста').toBe(0)
+    const g = inv.stepGroups[5]!
     expect(g.nodes.has('op:update')).toBe(false)
     expect([...g.nodes].filter((id) => id === 'W[0]' || id === 'b[0]')).toHaveLength(2)
+  })
+})
+
+describe('compGraph: инвентарь звеньев урока 2 «Плоскость» 2-1 (зеркало урока 1, D-64)', () => {
+  const inv = buildInventory(LESSON2_SCENARIO)
+
+  it('9 звеньев: 2 константы (x1, x2) + 3 параметра (W×2, b) + 2 операции (· +) + 2 значения (z, ŷ)', () => {
+    expect(inv.nodes).toHaveLength(9)
+    expect(ids(inv.nodes.filter((n) => n.role === 'const')).sort()).toEqual(['x[0]', 'x[1]'])
+    expect(ids(inv.nodes.filter((n) => n.role === 'param')).sort()).toEqual(['W[0]', 'W[1]', 'b[0]'])
+    expect(inv.nodes.filter((n) => n.kind === 'op').map((n) => n.label)).toEqual(['·', '+'])
+    expect(ids(inv.nodes.filter((n) => n.role === 'computed')).sort()).toEqual(['z', 'ŷ'])
+  })
+
+  it('6 групп шагов; loss-группа (№3) пуста; 6-я (sgd) — только параметры', () => {
+    expect(inv.stepGroups).toHaveLength(6)
+    expect(inv.stepGroups[2]!.nodes.size, 'loss-группа скрытого шага пуста').toBe(0)
+    const g = inv.stepGroups[5]!
+    expect(g.nodes.has('op:update')).toBe(false)
+    expect([...g.nodes].filter((id) => id === 'W[0]' || id === 'W[1]' || id === 'b[0]')).toHaveLength(3)
   })
 })
 

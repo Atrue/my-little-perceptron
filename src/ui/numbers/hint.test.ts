@@ -1,7 +1,8 @@
 import { describe, expect, it } from 'vitest'
 import { MINUS } from '../../format'
 import { ETALON_LESSON1_SAMPLE_1 } from '../../run/etalon-constants'
-import { getRun, run, swapLesson } from '../../run/run'
+import { getRun, swapLesson } from '../../run/run'
+import { buildStepRecord } from '../../run/stepRecords'
 import { LESSON1_SCENARIO, LESSON2_SCENARIO, SPIRAL_SCENARIO, type ScenarioModel } from '../../run/scenario'
 import type { StepRecord } from '../../tensor'
 import { buildHintData } from './hint'
@@ -22,13 +23,17 @@ import { flattenTensorValues } from './resolve'
  * явными ассертами выше.
  */
 
-/** Записи сэмпла 1 урока — по одной на операцию (после i+1 «Шагов»). */
+/** Записи сэмпла 1 урока — по одной на walked-опу (6 у линейных уроков;
+ *  кликов «Шаг» — 5: скрытая loss-опа исполняется движком, D-64 п.5 —
+ *  поэтому записи снимаются с курсора прогона, а не по числу кликов). */
 function sampleRecords(spec: ScenarioModel): StepRecord[] {
   swapLesson(spec.id)
   const out: StepRecord[] = []
-  for (let i = 0; i < spec.ops.length; i++) {
-    run.advance()
-    out.push(getRun().currentRecord!)
+  const cursor = getRun().activeCursor
+  while (!cursor.done) {
+    const op = cursor.opIndex
+    cursor.advance()
+    out.push(buildStepRecord(cursor, op, spec))
   }
   return out
 }
@@ -50,7 +55,7 @@ function formulaResult(formula: string): number {
 }
 
 describe('тултип выхода операции — формула подстановки (WINDOWS #6)', () => {
-  it('урок 1: все 8 шагов дают формулу, которая приводит к числу выхода записи', () => {
+  it('урок 1: все 6 шагов дают формулу, которая приводит к числу выхода записи', () => {
     const records = sampleRecords(LESSON1_SCENARIO)
     expect(records.map((r) => r.op)).toEqual(ETALON_LESSON1_SAMPLE_1.map((s) => s.op))
     for (const [i, record] of records.entries()) {
@@ -62,36 +67,30 @@ describe('тултип выхода операции — формула подс
     }
   })
 
-  it('урок 1, сэмпл 1: формулы новых kinds — подстановка чисел эталона NFR-02', () => {
+  it('урок 1, сэмпл 1: формулы подстановка чисел эталона NFR-02 (identity-записей в сэмпле больше нет)', () => {
     const records = sampleRecords(LESSON1_SCENARIO)
+    expect(records).toHaveLength(6)
     // привязка литералов ниже к эталон-константам сэмпла 1 (x = −4 → y = 2)
     const out = (op: number): number => (ETALON_LESSON1_SAMPLE_1[op]!.outputs as number[])[0]!
-    const dW = (ETALON_LESSON1_SAMPLE_1[6]!.outputs as number[][])[0]![0]!
-    expect([out(2), LESSON1_SCENARIO.samples[0]!.y, out(3), out(4), LESSON1_SCENARIO.samples[0]!.x[0], dW]).toEqual([
+    const dW = (ETALON_LESSON1_SAMPLE_1[4]!.outputs as number[][])[0]![0]!
+    expect([out(1), LESSON1_SCENARIO.samples[0]!.y, out(2), out(3), LESSON1_SCENARIO.samples[0]!.x[0], dW]).toEqual([
       1, 2, 1, -2, -4, 8,
     ])
-    // порядок в массиве — шаги 3–7 сэмпла: identity, mse, mse-grad,
-    // identity-grad, affine-grad
+    // порядок в массиве — шаги 3–6 сэмпла: mse (скрытая), mse-grad, affine-grad, sgd
     expect([
       outputFormula(records[2]!),
       outputFormula(records[3]!),
       outputFormula(records[4]!),
-      outputFormula(records[5]!),
-      outputFormula(records[6]!),
     ]).toEqual([
-      'ŷ[0] = z[0] = 1',
       '(ŷ[0] − y[0])·(ŷ[0] − y[0]) = (1 − 2)·(1 − 2) = 1',
       '2·(ŷ[0] − y[0]) = 2·(1 − 2) = −2',
-      '∂L/∂z[0] = ∂L/∂ŷ[0] = −2',
       '∂L/∂z[0]·x[0] = −2·−4 = 8',
     ])
-    // ref узла графа без индекса («ŷ») — тот же первый элемент выхода
-    expect(buildHintData(records[2]!, 'ŷ')?.formula).toBe('ŷ[0] = z[0] = 1')
   })
 
   it('урок 2: affine-градиент — плоский индекс выхода выбирает столбец входа (x[0], x[1])', () => {
     const records = sampleRecords(LESSON2_SCENARIO)
-    const record = records[6]!
+    const record = records[4]!
     expect(record.op).toBe('affine-grad')
     // входы записи: восходящий градиент ∂L/∂z, затем вход слоя x (2 входа)
     const dz = flattenTensorValues(record.inputs[0]!.values)
@@ -103,10 +102,10 @@ describe('тултип выхода операции — формула подс
     expect(formulas).toEqual(['∂L/∂z[0]·x[0] = 16·−1 = −16', '∂L/∂z[0]·x[1] = 16·−1 = −16'])
   })
 
-  it('уроки 1 и 2 (identity + MSE): каждая операция даёт формулу подстановки', () => {
+  it('уроки 1 и 2 (без активации + MSE): каждая операция даёт формулу подстановки', () => {
     for (const spec of [LESSON1_SCENARIO, LESSON2_SCENARIO]) {
       const records = sampleRecords(spec)
-      expect(records.length).toBe(8)
+      expect(records.length).toBe(6)
       for (const [i, record] of records.entries()) {
         expect(outputFormula(record), `${spec.id}, шаг ${String(i + 1)} (${record.op})`).toEqual(expect.any(String))
       }
@@ -138,7 +137,7 @@ describe('тултип выхода операции — формула подс
     expect(input?.formula).toBeNull()
     // градиент биаса на affine-grad — ряд градиента, не выход операции:
     // значение есть, формулы нет
-    const bias = buildHintData(records[6]!, '∂L/∂b[0]')
+    const bias = buildHintData(records[4]!, '∂L/∂b[0]')
     expect(bias?.value).toBe(-2)
     expect(bias?.formula).toBeNull()
   })

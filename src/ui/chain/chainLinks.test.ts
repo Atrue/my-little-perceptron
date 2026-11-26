@@ -139,11 +139,11 @@ describe('chainLinks урока 1: цепь из 5 звеньев x → z → ŷ
     expect([...w.nodes].filter((id) => id === 'W[0]' || id === 'b[0]')).toHaveLength(2)
   })
 
-  it('формула звена z — склейка matvec+add: «z = W·x + b»; ŷ и L — формулы оп', () => {
+  it('формула звена z — склейка matvec+add: «z = W·x + b»; ŷ — проходная (без активации), L — формула mse-опы', () => {
     const byId = new Map(chain.segments.map((s) => [s.id, s]))
     expect(byId.get('z')!.formula).toBe('z = W·x + b')
-    expect(byId.get('yhat')!.formula).toBe(spec.ops[2]!.formula)
-    expect(byId.get('L')!.formula).toBe(spec.ops[3]!.formula)
+    expect(byId.get('yhat')!.formula).toBe('ŷ = z')
+    expect(byId.get('L')!.formula).toBe(spec.ops[2]!.formula)
   })
 
   it('symbolToSegment урока 1: W и b выбирают z; ŷ — прогноз (без активации)', () => {

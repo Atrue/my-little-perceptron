@@ -48,32 +48,32 @@ const LESSONS: readonly LessonCase[] = [
     label: 'урок 1',
     spec: LESSON1_SCENARIO,
     snap: {
-      nodes: 8,
-      edges: 7,
-      steps: 8,
+      nodes: 7,
+      edges: 6,
+      steps: 6,
       segments: LINEAR_SEGMENTS,
       symbols: 8,
       frames: 1,
       frameMembers: 4,
       view: { w: 550, h: 440 },
       framePins: [['n1', 'Нейрон 1', 76, 132, 225, 296, 188.5, 280]],
-      linkSizes: { x: 1, z: 9, yhat: 3, L: 1, W: 2 },
+      linkSizes: { x: 1, z: 9, yhat: 1, L: 1, W: 2 },
     } satisfies TableSnapshot,
   },
   {
     label: 'урок 2',
     spec: LESSON2_SCENARIO,
     snap: {
-      nodes: 10,
-      edges: 9,
-      steps: 8,
+      nodes: 9,
+      edges: 8,
+      steps: 6,
       segments: LINEAR_SEGMENTS,
       symbols: 8,
       frames: 1,
       frameMembers: 5,
       view: { w: 550, h: 440 },
       framePins: [['n1', 'Нейрон 1', 76, 132, 225, 296, 188.5, 280]],
-      linkSizes: { x: 2, z: 11, yhat: 3, L: 1, W: 3 },
+      linkSizes: { x: 2, z: 11, yhat: 1, L: 1, W: 3 },
     } satisfies TableSnapshot,
   },
   {
@@ -190,7 +190,7 @@ describe('чистая сборка таблиц: без состояния мо
     activateScenario(SPIRAL_SCENARIO.id)
     const during = buildScenarioTables(LESSON1_SCENARIO)
     expect(during).toEqual(before)
-    expect(during.inventory.nodes, 'таблицы урока 1 при активной спирали — урока 1').toHaveLength(8)
+    expect(during.inventory.nodes, 'таблицы урока 1 при активной спирали — урока 1').toHaveLength(7)
     expect(buildScenarioTables(SPIRAL_SCENARIO).inventory.nodes, 'таблицы спирали — спирали').toHaveLength(62)
     expect(buildScenarioTables(LESSON1_SCENARIO), 'после сборки другого урока').toEqual(before)
     activateScenario(LESSON2_SCENARIO.id)
