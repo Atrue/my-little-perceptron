@@ -78,6 +78,8 @@ export const run = {
   subscribe: (listener: Listener): (() => void) => subscribeRun(listener),
   advance: (): void => current.advance(),
   runEpoch: (): void => current.runEpoch(),
+  nextSampleStart: (): void => current.nextSampleStart(),
+  nextEpochStart: (): void => current.nextEpochStart(),
   reset: (): void => current.reset(),
   toggleMode: (): void => current.toggleMode(),
   openDrill: (ref: string): void => current.openDrill(ref),
