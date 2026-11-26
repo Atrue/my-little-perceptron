@@ -139,47 +139,6 @@ describe('TrainingRun: курсор прогона', () => {
   })
 })
 
-describe('TrainingRun: selection звена формулы-хребта (01.2-01)', () => {
-  it('selectLink публикует selection и инкрементирует version', () => {
-    const v0 = run.version
-    run.selectLink('z', 'W')
-    expect(run.selection).toEqual({ segment: 'z', symbol: 'W' })
-    expect(run.version).toBe(v0 + 1)
-    run.clearLink()
-  })
-
-  it('clearLink снимает выбор', () => {
-    run.selectLink('z', 'W')
-    run.clearLink()
-    expect(run.selection).toBeNull()
-  })
-
-  it('advance() НЕ сбрасывает selection — выбор звена живёт независимо от шага', () => {
-    run.selectLink('L', 'L')
-    run.advance()
-    run.advance()
-    expect(run.selection).toEqual({ segment: 'L', symbol: 'L' })
-    run.clearLink()
-  })
-
-  it('reset() НЕ сбрасывает selection', () => {
-    run.selectLink('W', 'η')
-    run.reset()
-    expect(run.selection).toEqual({ segment: 'W', symbol: 'η' })
-    run.clearLink()
-  })
-
-  it('drill и selection независимы: openDrill не трогает выбор звена', () => {
-    run.selectLink('x', 'x')
-    run.advance()
-    run.openDrill('z')
-    expect(run.drill).not.toBeNull()
-    expect(run.selection).toEqual({ segment: 'x', symbol: 'x' })
-    run.clearLink()
-    run.closeDrill()
-  })
-})
-
 describe('TrainingRun: эпохи и fast-forward (R3)', () => {
   it('runEpoch() доводит прогон до экрана завершения эпохи и пишет лосс-точки всех сэмплов', () => {
     run.runEpoch()
@@ -362,10 +321,6 @@ describe('TrainingRun: SampleRecord-история сессии (01.2-02)', () =
       expect(rec.loss).toBe(run.epochLossPoints[i])
       // вердикт per-loss (04-05): mse — порог близости |ŷ−y| ≤ 0.5
       expect(rec.correct).toBe(Math.abs(rec.yhat - rec.y) <= 0.5)
-      // узловые числа — по символам слоя спека (z — взвешенная сумма, ŷ — выход)
-      expect(rec.nodes).toEqual({ z: rec.nodes.z, ŷ: rec.nodes.ŷ })
-      expect(rec.nodes.z).toHaveLength(1)
-      expect(rec.nodes.ŷ).toEqual([rec.yhat])
       expect(rec.weights).toHaveLength(WEIGHT_COUNT)
       for (const w of rec.weights) expect(Number.isFinite(w)).toBe(true)
     }

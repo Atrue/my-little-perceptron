@@ -27,14 +27,14 @@
 |---|---|---|
 | `run.ts` | `run`, `getRun`, `swapLesson`, `subscribeRun` | модульный держатель прогона (реактивный корень R4): стабильный фасад делегирует текущему TrainingRun; смена урока = честный сброс (D-59) |
 | `useRunSlice.ts` | `useRunSlice` | селекторный хук поверх `useSyncExternalStore` |
-| `trainingRun.ts` | `TrainingRun` | класс прогона (эпохи/FF/reset/история, Set-listeners); `series` — ленивое поле: серии истории звена как производная спека прогона (время жизни = прогон) |
+| `trainingRun.ts` | `TrainingRun` | класс прогона (эпохи/FF/reset/история, Set-listeners) |
 | `stepRecords.ts` | `buildStepRecord`, `currentPhase`, `firstOpValue`, `flatWeights` | снимки операций в StepRecord (связная группа) |
-| `types.ts` | `Mode`, `LinkSelection`, `RunScreen`, `EpochSummaryData`, `Drill`, `SampleRecord`, `StartRecord`, `HistoryRecord`, `isSampleRecord`, `SegmentId` | типы и guard'ы истории сессии; SegmentId живёт в run-слое (D-34) |
+| `types.ts` | `Mode`, `RunScreen`, `EpochSummaryData`, `Drill`, `SampleRecord`, `StartRecord`, `HistoryRecord`, `isSampleRecord` | типы и guard'ы истории сессии |
 | `url.ts` | путь-парсер | `LESSON_SLUGS`/`DEFAULT_LESSON`/`parsePath`/`toPath`/`canonicalRedirect`/`isLegacyHash`: путь `/lesson-N-slug` несёт только урок, невалидное клампится (D-55); дефолт — урок 1 (корень → `/lesson-1-line`); `canonicalRedirect(pathname, search, hash)` — решение канонизации адреса ДО первого рендера (04-08): корень, невалидное, любой query или хэш → канонический путь урока, в замену попадает только путь белого списка |
 | `etalon-constants.ts` | эталонные константы | plain-TS, 0 импортов (NFR-02): `ETALON_LESSON1_SAMPLE_1` — эталон-мостик урока 1 |
 | `verdict.ts` | `isCorrect` | вердикт примера per-loss (mse — порог близости \|ŷ−y\| ≤ 0.5, bce — порог 0.5): один предикат на историю, сводку эпохи и карточку «Результат» |
 | `scenario/` | `LESSON1_SCENARIO`, `LESSON2_SCENARIO`, `SPIRAL_SCENARIO`, `SPIRAL_START_WEIGHTS`, `spiralSamples`, `activeScenario`, `activateScenario`, `netShapeOf`, `SCENARIO_IDS`, `LESSON_CATALOG`, типы | декларативные модели уроков — библиотека ровно трёх (DOCS-03, D-54): types / bindings (фабрики узлов-рёбер) / lesson1 / lesson2 / spiral / registry (реестр) + баррел; урок = файл данных (слаг `url.ts` + запись реестра приходят вместе) |
-| `history/` | `seriesOf`, `sessionGeometryOf`, `buildLossChartData`, `linkHistoryOf`, `capLinkHistory`, типы | история обучения (UX-05/UX-06): series (серии спека) / session (геометрия сессии) / lossChart (график лосса) / linkHistory (история звена) + баррел; LINK_HISTORY_CAP — внутренняя. Построители получают спек/серии прогона явным аргументом — модульных констант урока нет (смена урока без перезагрузки, D-59) |
+| `history/` | `sessionGeometryOf`, `buildLossChartData`, типы | история обучения (UX-05): session (геометрия сессии) / lossChart (график лосса) + баррел; построители получают спек прогона явным аргументом — модульных констант урока нет (смена урока без перезагрузки, D-59). Ряды истории звена удалены вместе с звеньевым слоем (D-64 п.1): лосс-чарт питается epochLossPoints/completedEpochs/sessionGeometry |
 
 Собственные поля `window.*` для состояния не используются (D-33) — стейт
 живёт в синглтоне `run`.
@@ -44,10 +44,11 @@
 - **Урок читается из прогона**, а не из реестра: UI берёт спек через
   `useRunSlice((r) => r.scenario)`; реестр (`activateScenario`) трогает
   только `run.ts` (старт и `swapLesson`).
-- **Производные урока живут время жизни урока.** В run-слое — на инстансе
-  `TrainingRun` (`series`); в UI — в контексте таблиц урока
-  (`src/ui/scenario`: `ScenarioProvider` с ключом урока). Смена урока =
-  новый прогон = новые производные; модульных констант урока нет.
+- **Производные урока живут время жизни урока.** В UI — в контексте таблиц
+  урока (`src/ui/scenario`: `ScenarioProvider` с ключом урока). Смена
+  урока = новый прогон = новые производные; модульных констант урока нет.
+  Ряды истории звена (`series` инстанса) удалены вместе с звеньевым слоем
+  (D-64 п.1).
 
 ## DevTools
 

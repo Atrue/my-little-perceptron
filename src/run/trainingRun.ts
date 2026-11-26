@@ -6,11 +6,10 @@
  * следующую операцию ЖИВОГО движка (record:true) и кладёт StepRecord.
  */
 
-import { buildModel, SampleCursor, type ScenarioNet, type SampleTensors, type StepRecord } from '../tensor'
+import { buildModel, SampleCursor, type ScenarioNet, type StepRecord } from '../tensor'
 import { activeScenario, type ScenarioModel } from './scenario'
-import { seriesOf, type HistorySeries } from './history/series'
 import { buildStepRecord, firstOpValue, flatWeights } from './stepRecords'
-import type { Drill, EpochSummaryData, HistoryRecord, LinkSelection, Mode, RunScreen, SegmentId } from './types'
+import type { Drill, EpochSummaryData, HistoryRecord, Mode, RunScreen } from './types'
 import { isCorrect } from './verdict'
 
 type Listener = () => void
@@ -23,8 +22,6 @@ export class TrainingRun {
   /** Счётчик мутаций: веса — Float64Array, Object.is их не видит (R4 §6.2). */
   version = 0
   drill: Drill | null = null
-  /** Выбранное звено цепи (01.2-01): независимо от шага и drill. */
-  selection: LinkSelection | null = null
   mode: Mode = 'default'
   currentRecord: StepRecord | null = null
   /** Экран прогона: после последней операции эпохи — 'epoch-end' (R3). */
@@ -49,8 +46,6 @@ export class TrainingRun {
   /** Recorder-флаг (R1): onOp-колбэк курсора пишет StepRecord только в true. */
   private recording = true
   private readonly listeners = new Set<Listener>()
-  /** Ленивый кэш серий (ленивое поле — тот же инстанс, что и прогон). */
-  private seriesTable: HistorySeries | null = null
 
   /** Сэмплов в эпохе — данные спека (per-scenario). */
   get sampleCount(): number {
@@ -89,15 +84,6 @@ export class TrainingRun {
     return this.cursor
   }
 
-  /** Серии истории звена урока — производная спека прогона (04-08): живут
-   *  на инстансе, то же время жизни, что у прогона (смена урока = новый
-   *  прогон = новые серии). Лениво; ссылка стабильна — селектор
-   *  useRunSlice((r) => r.series) не зацикливается (R4). */
-  get series(): HistorySeries {
-    if (this.seriesTable === null) this.seriesTable = seriesOf(this.scenario)
-    return this.seriesTable
-  }
-
   /** Исполняет следующую операцию движка; record:true пишет StepRecord
    *  (пошаговый режим), record:false — пакетный fast-forward. Код исполнения
    *  один (cursor.advance()) — числа идентичны в обоих режимах (R3). */
@@ -131,7 +117,6 @@ export class TrainingRun {
           yhat: t.h[t.h.length - 1]!.data[0]!,
           loss: t.L!.data[0]!,
           correct: isCorrect(this.scenario.loss.kind, t.h[t.h.length - 1]!.data[0]!, cursor.y.data[0]!),
-          nodes: this.nodeValuesOf(t),
           weights: flatWeights(this.model),
         },
       ]
@@ -278,17 +263,6 @@ export class TrainingRun {
     this.emit()
   }
 
-  /** Узловые числа сэмпла по символам слоёв спека (z/h per layer). */
-  private nodeValuesOf(t: SampleTensors): Readonly<Record<string, readonly number[]>> {
-    const out: Record<string, readonly number[]> = {}
-    const syms = this.scenario.render.layerSymbols
-    for (let k = 0; k < syms.length; k++) {
-      out[syms[k]!.z] = Array.from(t.zPost[k]!.data)
-      out[syms[k]!.h] = Array.from(t.h[k]!.data)
-    }
-    return out
-  }
-
   /** Стартовая запись прогона: плоские стартовые константы (без чисел сэмпла). */
   private appendStartRecord(): void {
     this.sampleHistory = [
@@ -305,21 +279,6 @@ export class TrainingRun {
 
   closeDrill(): void {
     this.drill = null
-    this.version += 1
-    this.emit()
-  }
-
-  /** Выбор звена формулы-хребта (01.2-01); reset()/advance()/drill его
-   *  не трогают — навигация «формула ↔ схема» живёт независимо от шага. */
-  selectLink(segment: SegmentId, symbol: string): void {
-    this.selection = { segment, symbol }
-    this.version += 1
-    this.emit()
-  }
-
-  clearLink(): void {
-    if (this.selection === null) return
-    this.selection = null
     this.version += 1
     this.emit()
   }
