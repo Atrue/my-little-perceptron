@@ -1,8 +1,10 @@
 /**
  * Маршрут walkthrough из спека сети: walked-опы в порядке топологии
- * (перенос из trace.ts телом, D-34): forward 3K (matvec/add/activate на
- * слой) → loss → loss-grad → backward парами (activate-grad + affine-grad
- * от выхода ко входу) → sgd. loss-grad общий для bce/mse (D-51).
+ * (перенос из trace.ts телом, D-34): forward (matvec/add на слой;
+ * activate только для не-identity слоёв — identity проходная: шага нет,
+ * h = zPost, D-64 п.4) → loss → loss-grad → backward (activate-grad только
+ * для не-identity слоёв + affine-grad от выхода ко входу) → sgd. loss-grad
+ * общий для bce/mse (D-51). Форма: identity-уроки 3K+3, спираль 5K+3.
  */
 
 import type { LayerSpec } from '../model'
@@ -24,11 +26,14 @@ export type WalkOp =
 export function buildWalk(net: readonly LayerSpec[]): readonly WalkOp[] {
   const walk: WalkOp[] = []
   for (let k = 0; k < net.length; k++) {
-    walk.push({ kind: 'matvec', layer: k }, { kind: 'add', layer: k }, { kind: 'activate', layer: k, activation: net[k]!.activation })
+    walk.push({ kind: 'matvec', layer: k }, { kind: 'add', layer: k })
+    const activation = net[k]!.activation
+    if (activation !== 'identity') walk.push({ kind: 'activate', layer: k, activation })
   }
   walk.push({ kind: 'loss' }, { kind: 'loss-grad' })
   for (let k = net.length - 1; k >= 0; k--) {
-    walk.push({ kind: 'activate-grad', layer: k }, { kind: 'affine-grad', layer: k })
+    if (net[k]!.activation !== 'identity') walk.push({ kind: 'activate-grad', layer: k })
+    walk.push({ kind: 'affine-grad', layer: k })
   }
   walk.push({ kind: 'sgd' })
   return walk
