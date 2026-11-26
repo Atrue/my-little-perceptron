@@ -28,16 +28,20 @@ export function ResultPanel() {
 
   // спек урока прогона — из контекста таблиц (смена урока = новый спек)
   const { spec } = useScenario()
-  // ŷ — активация выхода, L — лосс-опа: индексы walked-оп выводятся из формы
-  // walk 3K+2+2K+1 (без поиска по имени операции: identity+MSE и σ+BCE —
-  // одна и та же форма walkthrough)
-  const YHAT_OP = 3 * spec.net.length - 1
-  const LOSS_OP = 3 * spec.net.length
+  // ŷ — последняя forward-опа (add у линейных уроков: выход z и есть прогноз —
+  // identity-шага в walk больше нет, D-64 п.4; sigmoid у спирали), L — лосс-опа:
+  // индексы выводятся из фаз спека (форма walk зависит от активаций)
+  let yhatOp = 0
+  let lossOp = 0
+  for (const [i, meta] of spec.ops.entries()) {
+    if (meta.phase === 'forward') yhatOp = i
+    if (meta.phase === 'loss') lossOp = i
+  }
   const columns = datasetColumns(spec)
 
   const sample = spec.samples[sampleIndex]!
-  const yhat = values[YHAT_OP]
-  const loss = values[LOSS_OP]
+  const yhat = values[yhatOp]
+  const loss = values[lossOp]
   const decided = yhat !== undefined && loss !== undefined
   const correct = decided ? isCorrect(spec.loss.kind, yhat, sample.y) : null
   const prev = lossPoints.length >= 2 ? lossPoints[lossPoints.length - 2]! : null
