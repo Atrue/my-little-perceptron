@@ -1,8 +1,9 @@
 /**
- * Урок 1 «Прямая: y = 2x + 10» (D-51/D-53, фаза 4): линейная регрессия
- * 1-1-1 — matvec + add + identity (без активации) и MSE. Данные одного
- * субъекта по образцу neuron.ts: 8 оп walkthrough (walk 3K+2+2K+1 при
- * K = 1), граф 8 узлов, звенья x → z → ŷ → L → W.
+ * Урок 1 «Прямая: y = 2x + 10» (D-51/D-53, фаза 4; 4.1 — D-64 п.4/5):
+ * линейная регрессия 1-1-1 — matvec + add (без активации, identity не
+ * порождает шагов walk) и MSE. Данные одного субъекта: 6 оп walkthrough
+ * (walk 3K+3 при identity: 2K forward + loss + loss-grad + K affine-grad +
+ * sgd; K = 1), граф 7 узлов (узла «=» нет — ŷ живёт на ребре z→ŷ).
  *
  * Константы утверждены план-ревью 2026-11-20 (Task 1): датасет 10 примеров
  * x ∈ {−4…5}, y = 2x+10 без шума; стартовые веса w1 = [[1.0]], b1 = [5.0]
@@ -14,7 +15,9 @@
 import { bB, dot, flow, inB, ten, wB } from './bindings'
 import type { RenderEdge, RenderFrame, RenderNode, RenderSegment, RenderSeries, ScenarioModel, ScenarioOpMeta } from './types'
 
-/** Метаданные 8 операций walkthrough урока 1 (формулы/нарративы RU). */
+/** Метаданные 6 операций walkthrough урока 1 (формулы/нарративы RU;
+ *  identity/identity-grad удалены из walk — D-64 п.4; loss-опа скрыта из
+ *  ленты флагом hidden — D-64 п.5). */
 const LESSON1_OPS: readonly ScenarioOpMeta[] = [
   {
     op: 'matvec',
@@ -28,14 +31,7 @@ const LESSON1_OPS: readonly ScenarioOpMeta[] = [
     layer: 1,
     phase: 'forward',
     formula: 'z = W·x + b',
-    narrative: 'Нейрон добавляет свой биас b — сдвиг, который не зависит от входа.',
-  },
-  {
-    op: 'identity',
-    layer: 1,
-    phase: 'forward',
-    formula: 'ŷ = z',
-    narrative: 'Урок прямой обходится без активации: прогноз ŷ равен взвешенной сумме z — это и есть линейная модель.',
+    narrative: 'Нейрон добавляет свой биас b — сдвиг, который не зависит от входа. Урок прямой обходится без активации: прогноз ŷ равен взвешенной сумме z.',
   },
   {
     op: 'mse',
@@ -43,6 +39,7 @@ const LESSON1_OPS: readonly ScenarioOpMeta[] = [
     phase: 'loss',
     formula: 'L = (ŷ − y)²',
     narrative: 'Квадрат ошибки (MSE, n = 1): расстояние между прогнозом ŷ и правильным ответом y. Именно это число будем уменьшать.',
+    hidden: true,
   },
   {
     op: 'mse-grad',
@@ -50,13 +47,6 @@ const LESSON1_OPS: readonly ScenarioOpMeta[] = [
     phase: 'backward',
     formula: '∂L/∂ŷ = 2(ŷ − y)',
     narrative: 'Старт backward-pass: насколько нужно сдвинуть ŷ, чтобы L уменьшился. Это производная квадрата ошибки по прогнозу.',
-  },
-  {
-    op: 'identity-grad',
-    layer: 1,
-    phase: 'backward',
-    formula: '∂L/∂z = ∂L/∂ŷ · 1',
-    narrative: 'Проходная активация не меняет градиент: локальная производная тождества равна 1, градиент течёт дальше без изменений.',
   },
   {
     op: 'affine-grad',
@@ -77,8 +67,9 @@ const LESSON1_OPS: readonly ScenarioOpMeta[] = [
 const L1_SYM = { z: 'z', h: 'ŷ', w: 'W', b: 'b' } as const
 
 /**
- * Узлы графа урока 1 (8; лосс вне графа — D-32): один вход x, веса W/b,
- * операции «·»/«+»/«=» (identity — глиф равенства: прогноз совпадает с z).
+ * Узлы графа урока 1 (7; лосс вне графа — D-32; узла «=» нет — D-64 п.4:
+ * identity-шага в walk больше нет, ŷ читает h = alias zPost): один вход x,
+ * веса W/b, операции «·»/«+».
  */
 const LESSON1_NODES: readonly RenderNode[] = [
   { id: 'x[0]', kind: 'value', role: 'const', label: 'x', col: 0, row: 3, value: inB(0), grad: inB(0), click: { drill: 'x[0]' } },
@@ -87,8 +78,7 @@ const LESSON1_NODES: readonly RenderNode[] = [
   { id: 'b[0]', kind: 'value', role: 'param', label: 'b[0]', col: 2, row: 6, value: bB(0, 0), grad: bB(0, 0), click: { drill: 'b[0]' } },
   { id: 'op:add', kind: 'op', role: 'op', label: '+', col: 3, row: 4, value: ten('zPost', 0, 0, 1), grad: ten('zPost', 0, 0), click: { segment: 'z', symbol: 'b' } },
   { id: 'z', kind: 'value', role: 'computed', label: 'z', col: 4, row: 4, value: ten('zPost', 0, 0, 1), grad: ten('zPost', 0, 0) },
-  { id: 'op:identity', kind: 'op', role: 'op', label: '=', col: 5, row: 4, value: ten('h', 0, 0, 2), grad: ten('h', 0, 0), click: { segment: 'yhat', symbol: 'ŷ' } },
-  { id: 'ŷ', kind: 'value', role: 'computed', label: 'ŷ', col: 6, row: 4, value: ten('h', 0, 0, 2), grad: ten('h', 0, 0), click: { drill: 'ŷ' } },
+  { id: 'ŷ', kind: 'value', role: 'computed', label: 'ŷ', col: 6, row: 4, value: ten('h', 0, 0, 1), grad: ten('h', 0, 0), click: { drill: 'ŷ' } },
 ]
 
 const LESSON1_EDGES: readonly RenderEdge[] = [
@@ -97,17 +87,14 @@ const LESSON1_EDGES: readonly RenderEdge[] = [
   flow('op:matvec', 'op:add'),
   flow('b[0]', 'op:add'),
   flow('op:add', 'z'),
-  flow('z', 'op:identity'),
-  flow('op:identity', 'ŷ'),
+  flow('z', 'ŷ'),
 ]
 
 const LESSON1_STEP_GROUPS: readonly (readonly string[])[] = [
   ['op:matvec'],
-  ['op:add', 'z'],
-  ['op:identity', 'ŷ'],
+  ['op:add'],
+  [], // loss-опа скрыта из ленты (D-64 п.5): шаг исполняется, подсветки нет
   ['ŷ'],
-  ['ŷ'],
-  ['op:identity', 'z', 'ŷ'],
   ['op:matvec', 'z'],
   ['W[0]', 'b[0]'],
 ]
@@ -134,16 +121,16 @@ const LESSON1_SEGMENTS: readonly RenderSegment[] = [
   {
     id: 'yhat',
     title: 'ŷ — прогноз (без активации)',
-    formula: LESSON1_OPS[2]!.formula,
+    formula: 'ŷ = z',
     symbols: ['ŷ'],
     numberSyms: ['z', 'ŷ'],
-    nodes: ['op:identity', 'ŷ'],
-    symbolNodes: { ŷ: ['op:identity', 'ŷ'] },
+    nodes: ['ŷ'],
+    symbolNodes: { ŷ: ['ŷ'] },
   },
   {
     id: 'L',
     title: 'L — лосс (MSE)',
-    formula: LESSON1_OPS[3]!.formula,
+    formula: LESSON1_OPS[2]!.formula,
     symbols: ['y', 'L'],
     numberSyms: ['ŷ', 'y', 'L'],
     nodes: ['ŷ'],
@@ -152,7 +139,7 @@ const LESSON1_SEGMENTS: readonly RenderSegment[] = [
   {
     id: 'W',
     title: 'W — обновление весов (SGD)',
-    formula: LESSON1_OPS[7]!.formula.replace('=', '←'),
+    formula: LESSON1_OPS[5]!.formula.replace('=', '←'),
     symbols: ['η', '∂L/∂W'],
     numberSyms: ['η', '∂L/∂W', 'W[0,0]'],
     nodes: ['W[0]', 'b[0]'],
