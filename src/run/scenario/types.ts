@@ -2,8 +2,10 @@
  * Типы сценария = декларативная модель (D-30; перенос из scenario.ts телом,
  * D-34): спек ScenarioModel — единственный источник топологии сети (net),
  * лосса, lr, датасета, стартовых весов, метаданных операций walkthrough
- * (формулы и нарративы RU) и рендер-меток (render: формула-строка, символы
- * слоёв, граф, звенья цепи, серии истории).
+ * (формулы и нарративы RU) и рендер-меток (render: символы слоёв, граф,
+ * рамки-нейроны). Звеньевого слоя нет — формула-хребет удалён целиком
+ * (D-64 п.1, супрессия D-26): звеньевые типы удалены; клик по узлу —
+ * только drill.
  */
 
 import type { LayerSpec, Phase } from '../../tensor'
@@ -31,15 +33,6 @@ export interface LayerSymbols {
   w: string
   /** Биас слоя (b1/b2). */
   b: string
-}
-
-/** Токен формулы-строки: интерактивный символ или статический текст. */
-export type FormulaToken = { kind: 'sym'; sym: string } | { kind: 'text'; text: string }
-
-/** Сегмент формулы-строки с фазной окраской разделителей (D-26). */
-export interface FormulaSeg {
-  phase: 'forward' | 'loss' | 'update'
-  tokens: readonly FormulaToken[]
 }
 
 /** Живое число узла графа: откуда рендер берёт значение/градиент (D-30). */
@@ -72,8 +65,8 @@ export interface RenderNode {
   value?: NodeBinding
   /** Градиент ∂L/∂· (нет — не показывается). */
   grad?: NodeBinding
-  /** Клик: drill-реф числа или выбор звена цепи (сегмент + символ). */
-  click?: { drill: string } | { segment: string; symbol: string }
+  /** Клик: drill-реф числа (панель операции; звеньевой клик удалён — D-64 п.1). */
+  click?: { drill: string }
 }
 
 /**
@@ -105,40 +98,8 @@ export interface RenderFrame {
   drill: string
 }
 
-/** Звено цепи формулы-хребта: заголовок/формула/символы + геометрия группы. */
-export interface RenderSegment {
-  id: string
-  /** Заголовок звена (RU, символ формулы первым). */
-  title: string
-  formula: string
-  /** Символы формулы-строки, выбирающие это звено. */
-  symbols: readonly string[]
-  /** Живые числа панели звена. */
-  numberSyms: readonly string[]
-  /** Узлы группы звена на графе (подсветка выбора). */
-  nodes: readonly string[]
-  /** Точечные подмножества символа внутри звена (подсветка символа). */
-  symbolNodes: Readonly<Record<string, readonly string[]>>
-}
-
-/** Откуда узловый ряд берёт числа записи истории. */
-export type SeriesNodePick =
-  | { kind: 'scalar'; field: 'y' | 'yhat' | 'loss' }
-  | { kind: 'record'; field: 'x' }
-  | { kind: 'nodes'; node: string }
-
-/** Ряды истории звена: узловые (запись/узлы спека) и весовые (плоский срез). */
-export interface RenderSeries {
-  node: Readonly<Record<string, { labels: readonly string[]; pick: SeriesNodePick }>>
-  weight: Readonly<Record<string, { labels: readonly string[]; from: number; to: number }>>
-  /** Символ звена по умолчанию (выбор без символа). */
-  defaultSymbol: Readonly<Record<string, string>>
-}
-
 /** Рендер-метки сценария (D-30): «часть полей вычисляется рендером». */
 export interface ScenarioRender {
-  /** Формула-строка: последовательность сегментов с интерактивными символами. */
-  formula: readonly FormulaSeg[]
   /** Символы слоёв по индексу слоя (топология → подписи). */
   layerSymbols: readonly LayerSymbols[]
   /** Узлы вычислительного графа (топология + живые числа). */
@@ -147,12 +108,8 @@ export interface ScenarioRender {
   edges: readonly RenderEdge[]
   /** Группы узлов ленты шагов (по индексу walked-опы). */
   stepGroups: readonly (readonly string[])[]
-  /** Звенья цепи формулы-хребта. */
-  segments: readonly RenderSegment[]
   /** Рамки-нейроны (2.1-03): контейнеры звеньев с коллапсом. */
   frames: readonly RenderFrame[]
-  /** Ряды истории звена. */
-  series: RenderSeries
 }
 
 export interface ScenarioModel {
