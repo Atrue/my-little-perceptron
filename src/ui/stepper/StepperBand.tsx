@@ -57,7 +57,7 @@ export function StepperBand() {
     const band = bandRef.current
     if (band === null || epochDone) return
     const active = band.querySelector(`.step-pill[data-step="${String(stepInSample)}"]`)
-    if (active === undefined) return
+    if (active === null) return
     const reduce = window.matchMedia('(prefers-reduced-motion: reduce)').matches
     active.scrollIntoView({ block: 'nearest', inline: 'center', behavior: reduce ? 'auto' : 'smooth' })
   }, [stepInSample, epochDone])
@@ -71,7 +71,7 @@ export function StepperBand() {
     const band = bandRef.current
     if (halo === null || band === null) return
     const active = epochDone ? undefined : band.querySelector(`.step-pill[data-step="${String(stepInSample)}"]`)
-    if (active === undefined || !(active instanceof HTMLElement)) {
+    if (active === null || !(active instanceof HTMLElement)) {
       halo.style.opacity = '0'
       return
     }

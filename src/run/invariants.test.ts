@@ -168,9 +168,9 @@ describe('per-op сверка с контрольными константами
     const cursor = batchTo(0).cursor
     const steps = [etalonStep('matvec'), etalonStep('add'), etalonStep('mse')]
     const readouts: ((c: SampleCursor) => TensorValues)[] = [
-      (c) => c.tensors.zPre[0]!.data,
-      (c) => c.tensors.zPost[0]!.data,
-      (c) => c.tensors.L!.data,
+      (c) => Array.from(c.tensors.zPre[0]!.data),
+      (c) => Array.from(c.tensors.zPost[0]!.data),
+      (c) => Array.from(c.tensors.L!.data),
     ]
     for (let k = 0; k < 3; k++) {
       cursor.advance()
