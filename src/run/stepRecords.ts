@@ -23,7 +23,11 @@ function stepProv(opIndex: number, spec: ScenarioModel): string {
  *  walk зависит от активаций (identity-слой не порождает activate-шагов,
  *  D-64 п.4). Нет такого шага — ошибка: спек и walk разъехались. */
 function stepIndexOf(walk: SampleCursor['walk'], kind: WalkOp['kind'], layer?: number): number {
-  const idx = walk.findIndex((s) => s.kind === kind && (layer === undefined || s.layer === layer))
+  const idx = walk.findIndex((s) => {
+    if (s.kind !== kind) return false
+    if (layer === undefined || !('layer' in s)) return true
+    return s.layer === layer
+  })
   if (idx < 0) {
     throw new Error(`stepIndexOf: в walk нет шага ${kind}${layer === undefined ? '' : ` слоя ${String(layer)}`}`)
   }
