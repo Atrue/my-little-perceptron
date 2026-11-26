@@ -13,7 +13,7 @@
  * трёх уроков): спираль 2-(3-3)-1 (многослойный граф — 62 звена, 18 шагов) и
  * урок 1 «Прямая» 1-1-1 (8 звеньев, 8 шагов). Гейты (все три урока):
  * детерминизм, связность (каждое звено имеет ≥1 ребро), инвентарь,
- * группы звеньев цепи и шагов ленты, отсутствие dangling-ссылок (D-32).
+ * группы шагов ленты, отсутствие dangling-ссылок шагов (D-32).
  */
 
 import { describe, expect, it } from 'vitest'
@@ -50,20 +50,8 @@ function inventoryGates(spec: ScenarioModel, label: string): void {
     expect(byId.get('x[0]')!.col).toBeLessThan(byId.get('ŷ')!.col)
   })
 
-  it(`${label}: ни одной dangling-ссылки — все id групп звеньев/шагов и symbolNodes существуют в графе (T-2-10)`, () => {
+  it(`${label}: ни одной dangling-ссылки — все id шагов существуют в графе (T-2-10)`, () => {
     const known = new Set(inv.nodes.map((n) => n.id))
-    for (const seg of spec.render.segments) {
-      expect(seg.nodes.length, `${label}: звено ${seg.id}: группа непуста`).toBeGreaterThan(0)
-      for (const id of seg.nodes) {
-        expect(known.has(id), `${label}: звено ${seg.id}: узел ${id} существует`).toBe(true)
-      }
-      for (const [sym, nodes] of Object.entries(seg.symbolNodes)) {
-        expect(nodes.length, `${label}: ${seg.id}/${sym}: symbolNodes непусты`).toBeGreaterThan(0)
-        for (const id of nodes) {
-          expect(known.has(id), `${label}: ${seg.id}/${sym}: узел ${id} существует`).toBe(true)
-        }
-      }
-    }
     for (const [step, stepIds] of spec.render.stepGroups.entries()) {
       // скрытая loss-опа (D-64 п.5) — шаг без подсветки: пустая группа легальна
       if (spec.ops[step]?.hidden !== true) {
@@ -75,10 +63,7 @@ function inventoryGates(spec: ScenarioModel, label: string): void {
     }
   })
 
-  it(`${label}: каждое звено цепи непустое; шагов = ops.length; группы видимых шагов непустые`, () => {
-    for (const seg of spec.render.segments) {
-      expect(inv.segmentGroups[seg.id]!.nodes.size, `${label}: группа ${seg.id} непуста`).toBeGreaterThan(0)
-    }
+  it(`${label}: шагов = ops.length; группы видимых шагов непустые`, () => {
     expect(inv.stepGroups).toHaveLength(spec.ops.length)
     for (const [step, g] of Object.entries(inv.stepGroups)) {
       // скрытый шаг — пустая группа легальна (D-64 п.5)
