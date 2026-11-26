@@ -3,7 +3,9 @@
  * 2-(3-3)-1 — два скрытых tanh-слоя по 3 нейрона, выход sigmoid+BCE. Данные
  * одного субъекта по образцу xor.ts (многослойный образец: граф циклами по
  * слоям, буквальные стартовые веса): 18 оп walkthrough (walk 3K+2+2K+1 при
- * K = 3), граф 62 узла, 9 звеньев цепи x → z1 → a1 → z2 → a2 → z3 → ŷ → L → W.
+ * K = 3), граф 62 узла. Звеньевого слоя нет — формула-хребет удалён целиком
+ * (D-64 п.1, супрессия D-26): сегменты/серии/формула-строка и звеньевые
+ * клики удалены, drill-клики узлов сохранены.
  *
  * Константы утверждены план-ревью 2026-11-20 + checkpoint 04-01 Task 1
  * «г» (approve-research-defaults 2026-11-23): датасет — TF-формула спирали с
@@ -16,7 +18,7 @@
  */
 
 import { bB, dot, flow, inB, ten, wB } from './bindings'
-import type { RenderEdge, RenderFrame, RenderNode, RenderSegment, RenderSeries, ScenarioModel, ScenarioOpMeta } from './types'
+import type { RenderEdge, RenderFrame, RenderNode, ScenarioModel, ScenarioOpMeta } from './types'
 
 /**
  * Seed-генератор mulberry32 (стандартная реализация, ~10 строк): data-fixture,
@@ -280,7 +282,6 @@ const SPIRAL_NODES: readonly RenderNode[] = [
       row: base,
       value: dot(0, j, 0),
       grad: ten('zPost', 0, j),
-      click: { segment: 'z1', symbol: 'W1' },
     },
     {
       id: B1_IDS[j]!,
@@ -302,7 +303,6 @@ const SPIRAL_NODES: readonly RenderNode[] = [
       row: base,
       value: ten('zPost', 0, j, 1),
       grad: ten('zPost', 0, j),
-      click: { segment: 'z1', symbol: 'b1' },
     },
     { id: `z1[${String(j)}]`, kind: 'value', role: 'computed', label: `z1[${String(j)}]`, col: 4, row: base, value: ten('zPost', 0, j, 1), grad: ten('zPost', 0, j) },
     {
@@ -314,7 +314,6 @@ const SPIRAL_NODES: readonly RenderNode[] = [
       row: base,
       value: ten('h', 0, j, 2),
       grad: ten('h', 0, j),
-      click: { segment: 'a1', symbol: 'tanh1' },
     },
     { id: `a1[${String(j)}]`, kind: 'value', role: 'computed', label: `a1[${String(j)}]`, col: 6, row: base, value: ten('h', 0, j, 2), grad: ten('h', 0, j), click: { drill: `a1[${String(j)}]` } },
   ]),
@@ -339,7 +338,6 @@ const SPIRAL_NODES: readonly RenderNode[] = [
       row: base + 1,
       value: dot(1, j, 3),
       grad: ten('zPost', 1, j),
-      click: { segment: 'z2', symbol: 'W2' },
     },
     {
       id: B2_IDS[j]!,
@@ -361,7 +359,6 @@ const SPIRAL_NODES: readonly RenderNode[] = [
       row: base + 1,
       value: ten('zPost', 1, j, 4),
       grad: ten('zPost', 1, j),
-      click: { segment: 'z2', symbol: 'b2' },
     },
     { id: `z2[${String(j)}]`, kind: 'value', role: 'computed', label: `z2[${String(j)}]`, col: 10, row: base + 1, value: ten('zPost', 1, j, 4), grad: ten('zPost', 1, j) },
     {
@@ -373,7 +370,6 @@ const SPIRAL_NODES: readonly RenderNode[] = [
       row: base + 1,
       value: ten('h', 1, j, 5),
       grad: ten('h', 1, j),
-      click: { segment: 'a2', symbol: 'tanh2' },
     },
     { id: `a2[${String(j)}]`, kind: 'value', role: 'computed', label: `a2[${String(j)}]`, col: 12, row: base + 1, value: ten('h', 1, j, 5), grad: ten('h', 1, j), click: { drill: `a2[${String(j)}]` } },
   ]),
@@ -388,11 +384,11 @@ const SPIRAL_NODES: readonly RenderNode[] = [
     grad: wB(2, m),
     click: { drill: id },
   })),
-  { id: 'op:matvec3', kind: 'op', role: 'op', label: '·', col: 14, row: 5, value: dot(2, 0, 6), grad: ten('zPost', 2, 0), click: { segment: 'z3', symbol: 'W3' } },
+  { id: 'op:matvec3', kind: 'op', role: 'op', label: '·', col: 14, row: 5, value: dot(2, 0, 6), grad: ten('zPost', 2, 0) },
   { id: 'b3[0]', kind: 'value', role: 'param', label: 'b3[0]', col: 14, row: 7, value: bB(2, 0), grad: bB(2, 0), click: { drill: 'b3[0]' } },
-  { id: 'op:add3', kind: 'op', role: 'op', label: '+', col: 15, row: 5, value: ten('zPost', 2, 0, 7), grad: ten('zPost', 2, 0), click: { segment: 'z3', symbol: 'b3' } },
+  { id: 'op:add3', kind: 'op', role: 'op', label: '+', col: 15, row: 5, value: ten('zPost', 2, 0, 7), grad: ten('zPost', 2, 0) },
   { id: 'z3', kind: 'value', role: 'computed', label: 'z3', col: 16, row: 5, value: ten('zPost', 2, 0, 7), grad: ten('zPost', 2, 0) },
-  { id: 'op:sigmoid', kind: 'op', role: 'op', label: 'σ', col: 17, row: 5, value: ten('h', 2, 0, 8), grad: ten('h', 2, 0), click: { segment: 'yhat', symbol: 'σ' } },
+  { id: 'op:sigmoid', kind: 'op', role: 'op', label: 'σ', col: 17, row: 5, value: ten('h', 2, 0, 8), grad: ten('h', 2, 0) },
   { id: 'ŷ', kind: 'value', role: 'computed', label: 'ŷ', col: 18, row: 5, value: ten('h', 2, 0, 8), grad: ten('h', 2, 0), click: { drill: 'ŷ' } },
 ]
 
@@ -450,100 +446,6 @@ const SPIRAL_STEP_GROUPS: readonly (readonly string[])[] = [
   ['op:matvec1[0]', 'op:matvec1[1]', 'op:matvec1[2]', 'z1[0]', 'z1[1]', 'z1[2]'],
   [...ALL_PARAMS],
 ]
-const Z1_NODES = [...W1_IDS, ...B1_IDS, 'op:matvec1[0]', 'op:matvec1[1]', 'op:matvec1[2]', 'op:add1[0]', 'op:add1[1]', 'op:add1[2]', 'z1[0]', 'z1[1]', 'z1[2]'] as const
-const A1_NODES = ['op:tanh1[0]', 'op:tanh1[1]', 'op:tanh1[2]', 'a1[0]', 'a1[1]', 'a1[2]'] as const
-const Z2_NODES = [...W2_IDS, ...B2_IDS, 'op:matvec2[0]', 'op:matvec2[1]', 'op:matvec2[2]', 'op:add2[0]', 'op:add2[1]', 'op:add2[2]', 'z2[0]', 'z2[1]', 'z2[2]'] as const
-const A2_NODES = ['op:tanh2[0]', 'op:tanh2[1]', 'op:tanh2[2]', 'a2[0]', 'a2[1]', 'a2[2]'] as const
-const Z3_NODES = [...W3_IDS, 'b3[0]', 'op:matvec3', 'op:add3', 'z3'] as const
-
-/**
- * Звенья цепи спирали: x → z1 → a1 → z2 → a2 → z3 → ŷ → L → W. Символы
- * активаций в формуле-строке — tanh1/tanh2 (SubscriptText рендерит индекс):
- * два tanh-звена различимы кликом (символ → ровно одно звено).
- */
-const SPIRAL_SEGMENTS: readonly RenderSegment[] = [
-  {
-    id: 'x',
-    title: 'x — вход примера',
-    formula: 'x = (x1, x2)',
-    symbols: ['x'],
-    numberSyms: ['x'],
-    nodes: ['x[0]', 'x[1]'],
-    symbolNodes: { x: ['x[0]', 'x[1]'] },
-  },
-  {
-    id: 'z1',
-    title: 'z1 — взвешенная сумма первого скрытого слоя',
-    formula: `${SPIRAL_OPS[0]!.formula} + b1`,
-    symbols: ['W1', 'b1'],
-    numberSyms: ['W1', 'b1', 'z1'],
-    nodes: [...Z1_NODES],
-    symbolNodes: { W1: [...W1_IDS], b1: [...B1_IDS] },
-  },
-  {
-    id: 'a1',
-    title: 'a1 — активация tanh первого слоя',
-    formula: SPIRAL_OPS[2]!.formula,
-    symbols: ['tanh1'],
-    numberSyms: ['z1', 'a1'],
-    nodes: [...A1_NODES],
-    symbolNodes: { tanh1: [...A1_NODES] },
-  },
-  {
-    id: 'z2',
-    title: 'z2 — взвешенная сумма второго скрытого слоя',
-    formula: `${SPIRAL_OPS[3]!.formula} + b2`,
-    symbols: ['W2', 'b2'],
-    numberSyms: ['W2', 'b2', 'z2'],
-    nodes: [...Z2_NODES],
-    symbolNodes: { W2: [...W2_IDS], b2: [...B2_IDS] },
-  },
-  {
-    id: 'a2',
-    title: 'a2 — активация tanh второго слоя',
-    formula: SPIRAL_OPS[5]!.formula,
-    symbols: ['tanh2'],
-    numberSyms: ['z2', 'a2'],
-    nodes: [...A2_NODES],
-    symbolNodes: { tanh2: [...A2_NODES] },
-  },
-  {
-    id: 'z3',
-    title: 'z3 — взвешенная сумма выхода',
-    formula: `${SPIRAL_OPS[6]!.formula} + b3`,
-    symbols: ['W3', 'b3'],
-    numberSyms: ['W3', 'b3', 'z3'],
-    nodes: [...Z3_NODES],
-    symbolNodes: { W3: [...W3_IDS], b3: ['b3[0]'] },
-  },
-  {
-    id: 'yhat',
-    title: 'ŷ — прогноз (σ)',
-    formula: SPIRAL_OPS[8]!.formula,
-    symbols: ['σ', 'ŷ'],
-    numberSyms: ['z3', 'ŷ'],
-    nodes: ['op:sigmoid', 'ŷ'],
-    symbolNodes: { σ: ['op:sigmoid', 'ŷ'], ŷ: ['ŷ'] },
-  },
-  {
-    id: 'L',
-    title: 'L — лосс (binary cross-entropy)',
-    formula: SPIRAL_OPS[9]!.formula,
-    symbols: ['y', 'L'],
-    numberSyms: ['ŷ', 'y', 'L'],
-    nodes: ['ŷ'],
-    symbolNodes: {},
-  },
-  {
-    id: 'W',
-    title: 'W — обновление весов (SGD)',
-    formula: SPIRAL_OPS[17]!.formula.replace('=', '←'),
-    symbols: ['η', '∂L/∂W'],
-    numberSyms: ['η', '∂L/∂W3', 'W3[0,0]'],
-    nodes: [...ALL_PARAMS],
-    symbolNodes: { η: [...ALL_PARAMS], '∂L/∂W': [...ALL_PARAMS] },
-  },
-]
 
 /**
  * Рамки-нейроны спирали (2.1-03, семантика ревью UAT 2026-11-17): 3 + 3
@@ -575,33 +477,6 @@ const SPIRAL_FRAMES: readonly RenderFrame[] = [
   },
 ]
 
-/** Ряды истории звена спирали: узловые поля SampleRecord + плоские срезы весов. */
-const SPIRAL_SERIES: RenderSeries = {
-  node: {
-    x: { labels: ['x₁', 'x₂'], pick: { kind: 'record', field: 'x' } },
-    y: { labels: ['y'], pick: { kind: 'scalar', field: 'y' } },
-    z1: { labels: ['z1[0]', 'z1[1]', 'z1[2]'], pick: { kind: 'nodes', node: 'z1' } },
-    a1: { labels: ['a1[0]', 'a1[1]', 'a1[2]'], pick: { kind: 'nodes', node: 'a1' } },
-    tanh1: { labels: ['a1[0]', 'a1[1]', 'a1[2]'], pick: { kind: 'nodes', node: 'a1' } },
-    z2: { labels: ['z2[0]', 'z2[1]', 'z2[2]'], pick: { kind: 'nodes', node: 'z2' } },
-    a2: { labels: ['a2[0]', 'a2[1]', 'a2[2]'], pick: { kind: 'nodes', node: 'a2' } },
-    tanh2: { labels: ['a2[0]', 'a2[1]', 'a2[2]'], pick: { kind: 'nodes', node: 'a2' } },
-    z3: { labels: ['z3[0]'], pick: { kind: 'nodes', node: 'z3' } },
-    σ: { labels: ['ŷ'], pick: { kind: 'scalar', field: 'yhat' } },
-    ŷ: { labels: ['ŷ'], pick: { kind: 'scalar', field: 'yhat' } },
-    L: { labels: ['L'], pick: { kind: 'scalar', field: 'loss' } },
-  },
-  weight: {
-    W1: { labels: ['W1[0,0]', 'W1[0,1]', 'W1[1,0]', 'W1[1,1]', 'W1[2,0]', 'W1[2,1]'], from: 0, to: 6 },
-    b1: { labels: ['b1[0]', 'b1[1]', 'b1[2]'], from: 6, to: 9 },
-    W2: { labels: ['W2[0,0]', 'W2[0,1]', 'W2[0,2]', 'W2[1,0]', 'W2[1,1]', 'W2[1,2]', 'W2[2,0]', 'W2[2,1]', 'W2[2,2]'], from: 9, to: 18 },
-    b2: { labels: ['b2[0]', 'b2[1]', 'b2[2]'], from: 18, to: 21 },
-    W3: { labels: ['W3[0,0]', 'W3[0,1]', 'W3[0,2]'], from: 21, to: 24 },
-    b3: { labels: ['b3[0]'], from: 24, to: 25 },
-  },
-  defaultSymbol: { x: 'x', z1: 'W1', a1: 'a1', z2: 'W2', a2: 'a2', z3: 'W3', yhat: 'ŷ', L: 'L', W: '∂L/∂W' },
-}
-
 /**
  * Урок 3 (D-52/D-53, константы апрува 04-01 Task 1 «г»): спираль двух
  * классов, сеть 2-(3-3)-1 tanh/tanh/sigmoid + BCE, lr = 0.3, стартовые веса
@@ -625,59 +500,6 @@ export const SPIRAL_SCENARIO: ScenarioModel = {
   startWeights: SPIRAL_START_WEIGHTS,
   ops: SPIRAL_OPS,
   render: {
-    formula: [
-      {
-        phase: 'forward',
-        tokens: [
-          { kind: 'sym', sym: 'ŷ' },
-          { kind: 'text', text: ' = ' },
-          { kind: 'sym', sym: 'σ' },
-          { kind: 'text', text: '(' },
-          { kind: 'sym', sym: 'W3' },
-          { kind: 'text', text: '·' },
-          { kind: 'sym', sym: 'tanh2' },
-          { kind: 'text', text: '(' },
-          { kind: 'sym', sym: 'W2' },
-          { kind: 'text', text: '·' },
-          { kind: 'sym', sym: 'tanh1' },
-          { kind: 'text', text: '(' },
-          { kind: 'sym', sym: 'W1' },
-          { kind: 'text', text: '·' },
-          { kind: 'sym', sym: 'x' },
-          { kind: 'text', text: ' + ' },
-          { kind: 'sym', sym: 'b1' },
-          { kind: 'text', text: ') + ' },
-          { kind: 'sym', sym: 'b2' },
-          { kind: 'text', text: ') + ' },
-          { kind: 'sym', sym: 'b3' },
-          { kind: 'text', text: ')' },
-        ],
-      },
-      {
-        phase: 'loss',
-        tokens: [
-          { kind: 'sym', sym: 'L' },
-          { kind: 'text', text: ' = −[' },
-          { kind: 'sym', sym: 'y' },
-          { kind: 'text', text: '·ln ' },
-          { kind: 'sym', sym: 'ŷ' },
-          { kind: 'text', text: ' + (1−' },
-          { kind: 'sym', sym: 'y' },
-          { kind: 'text', text: ')·ln(1−' },
-          { kind: 'sym', sym: 'ŷ' },
-          { kind: 'text', text: ')]' },
-        ],
-      },
-      {
-        phase: 'update',
-        tokens: [
-          { kind: 'text', text: 'W ← W − ' },
-          { kind: 'sym', sym: 'η' },
-          { kind: 'text', text: '·' },
-          { kind: 'sym', sym: '∂L/∂W' },
-        ],
-      },
-    ],
     layerSymbols: [
       { z: 'z1', h: 'a1', w: 'W1', b: 'b1' },
       { z: 'z2', h: 'a2', w: 'W2', b: 'b2' },
@@ -686,9 +508,7 @@ export const SPIRAL_SCENARIO: ScenarioModel = {
     nodes: SPIRAL_NODES,
     edges: SPIRAL_EDGES,
     stepGroups: SPIRAL_STEP_GROUPS,
-    segments: SPIRAL_SEGMENTS,
     frames: SPIRAL_FRAMES,
-    series: SPIRAL_SERIES,
   },
 }
 

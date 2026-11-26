@@ -13,7 +13,7 @@
  */
 
 import { bB, dot, flow, inB, ten, wB } from './bindings'
-import type { RenderEdge, RenderFrame, RenderNode, RenderSegment, RenderSeries, ScenarioModel, ScenarioOpMeta } from './types'
+import type { RenderEdge, RenderFrame, RenderNode, ScenarioModel, ScenarioOpMeta } from './types'
 
 /** Метаданные 6 операций walkthrough урока 1 (формулы/нарративы RU;
  *  identity/identity-grad удалены из walk — D-64 п.4; loss-опа скрыта из
@@ -74,9 +74,9 @@ const L1_SYM = { z: 'z', h: 'ŷ', w: 'W', b: 'b' } as const
 const LESSON1_NODES: readonly RenderNode[] = [
   { id: 'x[0]', kind: 'value', role: 'const', label: 'x', col: 0, row: 3, value: inB(0), grad: inB(0), click: { drill: 'x[0]' } },
   { id: 'W[0]', kind: 'value', role: 'param', label: 'W[0,0]', col: 1, row: 2, value: wB(0, 0), grad: wB(0, 0), click: { drill: 'W[0]' } },
-  { id: 'op:matvec', kind: 'op', role: 'op', label: '·', col: 2, row: 4, value: dot(0, 0, 0), grad: ten('zPost', 0, 0), click: { segment: 'z', symbol: 'W' } },
+  { id: 'op:matvec', kind: 'op', role: 'op', label: '·', col: 2, row: 4, value: dot(0, 0, 0), grad: ten('zPost', 0, 0) },
   { id: 'b[0]', kind: 'value', role: 'param', label: 'b[0]', col: 2, row: 6, value: bB(0, 0), grad: bB(0, 0), click: { drill: 'b[0]' } },
-  { id: 'op:add', kind: 'op', role: 'op', label: '+', col: 3, row: 4, value: ten('zPost', 0, 0, 1), grad: ten('zPost', 0, 0), click: { segment: 'z', symbol: 'b' } },
+  { id: 'op:add', kind: 'op', role: 'op', label: '+', col: 3, row: 4, value: ten('zPost', 0, 0, 1), grad: ten('zPost', 0, 0) },
   { id: 'z', kind: 'value', role: 'computed', label: 'z', col: 4, row: 4, value: ten('zPost', 0, 0, 1), grad: ten('zPost', 0, 0) },
   { id: 'ŷ', kind: 'value', role: 'computed', label: 'ŷ', col: 6, row: 4, value: ten('h', 0, 0, 1), grad: ten('h', 0, 0), click: { drill: 'ŷ' } },
 ]
@@ -99,54 +99,6 @@ const LESSON1_STEP_GROUPS: readonly (readonly string[])[] = [
   ['W[0]', 'b[0]'],
 ]
 
-const LESSON1_SEGMENTS: readonly RenderSegment[] = [
-  {
-    id: 'x',
-    title: 'x — вход примера',
-    formula: 'x = (x)',
-    symbols: ['x'],
-    numberSyms: ['x'],
-    nodes: ['x[0]'],
-    symbolNodes: { x: ['x[0]'] },
-  },
-  {
-    id: 'z',
-    title: 'z — взвешенная сумма нейрона',
-    formula: LESSON1_OPS[1]!.formula,
-    symbols: ['W', 'b'],
-    numberSyms: ['W', 'b', 'z'],
-    nodes: ['W[0]', 'b[0]', 'op:matvec', 'op:add', 'z'],
-    symbolNodes: { W: ['W[0]'], b: ['b[0]'] },
-  },
-  {
-    id: 'yhat',
-    title: 'ŷ — прогноз (без активации)',
-    formula: 'ŷ = z',
-    symbols: ['ŷ'],
-    numberSyms: ['z', 'ŷ'],
-    nodes: ['ŷ'],
-    symbolNodes: { ŷ: ['ŷ'] },
-  },
-  {
-    id: 'L',
-    title: 'L — лосс (MSE)',
-    formula: LESSON1_OPS[2]!.formula,
-    symbols: ['y', 'L'],
-    numberSyms: ['ŷ', 'y', 'L'],
-    nodes: ['ŷ'],
-    symbolNodes: {},
-  },
-  {
-    id: 'W',
-    title: 'W — обновление весов (SGD)',
-    formula: LESSON1_OPS[5]!.formula.replace('=', '←'),
-    symbols: ['η', '∂L/∂W'],
-    numberSyms: ['η', '∂L/∂W', 'W[0,0]'],
-    nodes: ['W[0]', 'b[0]'],
-    symbolNodes: { η: ['W[0]', 'b[0]'], '∂L/∂W': ['W[0]', 'b[0]'] },
-  },
-]
-
 /**
  * Рамка-нейрон урока 1 (2.1-03, семантика ревью UAT 2026-11-17): охватывает
  * параметры (W, b) и операции взвешенной суммы («·», «+»); z, «=», ŷ —
@@ -161,20 +113,6 @@ const LESSON1_FRAMES: readonly RenderFrame[] = [
     drill: 'z',
   },
 ]
-
-const LESSON1_SERIES: RenderSeries = {
-  node: {
-    x: { labels: ['x'], pick: { kind: 'record', field: 'x' } },
-    y: { labels: ['y'], pick: { kind: 'scalar', field: 'y' } },
-    z: { labels: ['z[0]'], pick: { kind: 'nodes', node: 'z' } },
-    ŷ: { labels: ['ŷ'], pick: { kind: 'scalar', field: 'yhat' } },
-    L: { labels: ['L'], pick: { kind: 'scalar', field: 'loss' } },
-  },
-  weight: {
-    W: { labels: ['W[0,0]', 'b[0]'], from: 0, to: 1 },
-  },
-  defaultSymbol: { x: 'x', z: 'W', yhat: 'ŷ', L: 'L', W: '∂L/∂W' },
-}
 
 /**
  * Урок 1 (D-51/D-53, константы план-ревью 2026-11-20): прямая y = 2x + 10,
@@ -198,46 +136,10 @@ export const LESSON1_SCENARIO: ScenarioModel = {
   },
   ops: LESSON1_OPS,
   render: {
-    formula: [
-      {
-        phase: 'forward',
-        tokens: [
-          { kind: 'sym', sym: 'ŷ' },
-          { kind: 'text', text: ' = ' },
-          { kind: 'sym', sym: 'W' },
-          { kind: 'text', text: '·' },
-          { kind: 'sym', sym: 'x' },
-          { kind: 'text', text: ' + ' },
-          { kind: 'sym', sym: 'b' },
-        ],
-      },
-      {
-        phase: 'loss',
-        tokens: [
-          { kind: 'sym', sym: 'L' },
-          { kind: 'text', text: ' = (' },
-          { kind: 'sym', sym: 'ŷ' },
-          { kind: 'text', text: ' − ' },
-          { kind: 'sym', sym: 'y' },
-          { kind: 'text', text: ')²' },
-        ],
-      },
-      {
-        phase: 'update',
-        tokens: [
-          { kind: 'text', text: 'W ← W − ' },
-          { kind: 'sym', sym: 'η' },
-          { kind: 'text', text: '·' },
-          { kind: 'sym', sym: '∂L/∂W' },
-        ],
-      },
-    ],
     layerSymbols: [L1_SYM],
     nodes: LESSON1_NODES,
     edges: LESSON1_EDGES,
     stepGroups: LESSON1_STEP_GROUPS,
-    segments: LESSON1_SEGMENTS,
     frames: LESSON1_FRAMES,
-    series: LESSON1_SERIES,
   },
 }
