@@ -14,7 +14,7 @@ import { describe, expect, it } from 'vitest'
  * стиля — structure.test.ts; сам он по контракту D-34 не редактируется):
  *   S1: src/ui и src/run/history (не-тесты) не вызывает activeScenario() —
  *       урок UI читает из прогона (useRunSlice) или из контекста таблиц
- *       урока (useScenario); построители истории получают спек/серии прогона
+ *       урока (useScenario); построители истории получают спек прогона
  *       явным аргументом. Слой истории входит в S1 потому же, что и в S2:
  *       S2 ловит лишь вызов строителя БЕЗ аргумента — модульная таблица
  *       history с явным activeScenario() ускользнула бы от S2 (must_have
@@ -50,17 +50,15 @@ const RUN_SOURCES = listSources(join(SRC_DIR, 'run'))
 /** Слои без реестра (S1): UI и история урока — урок приходит спеком прогона. */
 const REGISTRY_FREE_SOURCES = [...UI_SOURCES, ...HISTORY_SOURCES]
 
-/** Строители производных урока — вызываются только с явным спеком/таблицами. */
+/** Строители производных урока — вызываются только с явным спеком/таблицами.
+ *  Звеньевых строителей в списке нет — они удалены (D-64 п.1). */
 const TABLE_BUILDERS = [
   'buildScenarioTables',
   'buildGraph',
   'buildInventory',
-  'chainGeometryOf',
-  'chainOf',
   'frameGeometry',
   'frameOfNode',
   'graphBounds',
-  'seriesOf',
 ]
 
 /** S1: вызов реестра (включая комментарии — см. шапку). */
@@ -97,9 +95,17 @@ describe('СЦЕНАРИЙ-ГЕЙТ: UI без реестра и модульн�
     ).toEqual([])
   })
 
-  it('сканер смотрит реальные файлы: слои без реестра непусты, тесты исключены', () => {
+  it('сканер смотрит реальные файлы: слои без реестра непусты, тесты исключены, мёртвых модулей истории нет', () => {
     expect(REGISTRY_FREE_SOURCES.length).toBeGreaterThan(10)
-    expect(HISTORY_SOURCES.some((f) => f.endsWith(join('run', 'history', 'series.ts'))), 'src/run/history в области S1').toBe(true)
+    // ряды истории звена удалены (D-64 п.1): модулей series/linkHistory в
+    // src/run/history больше нет — гейт ОТСУТСТВИЯ (инверсия гейта 04-08)
+    expect(
+      HISTORY_SOURCES.some(
+        (f) => f.endsWith(join('run', 'history', 'series.ts')) || f.endsWith(join('run', 'history', 'linkHistory.ts')),
+      ),
+      'мёртвых звеньевых модулей истории нет (D-64 п.1)',
+    ).toBe(false)
+    expect(HISTORY_SOURCES.length).toBeGreaterThan(0)
     expect(REGISTRY_FREE_SOURCES.every((f) => !TEST_FILE.test(f)), 'тестовые файлы вне сканирования').toBe(true)
     expect(RUN_SOURCES.length).toBeGreaterThan(HISTORY_SOURCES.length)
   })
@@ -121,19 +127,19 @@ describe('СЦЕНАРИЙ-ГЕЙТ: UI без реестра и модульн�
       'a.ts: S1 — вызов activeScenario()',
     ])
     // S1 — модульная таблица history с ЯВНЫМ activeScenario(): S2 её не
-    // видит (у строителя есть аргумент), ловит S1
-    expect(violationsOf('a.ts', 'export const SERIES = seriesOf(activeScenario())\n')).toEqual([
+    // видит (строитель вне списка TABLE_BUILDERS), ловит S1
+    expect(violationsOf('a.ts', 'export const GEOMETRY = sessionGeometryOf(activeScenario())\n')).toEqual([
       'a.ts: S1 — вызов activeScenario()',
     ])
     // S2 — модульная таблица: строители плана и 04-08, с типом и без, экспорт
     expect(violationsOf('a.ts', 'const INVENTORY = buildInventory()\n')).toEqual(['a.ts: S2 — модульная таблица без спека'])
-    expect(violationsOf('a.ts', 'export const SERIES: HistorySeries = seriesOf()\n')).toEqual([
+    expect(violationsOf('a.ts', 'export const INVENTORY: GraphInventory = buildInventory()\n')).toEqual([
       'a.ts: S2 — модульная таблица без спека',
     ])
     expect(violationsOf('a.ts', 'const FRAMES: readonly FrameBox[] = frameGeometry()\n')).toEqual([
       'a.ts: S2 — модульная таблица без спека',
     ])
-    expect(violationsOf('a.ts', 'const WEIGHT_ROWS: readonly string[] = seriesOf().weightRows\n')).toEqual([
+    expect(violationsOf('a.ts', 'const BOUNDS: { readonly w: number; readonly h: number } = graphBounds()\n')).toEqual([
       'a.ts: S2 — модульная таблица без спека',
     ])
     expect(violationsOf('a.ts', 'const T = buildScenarioTables()\n')).toEqual(['a.ts: S2 — модульная таблица без спека'])
@@ -148,8 +154,8 @@ describe('СЦЕНАРИЙ-ГЕЙТ: UI без реестра и модульн�
     // уровне модуля), статические коллекции, локальные вызовы внутри функций
     const legal = [
       'const tables = buildScenarioTables(spec)',
-      'export const SEGMENTS: readonly ChainSegment[] = chainOf(spec).segments',
-      '  const local = chainOf(spec)',
+      'export const FRAMES: readonly FrameBox[] = frameGeometry(spec)',
+      '  const local = buildGraph(spec)',
       'const EMPTY: ReadonlySet<string> = new Set<string>()',
       'const nodeById = new Map(nodes.map((n) => [n.id, n]))',
       'const ZOOM_MIN = 0.5',

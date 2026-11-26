@@ -9,14 +9,13 @@
  * выбирает урок, корень и невалидное клампятся к дефолту — уроку 1):
  * parsePath клампит невалидное к дефолту (T-04-01), url.ts остаётся чистым
  * модулем — DOM читается только здесь. UI не строит таблиц на init (04-08):
- * производные урока (граф/цепочка/рамки/серии) собираются из спека ПРОГОНА
+ * производные урока (граф/рамки) собираются из спека ПРОГОНА
  * и живут время жизни урока — swapLesson меняет урок, и они следуют за ним.
  */
 
 import { activateScenario, activeScenario } from './scenario'
 import { TrainingRun } from './trainingRun'
 import { parsePath } from './url'
-import type { SegmentId } from './types'
 
 type Listener = () => void
 
@@ -84,6 +83,4 @@ export const run = {
   toggleMode: (): void => current.toggleMode(),
   openDrill: (ref: string): void => current.openDrill(ref),
   closeDrill: (): void => current.closeDrill(),
-  selectLink: (segment: SegmentId, symbol: string): void => current.selectLink(segment, symbol),
-  clearLink: (): void => current.clearLink(),
 }
