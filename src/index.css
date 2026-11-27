@@ -411,156 +411,6 @@ sub { /* подстрочные индексы (план Б §5.5: ASCII z1 + <s
   50% { opacity: 0.4; }
 }
 
-/* Формула-строка (01.2-01) — навигационное ядро: полная формула сети
-   (forward · лосс · update) полосой на всю ширину между шапкой и лентой.
-   Числовой слой продукта — моно; символы — кнопки выбора звена (aria-pressed
-   → primary-тинт 12%), скобки/операторы — текст; разделитель · несёт фазный
-   цвет токена (inline-стилем из компонента). Hand-rolled, без KaTeX. */
-.formula-strip {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: baseline;
-  column-gap: 20px;
-  row-gap: 4px;
-  padding: 8px 16px;
-  border-bottom: 1px solid var(--color-outline-variant);
-  font-family: var(--font-mono);
-  font-size: var(--num-size);
-  line-height: 1.3;
-  font-variant-numeric: tabular-nums;
-}
-.formula-seg {
-  display: inline-flex;
-  align-items: baseline;
-  gap: 3px;
-  white-space: nowrap;
-}
-.formula-sep {
-  font-weight: 700;
-}
-.formula-sym {
-  margin: 0;
-  padding: 0 1px;
-  border: 0;
-  border-radius: 3px;
-  background: transparent;
-  color: inherit;
-  font: inherit;
-  cursor: pointer;
-  text-decoration: underline dotted;
-  text-underline-offset: 4px;
-  transition: background-color 150ms ease-out, color 150ms ease-out;
-}
-.formula-sym:hover {
-  color: var(--color-primary);
-}
-.formula-sym[aria-pressed="true"] {
-  background: color-mix(in srgb, var(--color-primary) 12%, transparent);
-  color: var(--color-primary);
-}
-
-/* Панель звена (01.2-01): раскрывается под формульной строкой при выборе
-   символа — заголовок + формула звена (крупно) + живые числа звена;
-   крестик/Esc снимают выбор. Существующие токены, без новых цветов. */
-.link-panel {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 8px 24px;
-  padding: 8px 16px;
-  border-bottom: 1px solid var(--color-outline-variant);
-  background: var(--color-surface-container-low);
-}
-.link-close { /* компактный крестик снятия выбора (меньше .btn-стандарта) */
-  min-height: 0;
-  padding: 4px;
-}
-.link-panel-main {
-  display: flex;
-  flex-direction: column;
-  gap: 2px;
-}
-.link-formula { /* формула звена — крупно (паттерн result-value) */
-  font-size: calc(var(--num-size) * 1.25);
-}
-.link-numbers {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: baseline;
-  gap: 4px 24px;
-}
-
-/* История звена (01.2-02, пункт 4 ТЗ): раскрывающаяся секция панели звена
-   (details-паттерн, свёрнута по умолчанию) — спарклайн/мини-таблица по
-   сэмплам; границы эпох — тик/левая граница столбца, границы прогонов —
-   вертикаль/жирная граница; live-значение отдельной строкой; потолок ~40
-   точек («+N раньше»). Существующие токены, без новых цветов. */
-.link-history {
-  flex-basis: 100%; /* панель звена — flex-wrap: история на всю ширину */
-  min-width: 0;
-}
-.link-history-summary {
-  cursor: pointer;
-  color: var(--color-on-surface-variant);
-  user-select: none;
-}
-.link-history-summary:hover {
-  color: var(--color-primary);
-}
-.link-history-body {
-  display: flex;
-  flex-direction: column;
-  gap: 4px;
-  padding-top: 2px;
-}
-.link-history-cap { /* «+N раньше» — индикация скрытых точек за потолком */
-  color: var(--color-on-surface-variant);
-}
-.link-history-single {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 8px 16px;
-}
-.link-sparkline {
-  display: block;
-  width: 100%;
-  max-width: 280px;
-  height: 44px;
-}
-.link-history-last,
-.link-history-live {
-  color: var(--color-on-surface);
-}
-.link-history-scroll {
-  overflow-x: auto;
-  max-width: 100%;
-}
-.link-history-table {
-  width: 100%;
-  border-collapse: collapse;
-  white-space: nowrap;
-}
-.link-history-table th,
-.link-history-table td {
-  padding: 0 6px;
-  font-size: calc(var(--num-size) * 0.75);
-}
-.link-history-table .text-right {
-  text-align: right;
-}
-.link-history-rowhead { /* метки компонент звена (W1[0,0]…) — моно, weight 400 */
-  text-align: left;
-  font-weight: 400;
-  color: var(--color-on-surface);
-}
-.link-history-table .col-epoch-start { /* граница эпохи — волосок */
-  border-left: 1px solid var(--color-outline-variant);
-}
-.link-history-table .col-run-start { /* граница прогона — жирнее */
-  border-left: 2px solid var(--color-outline);
-}
-
 /* Статус-бар (DESIGN.md §4; 01.2-05): фиксированный футер 48px (sticky
    bottom — прибит к нижней кромке вьюпорта), слева индикатор позиции,
    справа hotkeys; LOSS/LR живут в карточке «Результат»; backdrop-blur
@@ -771,37 +621,12 @@ circle.diag-hit:focus-visible {
   transition: transform 250ms cubic-bezier(0, 0, 0.2, 1);
 }
 
-/*
- * Цепь-станций диаграммы (01.2-04, пункты 1/2/4/6/7 UAT): раскладка по
- * формуле пример → x → z1(+b1) → tanh → a1 → z2(+b2) → σ → ŷ → BCE → L.
- * Значения станций — ВНУТРИ узлов (буква сверху, живое число снизу); вход x
- * вписан в цепь маркером «пример k» и подводами-пунктирами (звено x
- * подсвечивает и их); биасы — чипы «+b₁ⱼ» станций сумм; лосс — плашка BCE +
- * узел L. Стили — строго на существующих токенах.
- *
- * Подсветка выбранного звена (selectionGeometry) — primary: мятный внешний
- * кейсинг рёбер (+6px против амбер-кейсинга +3px активной op), ринг узлов,
- * обводка+тинт 10% плашек/чипов/подводов — отличима от амбера активной
- * операции (D-25) и сосуществует с ней. Подписи весов видны и на выбранном
- * звене. data-selection на svg-корне — e2e-хук (01.2-03).
+ * Стили старой диаграммы-станций (01.2-04): с 2.1 граф вычислений переехал
+ * на g-node/diag-edge-классы — классы ниже НЕ используются TSX (мёртвые
+ * правила; удаление — отдельная чистка, вне скоупа 4.1-02). Сервер подсветки
+ * выбранного звена (селкейсинг рёбер, ринг узлов, primary-правила станций)
+ * удалён вместе с звеньевым слоем (D-64 п.1).
  */
-.diag-edge-selcasing {
-  stroke-linecap: round;
-  stroke-width: calc((var(--w) + 6) * var(--edge-scale, 1));
-  opacity: 0; /* постоянный рендер, видимость классом (паттерн кейсинга R5) */
-}
-.diag-edge-g.diag-selected .diag-edge-selcasing {
-  opacity: 1;
-}
-.diag-node-selring {
-  fill: none;
-  stroke: var(--color-primary);
-  stroke-width: 2;
-  opacity: 0;
-}
-.diag-node-selring.on {
-  opacity: 1;
-}
 .diag-sample-marker { /* маркер источника-примера «пример k» */
   fill: var(--color-surface-container);
   stroke: var(--color-outline-variant);
@@ -819,9 +644,6 @@ circle.diag-hit:focus-visible {
   stroke-dasharray: 2 3;
   fill: none;
   pointer-events: none;
-}
-.diag-feed-g.diag-selected .diag-feed {
-  stroke: var(--color-primary); /* звено x подсвечивает и подводы (Gap 1) */
 }
 .diag-node-value { /* живое число станции внутри узла (буква сверху, число снизу) */
   font-family: var(--font-mono);
@@ -867,31 +689,6 @@ circle.diag-hit:focus-visible {
 .diag-bias-g.active .diag-bias-chip {
   stroke: var(--color-tertiary);
   fill: color-mix(in srgb, var(--color-tertiary) 12%, var(--color-surface-container));
-}
-/* выбранное звено: primary на станциях (тинт 10% — паттерн активной op) */
-.diag-selected .diag-bias-chip {
-  stroke: var(--color-primary);
-  fill: color-mix(in srgb, var(--color-primary) 10%, var(--color-surface-container));
-}
-.diag-selected .diag-bias-chip-label {
-  fill: var(--color-primary);
-}
-.diag-selected .diag-node-value {
-  fill: var(--color-primary);
-}
-.diag-selected .diag-plate {
-  stroke: var(--color-primary);
-  fill: color-mix(in srgb, var(--color-primary) 10%, transparent);
-}
-.diag-selected .diag-plate-label {
-  fill: var(--color-primary);
-}
-.diag-selected .diag-out-label {
-  fill: var(--color-primary);
-}
-/* подписи весов: активная op, hover и выбранное звено (анти-«стена цифр») */
-.diag-edge-g.diag-selected .diag-edge-label {
-  opacity: 1;
 }
 
 /*
@@ -1072,7 +869,6 @@ circle.diag-hit:focus-visible {
 .g-op-label {
   pointer-events: none;
 }
-.g-node-selring,
 .g-op circle {
   fill: var(--color-surface-container);
   stroke: var(--color-outline-variant);
@@ -1090,21 +886,6 @@ circle.diag-hit:focus-visible {
 .g-node.active .g-node-box {
   stroke: var(--color-tertiary); /* амбер активного шага (лента) */
   stroke-width: 3;
-}
-.g-op.diag-selected circle,
-.g-node.diag-selected .g-node-box {
-  stroke: var(--color-primary); /* мятный primary выбранного звена цепи */
-  stroke-width: 3;
-}
-.g-node-selring {
-  fill: none;
-  stroke: var(--color-primary);
-  stroke-width: 2;
-  opacity: 0;
-}
-.g-node.diag-selected .g-node-selring,
-.g-op.diag-selected .g-node-selring {
-  opacity: 1;
 }
 .g-tip { /* hover-тултип рёбра: fwd/bwd значения источника; верхний слой SVG (2.1-02) */
   opacity: 0;

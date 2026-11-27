@@ -9,8 +9,6 @@ import { useLocation, Router } from 'wouter'
 import { ComputationGraph } from '../graph/ComputationGraph'
 import { EpochSummary } from '../epoch/EpochSummary'
 import { ExamplesPanel } from '../dataset/ExamplesPanel'
-import { FormulaStrip } from '../formula/FormulaStrip'
-import { LinkPanel } from '../chain/LinkPanel'
 import { LossChart } from '../epoch/LossChart'
 import { Button, Card, CardAction, CardHeader, CardTitle, Kbd } from '../kit'
 import { NumberDrilldown } from '../numbers/NumberDrilldown'
@@ -22,9 +20,9 @@ import { LessonMenu } from './LessonMenu'
 import { ScenarioProvider } from '../scenario/ScenarioProvider'
 
 /**
- * Воркбенч walkthrough (01.2-01 «формула-хребет»): шапка-транспорт →
- * формула-строка на всю ширину (+панель звена при выборе) → горизонтальная
- * лента шагов (одна строка с автоскроллом к активной пилюле) → main — сетка
+ * Воркбенч walkthrough (4.1 — D-64 п.1: формула-хребет удалён целиком,
+ * супрессия D-26): шапка-транспорт → горизонтальная лента шагов (одна строка
+ * с автоскроллом к активной пилюле — первая зона под шапкой) → main — сетка
  * xl: сцена 8 (DAG + история полосой: график лосса | карточка «Примеры») |
  * правая колонка 4 («Результат» текущего примера + панель операции);
  * md — 2 колонки, mobile — одна. Статус-бар 48px: слева индикатор позиции,
@@ -156,14 +154,9 @@ export function App() {
           старое поддерево (таблицы, зум/коллапс графа, режимы панелей);
           провайдер DOM-узла не добавляет — раскладка без изменений */}
       <ScenarioProvider key={spec.id} spec={spec}>
-        {/* Формула-хребет (01.2-01): полная формула сети — навигационное ядро;
-            клик по символу выбирает звено (подсветка на диаграмме в 01.2-02+
-            панель звена под строкой) */}
-        <FormulaStrip />
-        <LinkPanel />
-
-        {/* Лента шагов — одна горизонтальная строка над сценой (testid step-band
-            сохранён — e2e-контракт); автоскролл к активной пилюле */}
+        {/* Лента шагов — одна горизонтальная строка, первая зона под шапкой
+            (testid step-band сохранён — e2e-контракт); автоскролл к активной
+            пилюле. Формула-хребет и панель звена удалены (D-64 п.1) */}
         <nav aria-label="Лента шагов сэмпла" className="step-nav">
           <StepperBand />
         </nav>
@@ -195,8 +188,8 @@ export function App() {
             </Card>
             {/* История обучения (01.2-02; 01.2-05, пункт 3 UAT): полоса из двух
                 карточек — график лосса на оси сэмплов сессии | «Примеры»
-                (вся выборка XOR с вердиктами); таблица весов уступила место
-                истории звена в панели (LinkHistory); прогоны разделены */}
+                (вся выборка с вердиктами); прогоны разделены (панель звена
+                удалена вместе с формулой-хребтом — D-64 п.1) */}
             <div
               aria-label="История обучения"
               data-testid="history-zone"
