@@ -9,7 +9,6 @@ import { fitsValue } from './capacity'
 import { NODE_H, NODE_W, type GraphNode } from './geometry'
 import { FRAME_TITLE_H } from './frames'
 import { bindingGrad, bindingValue, nodeGrad, nodeHint, nodeValue, renderNodeOf, type RenderNodeLookup } from './graphHint'
-import { geometryOf } from '../chain/geometry'
 import { Button } from '../kit'
 import { NumberHint } from '../numbers/NumberHint'
 import { useScenario } from '../scenario/ScenarioProvider'
@@ -17,27 +16,25 @@ import { useScenario } from '../scenario/ScenarioProvider'
 /**
  * Граф вычислений (01.2-06, правила владельца; 2.1-01/D-35): диаграмма =
  * буквальный граф движка — сеть без лосса (D-32) и без update-узла
- * (2.1-01: SGD-шаг живёт в панели операции, звене W, формуле-строке и
- * drill-down; на графе — только звенья и операции цепи, рёбра «·» → «+»
- * без промежуточных пересадок).
- * Звено-значение — закруглённый квадрат (константа — белая рамка,
- * параметр — зелёная --color-pos, вычисленное — нейтральная), звено-операция —
- * круг (операции по-элементно); внутри звена — текущее живое значение, после
- * backward-шагов под звеном — градиент (∂L/∂·). Рёбра операнд→оп→результат
+ * (2.1-01: SGD-шаг живёт в панели операции и drill-down; на графе — только
+ * узлы-значения и операции, рёбра «·» → «+» без промежуточных пересадок).
+ * Узел-значение — закруглённый квадрат (константа — белая рамка,
+ * параметр — зелёная --color-pos, вычисленное — нейтральная), узел-операция —
+ * круг (операции по-элементно); внутри узла — текущее живое значение, после
+ * backward-шагов под узлом — градиент (∂L/∂·). Рёбра операнд→оп→результат
  * показывают движение значения; hover — fwd/bwd числа источника. На шаге sgd
  * амбером подсвечиваются параметры (значения обновляются живым прогоном).
  *
  * Значения — live-срезы прогона (инвариант «граф = drill-down = движок»):
  * узел показывает число тогда, когда его операция исполнена в текущем сэмпле,
- * до этого — «н/д». Подсветки: выбранное звено цепи — группа primary
- * (.diag-selected, data-selection), активный шаг ленты — группа амбер
- * (.active + бегущий пунктир .diag-flow, направление по фазе — data-flow
- * корня; классы диаграммных рёбер сохранены — контракт e2e 1/2). Раскладка
- * детерминирована compGraph (ранг×строка, рамки канвы); карточка даёт
- * скролл по обеим осям (канва не сжимается). Клик: параметры/входы/метка →
- * drill, операции → выбор звена цепи.
+ * до этого — «н/д». Подсветки: активный шаг ленты — группа амбер (.active +
+ * бегущий пунктир .diag-flow, направление по фазе — data-flow корня; классы
+ * диаграммных рёбер сохранены — контракт e2e 1/2). Подсветки выбранного
+ * звена цепи удалены вместе с звеньевым слоем (D-64 п.1). Раскладка
+ * детерминирована compGraph (ранг×строка, рамки канвы); карточка даёт скролл по обеим осям (канва не сжимается). Клик: узел с
+ * drill-рефом → drill числа (панель операции); узел без click — некликабелен.
  *
- * Таблицы урока (инвентарь, рамки, звенья, render-узлы) — из контекста
+ * Таблицы урока (инвентарь, рамки, render-узлы) — из контекста
  * ScenarioProvider (04-08): они собраны из спека прогона и живут столько же,
  * сколько урок. Зум/hover/коллапс — локальное состояние компонента; при
  * смене урока поддерево перемонтируется по ключу провайдера, и оно
@@ -66,14 +63,13 @@ function flowOf(record: StepRecord | null): 'forward' | 'backward' | undefined {
   }
 }
 
-/** Куда смотрит клик узла: drill-ref | выбор звена цепи | нет (данные спека). */
-type ClickAction = { kind: 'drill'; ref: string } | { kind: 'link'; segment: string; symbol: string } | null
+/** Куда смотрит клик узла: drill-ref числа или нет (данные спека; D-64 п.1). */
+type ClickAction = { kind: 'drill'; ref: string } | null
 
 function clickOf(nodes: RenderNodeLookup, node: GraphNode): ClickAction {
   const click = renderNodeOf(nodes, node.id)?.click
   if (click === undefined) return null
-  if ('drill' in click) return { kind: 'drill', ref: click.drill }
-  return { kind: 'link', segment: click.segment, symbol: click.symbol }
+  return { kind: 'drill', ref: click.drill }
 }
 
 /** aria-метка узла (контракт e2e: биасы — «Биас b1[0] = …»; роль — по биндингу). */
@@ -142,11 +138,10 @@ const ZOOM_STEP = 0.25
 export function ComputationGraph({ record }: { record: StepRecord | null }) {
   // таблицы урока — из контекста провайдера (время жизни = урок, 04-08):
   // собраны из спека прогона, смена урока перемонтирует компонент по ключу
-  const { spec, inventory, frames, nodeFrame, chainGeometry, renderNodeById } = useScenario()
+  const { spec, inventory, frames, nodeFrame, renderNodeById } = useScenario()
   const { nodes, edges, stepGroups, nodeById, view } = inventory
   // версия прогона: перерисовка на каждую операцию (параметры мутируются на месте)
   const version = useRunSlice((r) => r.version)
-  const selection = useRunSlice((r) => r.selection)
   const [zoom, setZoom] = useState(1)
   // 2.1-02 (фикс 2): hover/focus hit-ребра открывает его тултип в ВЕРХНЕМ
   // слое SVG (после узлов — paint order) — не перекрывается узлами/звеньями
@@ -191,9 +186,6 @@ export function ComputationGraph({ record }: { record: StepRecord | null }) {
       ? []
       : nodes.filter((n) => activeGroup.nodes.has(n.id))
   const activeAnchor = activeNodes.find((n) => n.kind === 'op') ?? activeNodes[0]
-  const sel = selection === null
-    ? { nodes: new Set<string>(), edges: new Set<string>(), plates: new Set<string>(), biases: new Set<string>() }
-    : geometryOf(selection.segment, undefined, chainGeometry)
   // точка 3 D-47: порядковый индекс активного ребра в цепочке шага —
   // детерминированная функция структуры (порядок рёбер инвентаря), без DOM
   const flowIndexOf = new Map<string, number>()
@@ -206,9 +198,7 @@ export function ComputationGraph({ record }: { record: StepRecord | null }) {
 
   const runClick = (node: GraphNode): void => {
     const action = clickOf(renderNodeById, node)
-    if (action === null) return
-    if (action.kind === 'drill') run.openDrill(action.ref)
-    else run.selectLink(action.segment, action.symbol)
+    if (action !== null) run.openDrill(action.ref)
   }
 
   return (
@@ -232,14 +222,13 @@ export function ComputationGraph({ record }: { record: StepRecord | null }) {
           data-testid="architecture-diagram"
           data-version={version}
           data-flow={flowOf(record)}
-          data-selection={selection?.segment}
           width={view.w}
           height={view.h}
           viewBox={`0 0 ${view.w} ${view.h}`}
           className="graph-canvas"
           style={{ transform: `scale(${zoom})`, transformOrigin: '0 0' }}
           role="img"
-          aria-label={`Граф вычислений ${spec.shapeLabel ?? netShapeOf(spec)}: константы x, параметры W и b, операции слоёв; внутри звена — живое значение, под звеном — градиент после backward`}
+          aria-label={`Граф вычислений ${spec.shapeLabel ?? netShapeOf(spec)}: константы x, параметры W и b, операции слоёв; живое значение — на узле, градиент ∂L/∂· — под узлом после backward`}
         >
         {/* рамки-нейроны (2.1-03): фон-контейнер ПОД рёбрами и узлами;
             двойной клик по рамке — коллапс, заголовок — кнопка (a11y) */}
@@ -284,7 +273,6 @@ export function ComputationGraph({ record }: { record: StepRecord | null }) {
           const to = anchorWithCollapse(e.to, 'left')
           const active = activeGroup?.edges.has(e.id) === true
           const flowIndex = flowIndexOf.get(e.id) ?? 0
-          const selected = sel.edges.has(e.id)
           const src = nodeById.get(e.from)!
           const fwd = nodeValue(renderNodeById, e.from)
           const mx = (from.x + to.x) / 2
@@ -293,12 +281,11 @@ export function ComputationGraph({ record }: { record: StepRecord | null }) {
             <g
               key={e.id}
               data-edge={e.id}
-              className={`diag-edge-g${active ? ' active' : ''}${selected ? ' diag-selected' : ''}`}
+              className={`diag-edge-g${active ? ' active' : ''}`}
               /* точка 3 D-47: индекс ребра в цепочке активных → delay-каскад
                  волны (animation-delay: calc(var(--flow-i) × 60ms), index.css) */
               style={active ? ({ '--flow-i': String(flowIndex) } as React.CSSProperties) : undefined}
             >
-              <path d={d} className="diag-edge-selcasing" style={{ stroke: 'var(--color-primary)' }} />
               <path d={d} className="diag-edge-casing" style={{ stroke: 'var(--color-tertiary)' }} />
               <path d={d} className="diag-edge" style={{ stroke: fwd !== undefined && fwd < 0 ? 'var(--color-neg)' : 'var(--color-pos)' }} />
               <path d={d} className="diag-flow" />
@@ -327,12 +314,11 @@ export function ComputationGraph({ record }: { record: StepRecord | null }) {
           const frameId = nodeFrame.get(node.id)
           if (frameId !== undefined && collapsed.has(frameId)) return null
           const active = activeGroup?.nodes.has(node.id) === true
-          const selected = sel.nodes.has(node.id)
           const value = nodeValue(renderNodeById, node.id)
           const grad = nodeGrad(renderNodeById, node.id)
           const action = clickOf(renderNodeById, node)
           const clickable = action !== null
-          const cls = `g-node g-node-${node.role}${selected ? ' diag-selected' : ''}${active ? ' active' : ''}`
+          const cls = `g-node g-node-${node.role}${active ? ' active' : ''}`
           // член рамки: известный конечный кадр коллапса — центр блока (cx, cy)
           const memberBox = frameId !== undefined ? frameBoxById.get(frameId)! : null
           const collapseFrame = memberBox !== null ? { x: memberBox.cx - node.x, y: memberBox.cy - node.y } : null
@@ -348,8 +334,7 @@ export function ComputationGraph({ record }: { record: StepRecord | null }) {
           if (node.kind === 'op') {
             const r = OP_LABEL_RADIUS[node.label] ?? 14
             return (
-              <motion.g key={node.id} data-node={node.id} className={`g-op${selected ? ' diag-selected' : ''}${active ? ' active' : ''}`} {...memberMotion}>
-                <circle cx={node.x} cy={node.y} r={r + 4} className="g-node-selring" />
+              <motion.g key={node.id} data-node={node.id} className={`g-op${active ? ' active' : ''}`} {...memberMotion}>
                 <circle cx={node.x} cy={node.y} r={r} />
                 <text x={node.x} y={node.y + 3} textAnchor="middle" className="g-op-label">
                   {node.label}
