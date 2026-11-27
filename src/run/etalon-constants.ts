@@ -34,7 +34,7 @@ export const ETALON_LESSON1_SAMPLE_1: readonly EtalonStep[] = [
   {
     op: 'matvec',
     formula: 'z = W·x',
-    narrative: 'Единственный нейрон умножает свой вес W на вход x — первый шаг forward-pass линейного урока.',
+    narrative: 'Единственный нейрон умножает свой вес W на вход x — первый шаг forward-pass линейного урока. Формулы пишут символ слоя кратко — W: у нейрона один вес, и на графе он подписан своим полным индексом W[0,0].',
     outputs: [-4],
     grads: null,
   },
