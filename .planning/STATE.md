@@ -4,16 +4,16 @@ milestone: v1.3
 current_phase: "4.1"
 current_phase_name: Правки UX walkthrough (INSERTED 2026-11-25, D-64)
 status: executing
-stopped_at: Completed 4.1-01-PLAN.md
-last_updated: "2026-11-26T18:30:57.570Z"
+stopped_at: Completed 4.1-02-PLAN.md
+last_updated: "2026-11-27T06:13:22.108Z"
 last_activity: 2026-11-26
 last_activity_desc: Phase 4.1 execution started
-state_head: 17c84054086afbfd7c59e41f8bfbf4f1194ffdac
+state_head: 8e43932a41d7664b2d5d2fe6669a669bc1d17db4
 progress:
   total_phases: 8
   completed_phases: 7
   total_plans: 51
-  completed_plans: 45
+  completed_plans: 46
 ---
 
 # Project State
@@ -28,7 +28,7 @@ See: .planning/PROJECT.md (updated 2026-11-25)
 ## Current Position
 
 Phase: 4.1 (Правки UX walkthrough (INSERTED 2026-11-25, D-64)) — EXECUTING
-Plan: 2 of 7
+Plan: 3 of 7
 Status: Ready to execute
 Last activity: 2026-11-26 — Phase 4.1 execution started
 
@@ -96,6 +96,7 @@ Progress: [███████▌--] 87% (7/8 фаз v1.3+4.1)
 | Phase 04 P08 | ~1h 30m (2 сессии) | 3 tasks | 42 files |
 | Phase 04 P07 | 9 min | 2 tasks | 6 files |
 | Phase 4.1 P01 | 38 min | 6 tasks | 23 files |
+| Phase 4.1 P02 | 2 сессии (wall 11ч 37м; пауза — сетевой сбой) | 5 tasks | 34 files |
 
 ## Accumulated Context
 
@@ -200,6 +201,9 @@ Recent decisions affecting current work:
 - [Phase 4.1]: [4.1-01] Клик «Шаг» = исполнение до ближайшей видимой опы: скрытая loss-опа исполняется тихо вместе со следующей backward-опой; индикатор = номер следующей видимой опы (1,2,4,5,6; 5 кликов/сэмпл)
 - [Phase 4.1]: [4.1-01] Provenance/оп-индексы потребителей (stepRecords, ResultPanel) переведены с формул 3K+… на lookup (cursor.walk / фазы spec.ops): форма walk зависит от активаций (identity-слой шагов не порождает, D-64 п.4)
 - [Phase 4.1]: [4.1-01] Per-op сверка инвариантов — lookup контрольного шага эталона по имени операции: переживает регенерацию констант; hidden-флаг = единое правило A1 (mse/bce), индексы spec.ops остаются = walked-опам; h = alias zPost в курсоре для identity-слоя (числовые ядра diff = 0)
+- [Phase 4.1]: [4.1-02] Звеньевой слой удалён целиком (супрессия D-26): formula//chain//selection/segments/series умерли одним планом сверху вниз (спеки → run → UI → CSS/e2e); zero-grep union имён зоны по src/ — 0; лосс-чарт живёт на epochLossPoints/completedEpochs/sessionGeometry (A7)
+- [Phase 4.1]: [4.1-02] Клик по узлу графа — только drill (clickOf → {drill}|null); ScenarioRender = {layerSymbols, nodes, edges, stepGroups, frames}; компиляция-гейты состава (keyof-union) держат форму типа до планов 03/04
+- [Phase 4.1]: [4.1-02] Сканер-гейт 04-08 переведён на absence-семантику (series/linkHistory-модулей не существует); нотация η — LR в спеках нет (метка — план 05); индексное сокращение «формула W vs узел W[0,0]» оговорено в matvec-нарративах всех трёх уроков; e2e 41 → 39 (11/12 удалены, полный редизайн — план 07)
 
 ### Pending Todos
 
@@ -230,6 +234,6 @@ Recent decisions affecting current work:
 
 ## Session Continuity
 
-Last session: 2026-11-26T18:30:45.892Z
-Stopped at: Completed 4.1-01-PLAN.md
+Last session: 2026-11-27T06:13:21.325Z
+Stopped at: Completed 4.1-02-PLAN.md
 Resume file: None
