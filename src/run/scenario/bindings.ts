@@ -12,6 +12,9 @@ export const wB = (layer: number, index: number): NodeBinding => ({ kind: 'weigh
 export const bB = (layer: number, index: number): NodeBinding => ({ kind: 'bias', layer, index })
 export const ten = (slot: 'zPre' | 'zPost' | 'h' | 'L', layer: number, index: number, step?: number): NodeBinding =>
   step === undefined ? { kind: 'tensor', slot, layer, index } : { kind: 'tensor', slot, layer, index, step }
+/** Значение узла = градиент тензора слота (∂L/∂·; станция «∂» — D-64 п.5). */
+export const gradB = (slot: 'zPre' | 'zPost' | 'h' | 'L', layer: number, index: number, step?: number): NodeBinding =>
+  step === undefined ? { kind: 'grad', slot, layer, index } : { kind: 'grad', slot, layer, index, step }
 export const dot = (layer: number, row: number, step: number): NodeBinding => ({ kind: 'dot', layer, row, step })
 
 /** Ребро потока: операнд → операция / операция → операция (без пересадок, 2.1-01). */

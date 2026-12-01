@@ -3,7 +3,8 @@
  * 2-(3-3)-1 — два скрытых tanh-слоя по 3 нейрона, выход sigmoid+BCE. Данные
  * одного субъекта по образцу xor.ts (многослойный образец: граф циклами по
  * слоям, буквальные стартовые веса): 18 оп walkthrough (walk 3K+2+2K+1 при
- * K = 3), граф 62 узла. Звеньевого слоя нет — формула-хребет удалён целиком
+ * K = 3), граф 64 узла (y и станция «∂» ∂L/∂ŷ возвращены на граф — D-64
+ * п.5, единое правило A1). Звеньевого слоя нет — формула-хребет удалён целиком
  * (D-64 п.1, супрессия D-26): сегменты/серии/формула-строка и звеньевые
  * клики удалены, drill-клики узлов сохранены.
  *
@@ -17,7 +18,7 @@
  * а эмпирика D-52): loss ≤ 0.19 и acc ≥ 95% в окне 50–150 эпох.
  */
 
-import { bB, dot, flow, inB, ten, wB } from './bindings'
+import { bB, dot, flow, gradB, inB, ten, wB } from './bindings'
 import type { RenderEdge, RenderFrame, RenderNode, ScenarioModel, ScenarioOpMeta } from './types'
 
 /**
@@ -242,10 +243,12 @@ const ALL_PARAMS = [...W1_IDS, ...B1_IDS, ...W2_IDS, ...B2_IDS, ...W3_IDS, 'b3[0
 const BASE_ROWS = [0, 4, 8] as const
 
 /**
- * Узлы спирали (62; генерация циклами по слоям из спека — anti-pattern
+ * Узлы спирали (64; генерация циклами по слоям из спека — anti-pattern
  * ручных координатных таблиц, RESEARCH): 2 входа; скрытые слои — нейроны на
  * строках 0/4/8 (первый) и 1/5/9 (второй); выходной нейрон в строке 5.
- * b-узлы — в колонке своих «·», под ними; лосс и update вне графа (D-32).
+ * b-узлы — в колонке своих «·», под ними; лосс и update вне графа (D-32);
+ * backward-опа лосс-градиента — зеркало MSE-уроков (D-64 п.5, A1):
+ * узел-метка y под ŷ и станция «∂» (op:bce-grad) правее.
  */
 const SPIRAL_NODES: readonly RenderNode[] = [
   { id: 'x[0]', kind: 'value', role: 'const', label: 'x1', col: 0, row: 3, value: inB(0), grad: inB(0), click: { drill: 'x[0]' } },
@@ -390,6 +393,8 @@ const SPIRAL_NODES: readonly RenderNode[] = [
   { id: 'z3', kind: 'value', role: 'computed', label: 'z3', col: 16, row: 5, value: ten('zPost', 2, 0, 7), grad: ten('zPost', 2, 0) },
   { id: 'op:sigmoid', kind: 'op', role: 'op', label: 'σ', col: 17, row: 5, value: ten('h', 2, 0, 8), grad: ten('h', 2, 0) },
   { id: 'ŷ', kind: 'value', role: 'computed', label: 'ŷ', col: 18, row: 5, value: ten('h', 2, 0, 8), grad: ten('h', 2, 0), click: { drill: 'ŷ' } },
+  { id: 'y', kind: 'value', role: 'const', label: 'y', col: 18, row: 7, value: { kind: 'target' }, click: { drill: 'y' } },
+  { id: 'op:bce-grad', kind: 'op', role: 'op', label: '∂', col: 19, row: 5, value: gradB('h', 2, 0, 10), click: { drill: '∂L/∂ŷ' } },
 ]
 
 /** Рёбра спирали: операнд → операция → операция (без пересадок, 2.1-01). */
@@ -423,27 +428,35 @@ const SPIRAL_EDGES: readonly RenderEdge[] = [
   flow('op:add3', 'z3'),
   flow('z3', 'op:sigmoid'),
   flow('op:sigmoid', 'ŷ'),
+  flow('ŷ', 'op:bce-grad'),
+  flow('y', 'op:bce-grad'),
 ]
 
-/** Группы узлов 18 шагов ленты (подсветка активной walked-опы). */
+/**
+ * Группы узлов 18 шагов ленты — только оп-станции + параметры update
+ * (D-64 п.3): value-узлы (z/a/z1…) из групп исключены; фазная семантика
+ * подсветки (backward — конус цепи до результата, update — без рёбер) —
+ * inventory.stepGroup. Скрытая bce-опа — пустая группа (D-64 п.5, A1);
+ * bce-grad — станция «∂».
+ */
 const SPIRAL_STEP_GROUPS: readonly (readonly string[])[] = [
   ['op:matvec1[0]', 'op:matvec1[1]', 'op:matvec1[2]'],
-  ['op:add1[0]', 'op:add1[1]', 'op:add1[2]', 'z1[0]', 'z1[1]', 'z1[2]'],
-  ['op:tanh1[0]', 'op:tanh1[1]', 'op:tanh1[2]', 'a1[0]', 'a1[1]', 'a1[2]'],
+  ['op:add1[0]', 'op:add1[1]', 'op:add1[2]'],
+  ['op:tanh1[0]', 'op:tanh1[1]', 'op:tanh1[2]'],
   ['op:matvec2[0]', 'op:matvec2[1]', 'op:matvec2[2]'],
-  ['op:add2[0]', 'op:add2[1]', 'op:add2[2]', 'z2[0]', 'z2[1]', 'z2[2]'],
-  ['op:tanh2[0]', 'op:tanh2[1]', 'op:tanh2[2]', 'a2[0]', 'a2[1]', 'a2[2]'],
+  ['op:add2[0]', 'op:add2[1]', 'op:add2[2]'],
+  ['op:tanh2[0]', 'op:tanh2[1]', 'op:tanh2[2]'],
   ['op:matvec3'],
-  ['op:add3', 'z3'],
-  ['op:sigmoid', 'ŷ'],
-  ['ŷ'],
-  ['ŷ'],
-  ['op:sigmoid', 'z3', 'ŷ'],
-  ['op:matvec3', 'ŷ'],
-  ['op:tanh2[0]', 'op:tanh2[1]', 'op:tanh2[2]', 'a2[0]', 'a2[1]', 'a2[2]', 'z2[0]', 'z2[1]', 'z2[2]'],
-  ['op:matvec2[0]', 'op:matvec2[1]', 'op:matvec2[2]', 'z2[0]', 'z2[1]', 'z2[2]'],
-  ['op:tanh1[0]', 'op:tanh1[1]', 'op:tanh1[2]', 'a1[0]', 'a1[1]', 'a1[2]', 'z1[0]', 'z1[1]', 'z1[2]'],
-  ['op:matvec1[0]', 'op:matvec1[1]', 'op:matvec1[2]', 'z1[0]', 'z1[1]', 'z1[2]'],
+  ['op:add3'],
+  ['op:sigmoid'],
+  [], // bce-опа скрыта из ленты (D-64 п.5, единое правило A1)
+  ['op:bce-grad'],
+  ['op:sigmoid'],
+  ['op:matvec3'],
+  ['op:tanh2[0]', 'op:tanh2[1]', 'op:tanh2[2]'],
+  ['op:matvec2[0]', 'op:matvec2[1]', 'op:matvec2[2]'],
+  ['op:tanh1[0]', 'op:tanh1[1]', 'op:tanh1[2]'],
+  ['op:matvec1[0]', 'op:matvec1[1]', 'op:matvec1[2]'],
   [...ALL_PARAMS],
 ]
 

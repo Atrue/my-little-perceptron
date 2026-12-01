@@ -44,6 +44,11 @@ export type NodeBinding =
   /** Слот тензора сэмпла; step — гейт видимости (число доступно, когда
    *  операция шага исполнена в текущем сэмпле). */
   | { kind: 'tensor'; slot: 'zPre' | 'zPost' | 'h' | 'L'; layer: number; index: number; step?: number }
+  /** Значение узла = градиент тензора слота (∂L/∂·; станция «∂» несёт
+   *  ∂L/∂ŷ — D-64 п.5). Гейт видимости — как у 'tensor':
+   *  run.sampleOpValues[step] — число появляется после исполненной
+   *  backward-опы шага; до неё — «н/д». */
+  | { kind: 'grad'; slot: 'zPre' | 'zPost' | 'h' | 'L'; layer: number; index: number; step?: number }
   /** Скалярное произведение строки живых весов на вход слоя (W·x live-весов). */
   | { kind: 'dot'; layer: number; row: number; step: number }
 
@@ -106,7 +111,10 @@ export interface ScenarioRender {
   nodes: readonly RenderNode[]
   /** Рёбра графа. */
   edges: readonly RenderEdge[]
-  /** Группы узлов ленты шагов (по индексу walked-опы). */
+  /** Группы узлов ленты шагов (по индексу walked-опы): оп-станции шага +
+   *  параметры update; value-узлы из групп исключены (D-64 п.3). Фазную
+   *  подсветку (рёбра forward/backward, без рёбер на update) строит
+   *  inventory.stepGroup. */
   stepGroups: readonly (readonly string[])[]
   /** Рамки-нейроны (2.1-03): контейнеры звеньев с коллапсом. */
   frames: readonly RenderFrame[]
