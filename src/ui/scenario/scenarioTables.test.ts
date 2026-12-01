@@ -13,7 +13,9 @@ import { buildScenarioTables } from './tables'
  * (гейт = компиляция теста без их импортов + гейт состава ключей).
  *
  * Ожидаемые числа — снимок HEAD 283dbfc (до рефакторинга с модульных
- * констант): геометрия пинится точно — внутри урока картина обязана остаться
+ * констант), перепинский 4.1-03 (D-64 п.5: узлы y/«∂» на графах —
+ * уроки 1/2: 9/11 узлов, w 628; спираль: 64 узла, 67 рёбер, w 1564):
+ * геометрия пинится точно — внутри урока картина обязана остаться
  * бит-идентичной. Звеньевые поля снимка удалены вместе со звеньями.
  */
 
@@ -42,12 +44,12 @@ const LESSONS: readonly LessonCase[] = [
     label: 'урок 1',
     spec: LESSON1_SCENARIO,
     snap: {
-      nodes: 7,
-      edges: 6,
+      nodes: 9,
+      edges: 8,
       steps: 6,
       frames: 1,
       frameMembers: 4,
-      view: { w: 550, h: 440 },
+      view: { w: 628, h: 440 },
       framePins: [['n1', 'Нейрон 1', 76, 132, 225, 296, 188.5, 280]],
     } satisfies TableSnapshot,
   },
@@ -55,12 +57,12 @@ const LESSONS: readonly LessonCase[] = [
     label: 'урок 2',
     spec: LESSON2_SCENARIO,
     snap: {
-      nodes: 9,
-      edges: 8,
+      nodes: 11,
+      edges: 10,
       steps: 6,
       frames: 1,
       frameMembers: 5,
-      view: { w: 550, h: 440 },
+      view: { w: 628, h: 440 },
       framePins: [['n1', 'Нейрон 1', 76, 132, 225, 296, 188.5, 280]],
     } satisfies TableSnapshot,
   },
@@ -68,12 +70,12 @@ const LESSONS: readonly LessonCase[] = [
     label: 'спираль',
     spec: SPIRAL_SCENARIO,
     snap: {
-      nodes: 62,
-      edges: 65,
+      nodes: 64,
+      edges: 67,
       steps: 18,
       frames: 7,
       frameMembers: 39,
-      view: { w: 1486, h: 664 },
+      view: { w: 1564, h: 664 },
       framePins: [
         ['n1', 'Нейрон 1', 76, 20, 225, 128, 188.5, 84],
         ['n2', 'Нейрон 2', 76, 244, 225, 128, 188.5, 308],
@@ -153,8 +155,8 @@ describe('чистая сборка таблиц: без состояния мо
     activateScenario(SPIRAL_SCENARIO.id)
     const during = buildScenarioTables(LESSON1_SCENARIO)
     expect(during).toEqual(before)
-    expect(during.inventory.nodes, 'таблицы урока 1 при активной спирали — урока 1').toHaveLength(7)
-    expect(buildScenarioTables(SPIRAL_SCENARIO).inventory.nodes, 'таблицы спирали — спирали').toHaveLength(62)
+    expect(during.inventory.nodes, 'таблицы урока 1 при активной спирали — урока 1').toHaveLength(9)
+    expect(buildScenarioTables(SPIRAL_SCENARIO).inventory.nodes, 'таблицы спирали — спирали').toHaveLength(64)
     expect(buildScenarioTables(LESSON1_SCENARIO), 'после сборки другого урока').toEqual(before)
     activateScenario(LESSON2_SCENARIO.id)
     expect(buildScenarioTables(SPIRAL_SCENARIO)).toEqual(buildScenarioTables(SPIRAL_SCENARIO))

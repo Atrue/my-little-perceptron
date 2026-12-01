@@ -6,12 +6,19 @@
  * Модульных констант больше нет: таблица, замороженная на импорте по уроку
  * открытия страницы, не следовала за сменой урока без перезагрузки (D-59) —
  * граф оставался старого урока, а шаг за пределами старого урока ронял
- * приложение (WINDOWS #7). Групп звеньев цепи нет — формула-хребет удалён
- * целиком (D-64 п.1): segmentGroups удалены, семантику групп шагов меняет
- * план 03.
+ * приложение (WINDOWS #7).
+ *
+ * Фазные группы шага (D-64 п.3, план 4.1-03) — подсветка шага совпадает с
+ * исполняемой операцией: forward — ВХОДЯЩИЕ рёбра оп-станций группы
+ * (операнды → оп); backward — рёбра предкового конуса оп-станций (цепь от
+ * операндов/параметров до результата группы) + цепь результата вниз через
+ * value-узлы (до следующей op-станции; рёбра В op-станции — цепь следующего
+ * шага); loss (скрытый шаг) и update — рёбер НЕТ (update — подсветка
+ * параметров без анимации). Фаза — spec.ops[i].phase (i = индекс группы).
  */
 
 import type { ScenarioModel } from '../../run/scenario'
+import type { Phase } from '../../tensor'
 import { buildGraph, type GraphEdge, type GraphNode } from './geometry'
 
 export interface NodeGroup {
@@ -39,18 +46,65 @@ export function buildInventory(spec: ScenarioModel): GraphInventory {
     from: e.from,
     to: e.to,
   }))
-  // Шаг ленты — активная операция и её поток: рёбра, ВЫХОДЯЩИЕ из узлов
-  // группы (2.1-01: результат matvec — не узел, поток живёт на ребре «·» → «+»).
-  const stepGroup = (nodeIds: readonly string[]): NodeGroup => {
+  const byId = new Map(nodes.map((n) => [n.id, n]))
+  const incoming = new Map<string, GraphEdge[]>()
+  const outgoing = new Map<string, GraphEdge[]>()
+  for (const e of edges) {
+    const toList = incoming.get(e.to) ?? []
+    const fromList = outgoing.get(e.from) ?? []
+    toList.push(e)
+    fromList.push(e)
+    incoming.set(e.to, toList)
+    outgoing.set(e.from, fromList)
+  }
+  /** Рёбра предкового конуса группы: входящие рёбра узлов, рекурсивно вверх
+   *  через op-станции (value-узлы — терминалы конуса: операнды/параметры). */
+  const coneEdges = (group: ReadonlySet<string>): string[] => {
+    const acc = new Set<string>()
+    const walk = (id: string): void => {
+      for (const e of incoming.get(id) ?? []) {
+        if (acc.has(e.id)) continue
+        acc.add(e.id)
+        if (byId.get(e.from)?.kind === 'op') walk(e.from)
+      }
+    }
+    for (const id of group) walk(id)
+    return [...acc]
+  }
+  /** Цепь результата группы: рёбра вниз по потоку через value-узлы до
+   *  следующей op-станции; рёбра В op-станции не включаются — их подсветит
+   *  шаг той станции (например, mse-grad). */
+  const resultEdges = (group: ReadonlySet<string>): string[] => {
+    const acc = new Set<string>()
+    const walk = (id: string): void => {
+      for (const e of outgoing.get(id) ?? []) {
+        if (byId.get(e.to)?.kind !== 'value') continue
+        if (acc.has(e.id)) continue
+        acc.add(e.id)
+        walk(e.to)
+      }
+    }
+    for (const id of group) walk(id)
+    return [...acc]
+  }
+  // Шаг ленты — подсветка = исполняемая операция (D-64 п.3): рёбра по фазе
+  // шага; loss (скрытый шаг) и update — без рёбер (update — подсветка
+  // параметров, анимации нет).
+  const stepGroup = (nodeIds: readonly string[], phase: Phase): NodeGroup => {
     const set = new Set(nodeIds)
-    const outgoing = edges.filter((e) => set.has(e.from)).map((e) => e.id)
-    return { nodes: set, edges: new Set(outgoing) }
+    let groupEdges: string[] = []
+    if (phase === 'forward') {
+      groupEdges = nodeIds.flatMap((id) => (incoming.get(id) ?? []).map((e) => e.id))
+    } else if (phase === 'backward') {
+      groupEdges = [...coneEdges(set), ...resultEdges(set)]
+    }
+    return { nodes: set, edges: new Set(groupEdges) }
   }
   return {
     nodes,
-    nodeById: new Map(nodes.map((n) => [n.id, n])),
+    nodeById: byId,
     view: graph.view,
     edges,
-    stepGroups: spec.render.stepGroups.map((ids) => stepGroup(ids)),
+    stepGroups: spec.render.stepGroups.map((ids, i) => stepGroup(ids, spec.ops[i]?.phase ?? 'forward')),
   }
 }

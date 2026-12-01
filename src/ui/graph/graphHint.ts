@@ -20,9 +20,10 @@ export function renderNodeOf(nodes: RenderNodeLookup, id: string): RenderNode | 
   return nodes.get(id)
 }
 
-/** Тензор слота сэмпла по биндингу (zPre/zPost/h по слою; L — скаляр лосса). */
+/** Тензор слота сэмпла по биндингу (zPre/zPost/h по слою; L — скаляр лосса).
+ *  Кейс 'grad' читает тот же слот — значение узла = t.grad тензора (D-64 п.5). */
 function tensorOf(cursor: SampleCursor, b: NodeBinding): Tensor | null | undefined {
-  if (b.kind !== 'tensor') return undefined
+  if (b.kind !== 'tensor' && b.kind !== 'grad') return undefined
   return b.slot === 'L' ? cursor.tensors.L : cursor.tensors[b.slot][b.layer]
 }
 
@@ -43,6 +44,11 @@ export function bindingValue(b: NodeBinding): number | undefined {
       if (b.step !== undefined && run.sampleOpValues[b.step] === undefined) return undefined
       const t = tensorOf(cursor, b)
       return t === null || t === undefined ? undefined : t.data[b.index]
+    }
+    case 'grad': {
+      if (b.step !== undefined && run.sampleOpValues[b.step] === undefined) return undefined
+      const t = tensorOf(cursor, b)
+      return t === null || t === undefined || t.grad === null ? undefined : t.grad[b.index]
     }
     case 'dot': {
       if (run.sampleOpValues[b.step] === undefined) return undefined
@@ -73,6 +79,9 @@ export function bindingGrad(b: NodeBinding): number | undefined {
       return g(run.model.biases[b.layer]!, b.index)
     case 'tensor':
       return g(tensorOf(cursor, b), b.index)
+    /** Значение узла «∂» — уже градиент (∂L/∂ŷ); ∂-текста под станцией нет. */
+    case 'grad':
+      return undefined
     case 'dot':
       return g(b.layer === 0 ? cursor.tensors.zPost[0] : cursor.tensors.zPost[b.layer], b.row)
   }
@@ -92,12 +101,14 @@ export function nodeGrad(nodes: RenderNodeLookup, id: string): number | undefine
 
 /**
  * Tier-1 подсказка узла-звена (NumberHint): метка + живое значение +
- * градиент при наличии. null — данных нет (н/д) или узел не звено-число
- * (операции выбирают звено цепи, тултип им не нужен).
+ * градиент при наличии. Разрешена узлам kind 'value' и op-станциям С
+ * value-биндингом (станция «∂» несёт ∂L/∂ŷ — D-64 п.5; formula = null —
+ * тултип из живых чисел, без хардкода формулы). null — данных нет (н/д)
+ * или узел не число (op без value-биндинга).
  */
 export function nodeHint(nodes: RenderNodeLookup, id: string): HintData | null {
   const rn = nodes.get(id)
-  if (rn === undefined || rn.kind !== 'value') return null
+  if (rn === undefined || rn.value === undefined) return null
   const value = nodeValue(nodes, id)
   if (value === undefined) return null
   const gradient = nodeGrad(nodes, id)
