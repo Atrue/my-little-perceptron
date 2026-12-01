@@ -2,6 +2,7 @@ import { expect, test, type Frame, type Page } from 'playwright/test'
 import { mkdirSync, rmSync } from 'node:fs'
 import { formatKey } from '../src/format'
 import { PAD_X, PITCH_X } from '../src/ui/graph/geometry'
+import { GRID_N } from '../src/ui/dataset/boundaryPlane'
 import { ETALON_LESSON1_SAMPLE_1 } from '../src/run/etalon-constants'
 import { LESSON1_SCENARIO, LESSON2_SCENARIO, LESSON_CATALOG, SPIRAL_SCENARIO, type ScenarioModel } from '../src/run/scenario'
 
@@ -93,11 +94,19 @@ import { LESSON1_SCENARIO, LESSON2_SCENARIO, LESSON_CATALOG, SPIRAL_SCENARIO, ty
  * (26) «Примеры» — только таблица (режимы D-60..D-63 разобраны): таблица
  *     сразу, вкладок/панели формулы нет, мета-строка note постоянна;
  * (27) «График»: scatter-карточка видна всегда — 9 точек урока 2, 50 у
- *     спирали, классы pos/neg 25/25; скрин-кадр scatter в baseline;
+ *     спирали, классы pos/neg 25/25; разделяющая плоскость модели под
+ *     точками (boundary-line / boundary-grid 24×24, data-boundary-version);
+ *     скрин-кадр scatter в baseline;
  * (28) гало scatter и текущая строка таблицы — ОДИН пример: переезд по
  *     «Шаг»; тултип точки; клик по точке НЕ выбирает пример (forward-only).
  *     (29) удалён вместе с режимами «Примеров» (кламп-тесты вкладок —
  *     D-60..D-63 разобраны, план 05).
+ * (42) разделяющая плоскость (4.1-06, п.11 — супрессия D-62 отменена D-64):
+ *     урок 1 — линия видна сразу, движется с «Шагом» (data-boundary-version
+ *     растёт, концы — конечные числа после тихого прыжка эпохи; точная
+ *     геометрия — юнит-гейт boundaryPlane.test.ts (г)); урок 2 — линия,
+ *     version растёт с шагами; спираль — boundary-grid 24×24, после FF
+ *     перерисован, после 100 эпох классы pos/neg обе присутствуют (тест 33).
  * (37) смена урока меню (04-08, WINDOWS #7): урок 1 → меню → урок 3 —
  *     9 «Шагов» за пределами 6 оп урока 1 без pageerror (слушатель
  *     pageerror), таблицы спирали во всех слоях: граф 62 узла / 7 рамок,
@@ -1117,7 +1126,7 @@ test('26) «Примеры» — только таблица (режимы D-60.
   await expect(page.getByTestId('samples-modes'), 'вкладок нет и у спирали').toHaveCount(0)
 })
 
-test('27) «График»: scatter-карточка рендерит датасет (9/50), оси с целыми тиками, классы pos/neg спирали', async ({ page }) => {
+test('27) «График»: scatter-карточка рендерит датасет (9/50), оси с целыми тиками, классы pos/neg спирали; разделяющая плоскость под точками', async ({ page }) => {
   await page.goto('/lesson-2-plane')
   // scatter — отдельная карточка каркаса: видна сразу, без переключения режимов
   const scatter2 = page.getByTestId('samples-scatter')
@@ -1126,6 +1135,9 @@ test('27) «График»: scatter-карточка рендерит датас
   await expect(page.locator('.scatter-axis'), 'перекрестие x=0/y=0 (ноль в границах)').toHaveCount(2)
   await expect(page.locator('.scatter-tick'), 'тиковые подписи целых шагов').toHaveCount(10)
   await expect(page.locator('.scatter-tick').filter({ hasText: '0' }).first(), 'ноль тикуется').toBeVisible()
+  // разделяющая плоскость (п.11): линия модели одного нейрона в плоскости x1/x2
+  await expect(page.getByTestId('boundary-line'), 'линия w1·x1 + w2·x2 + b = 0 под точками').toBeVisible()
+  await expect(scatter2, 'e2e-якорь перерисовки — version прогона').toHaveAttribute('data-boundary-version', '0')
 
   await page.goto('/lesson-3-spiral')
   const scatter3 = page.getByTestId('samples-scatter')
@@ -1134,13 +1146,17 @@ test('27) «График»: scatter-карточка рендерит датас
   await expect(page.locator('.scatter-axis'), 'обе оси нулей у спирали').toHaveCount(2)
   await expect(page.locator('.scatter-tick')).toHaveCount(10)
   // классы точек различаются (Okabe-Ito pos/neg по y; класс продублирован
-  // атрибутом — не только цветом)
-  await expect(page.locator('[data-class="pos"]'), 'рукав pos — 25 точек').toHaveCount(25)
-  await expect(page.locator('[data-class="neg"]'), 'рукав neg — 25 точек').toHaveCount(25)
-  await expect(page.locator('[data-class="neutral"]'), 'нейтральных точек у спирали нет').toHaveCount(0)
-  await expect(scatter3, 'aria-label канвы — описание генерации из datasetMeta.note').toHaveAttribute(
+  // атрибутом — не только цветом); скоуп на circle — тайлы boundary-grid
+  // несут тот же атрибут (п.11)
+  await expect(page.locator('circle[data-class="pos"]'), 'рукав pos — 25 точек').toHaveCount(25)
+  await expect(page.locator('circle[data-class="neg"]'), 'рукав neg — 25 точек').toHaveCount(25)
+  await expect(page.locator('circle[data-class="neutral"]'), 'нейтральных точек у спирали нет').toHaveCount(0)
+  // coarse-сетка 24×24 под точками (п.11): тайлы с классом знака σ
+  await expect(page.getByTestId('boundary-grid'), 'граница-сетка глубокой сети').toBeVisible()
+  await expect(page.getByTestId('boundary-grid').locator('rect'), 'сетка GRID_N×GRID_N = 576 тайлов').toHaveCount(GRID_N * GRID_N)
+  await expect(scatter3, 'aria-label канвы — описание генерации + разделяющая плоскость').toHaveAttribute(
     'aria-label',
-    'спираль TF: r = i/n·5 · t = 0.75·i/n·2π + ΔT · шум U(−1,1)·0.1 · сид 42',
+    'спираль TF: r = i/n·5 · t = 0.75·i/n·2π + ΔT · шум U(−1,1)·0.1 · сид 42 · разделяющая плоскость модели',
   )
   // baseline: кадр scatter (растеризация квадратной канвы/точек — доказательство
   // детерминизма двойных прогонов для нового вида)
@@ -1260,9 +1276,14 @@ test('32) спираль: тихий прыжок «Следующая эпох�
 
   // с середины сэмпла (шаг 1): остаток эпохи исполнен тихо — сразу walkthrough
   // эпохи 2 (числа сценарного гейта 04-02 эпохи 1 — юниты 04-02)
+  const boundaryVersionBefore = await page.getByTestId('samples-scatter').getAttribute('data-boundary-version')
   await page.getByTestId('btn-epoch-next').click()
   await expect(page.getByTestId('step-indicator'), 'сразу walkthrough эпохи 2').toHaveText('Эпоха 2 · пример 1 · шаг 1')
   await expect(page.getByTestId('epoch-summary'), 'экран эпохи не открывается').toHaveCount(0)
+  // boundary-grid перерисован: version прогона вырос с тихим прыжком (п.11)
+  const boundaryVersionAfter = await page.getByTestId('samples-scatter').getAttribute('data-boundary-version')
+  expect(Number(boundaryVersionAfter), 'data-boundary-version вырос после FF эпохи').toBeGreaterThan(Number(boundaryVersionBefore))
+  await expect(page.getByTestId('boundary-grid').locator('rect'), 'сетка на месте после перерисовки').toHaveCount(GRID_N * GRID_N)
   const body = await page.locator('body').textContent()
   expect(body, 'DOM-скан после 900 оп: нигде нет не-числовых артефактов').not.toMatch(/NaN|Infinity|undefined/)
   await expect(page.getByTestId('loss-dot'), 'dot эпохи 1 на лосс-чарте — история непрерывна').toHaveCount(1)
@@ -1327,6 +1348,14 @@ test('33) спираль: видимый прогресс обучения — �
     Number(els[els.length - 1]!.getAttribute('cy')),
   ])
   expect(lastCy, 'SVG-y растёт вниз: точка эпохи 100 ниже точки эпохи 1').toBeGreaterThan(firstCy)
+  // разделяющая плоскость обученной сети (п.11): сетка на месте, знак σ меняется
+  // по пространству — подложка двухцветная (у необученной — один класс всюду)
+  await expect(page.getByTestId('boundary-grid').locator('rect'), 'сетка 24×24 после 100 эпох').toHaveCount(GRID_N * GRID_N)
+  const tileClasses = await page
+    .getByTestId('boundary-grid')
+    .locator('rect')
+    .evaluateAll((els) => [...new Set(els.map((e) => e.getAttribute('data-class')))])
+  expect(tileClasses.includes('pos') && tileClasses.includes('neg'), 'обученная сеть: подложка двухцветная').toBe(true)
 })
 
 test('34) спираль: scatter-гало текущего примера — карточка «График» видна всегда; тихие прыжки по сэмплам (D-62)', async ({
@@ -1638,4 +1667,49 @@ test('41) интерактивная формула (WINDOWS #6 + п.8): hover �
     /value-changed/,
   )
   await expect(page.getByTestId('op-sym-eta'), 'η не менялась — без акцента').not.toHaveClass(/value-changed/)
+})
+
+test('42) разделяющая плоскость (4.1-06, п.11): линия движется с «Шагом» и тихим прыжком — data-boundary-version растёт, концы конечны', async ({
+  page,
+}) => {
+  await page.goto('/lesson-1-line')
+  const scatter = page.getByTestId('samples-scatter')
+  await expect(page.getByTestId('boundary-line'), 'линия ŷ = w·x + b видна сразу (стартовые веса прогона)').toBeVisible()
+  await expect(scatter, 'e2e-якорь перерисовки — version прогона').toHaveAttribute('data-boundary-version', '0')
+
+  /** Концы линии как числа (NaN у attr → Number() = NaN → ассерт конечности). */
+  const lineEnds = (): Promise<number[]> =>
+    page
+      .getByTestId('boundary-line')
+      .evaluate((el) => ['x1', 'y1', 'x2', 'y2'].map((a) => Number(el.getAttribute(a))))
+
+  const beforeEnds = await lineEnds()
+  for (const [i, v] of beforeEnds.entries()) {
+    expect(Number.isFinite(v), `конец ${String(i)} линии — конечное число с первого кадра`).toBe(true)
+  }
+  // сэмпл 1 (5 кликов = 6 оп walk): sgd сдвинул веса — линия перерисована
+  await step(page, L1_CLICKS)
+  await expect(scatter, 'version растёт с шагами').toHaveAttribute('data-boundary-version', String(L1_CLICKS))
+  const afterSteps = await lineEnds()
+  expect(afterSteps, 'линия движется с «Шагом» (координаты по весам после sgd)').not.toEqual(beforeEnds)
+  // тихий прыжок «Следующая эпоха»: FF остатка — геометрия по весам после
+  // эпохи (точная геометрия — юнит-гейт boundaryPlane.test.ts (г))
+  await page.getByTestId('btn-epoch-next').click()
+  const versionAfterFF = Number(await scatter.getAttribute('data-boundary-version'))
+  expect(versionAfterFF, 'version вырос с тихим прыжком эпохи').toBeGreaterThan(L1_CLICKS)
+  const afterFF = await lineEnds()
+  expect(afterFF, 'линия перерисована по весам после эпохи').not.toEqual(afterSteps)
+  for (const [i, v] of afterFF.entries()) {
+    expect(Number.isFinite(v), `после FF конец ${String(i)} — число, не NaN`).toBe(true)
+  }
+
+  // урок 2: линия w1·x1 + w2·x2 + b = 0, version растёт с шагами
+  await page.goto('/lesson-2-plane')
+  await expect(page.getByTestId('boundary-line'), 'линия одного нейрона в плоскости x1/x2').toBeVisible()
+  await expect(page.getByTestId('samples-scatter')).toHaveAttribute('data-boundary-version', '0')
+  await step(page, 2)
+  await expect(page.getByTestId('samples-scatter'), 'data-boundary-version растёт с шагами').toHaveAttribute(
+    'data-boundary-version',
+    '2',
+  )
 })
