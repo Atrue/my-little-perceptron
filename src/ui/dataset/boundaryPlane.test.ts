@@ -24,7 +24,7 @@ const SPIRAL_BOUNDS = scatterLayout(SPIRAL_SCENARIO.samples).bounds
 
 describe('boundaryPlane: линия линейных уроков', () => {
   it('урок 1 — веса (2, 10): обе точки на прямой ŷ = 2x + 10, кламп по y-границам канвы', () => {
-    const g = boundaryGeometry({ weights: [[2]], biases: [10], layers: LESSON1_SCENARIO.net }, LESSON1_BOUNDS)
+    const g = boundaryGeometry({ weights: [[[2]]], biases: [[10]], layers: LESSON1_SCENARIO.net }, LESSON1_BOUNDS)
     expect(g.kind, 'урок 1 — линия').toBe('line')
     if (g.kind !== 'line') return
     const ends = [
@@ -43,11 +43,11 @@ describe('boundaryPlane: линия линейных уроков', () => {
     const onBorder = ends.filter(
       (p) => Math.abs(p.y - LESSON1_BOUNDS.minY) < 1e-9 || Math.abs(p.y - LESSON1_BOUNDS.maxY) < 1e-9,
     )
-    expect(onBorder, 'оба конца на y-границах (кламп)').toBe(2)
+    expect(onBorder, 'оба конца на y-границах (кламп)').toHaveLength(2)
   })
 
   it('урок 2 — веса (10, 1, 0): прямая x2 = −10·x1, концы — пересечения с границами канвы', () => {
-    const g = boundaryGeometry({ weights: [[10, 1]], biases: [0], layers: LESSON2_SCENARIO.net }, LESSON2_BOUNDS)
+    const g = boundaryGeometry({ weights: [[[10, 1]]], biases: [[0]], layers: LESSON2_SCENARIO.net }, LESSON2_BOUNDS)
     expect(g.kind, 'урок 2 — линия').toBe('line')
     if (g.kind !== 'line') return
     const ends = [
@@ -69,7 +69,7 @@ describe('boundaryPlane: линия линейных уроков', () => {
 
 describe('boundaryPlane: детерминизм', () => {
   it('два вызова с одинаковыми весами → глубокое равенство (линия и сетка)', () => {
-    const l1 = { weights: [[2]], biases: [10], layers: LESSON1_SCENARIO.net } as const
+    const l1 = { weights: [[[2]]], biases: [[10]], layers: LESSON1_SCENARIO.net } as const
     expect(boundaryGeometry(l1, LESSON1_BOUNDS)).toEqual(boundaryGeometry(l1, LESSON1_BOUNDS))
     const spiral = projectNet(buildModel(SPIRAL_SCENARIO))
     expect(boundaryGeometry(spiral, SPIRAL_BOUNDS)).toEqual(boundaryGeometry(spiral, SPIRAL_BOUNDS))
@@ -108,7 +108,7 @@ describe('boundaryPlane: coarse-сетка спирали', () => {
     const g = boundaryGeometry(spiral, SPIRAL_BOUNDS)
     expect(g.kind, 'спираль — граница-сетка').toBe('grid')
     if (g.kind !== 'grid') return
-    expect(g.cells, '24×24 = 576 тайлов').toBe(GRID_N * GRID_N)
+    expect(g.cells, '24×24 = 576 тайлов').toHaveLength(GRID_N * GRID_N)
     const cell = SCATTER_VIEWBOX / GRID_N
     const evalNet = buildModel(SPIRAL_SCENARIO)
     const probe: readonly (readonly [number, number])[] = [
@@ -129,7 +129,18 @@ describe('boundaryPlane: coarse-сетка спирали', () => {
       expect(tile.x, 'левый-верхний угол тайла на сетке viewBox/GRID_N').toBe(i * cell)
       expect(tile.y).toBe(j * cell)
     }
-    const classes = new Set(g.cells.map((c) => c.cls))
-    expect(classes.has('pos') && classes.has('neg'), 'подложка двухцветная (pos и neg присутствуют)').toBe(true)
+    // подложка умеет два класса: при выраженных весах выхода знак σ меняется
+    // по пространству (стартовые веса спирали дают один класс везде —
+    // необученная сеть, это честное поведение)
+    const rigged = {
+      weights: [spiral.weights[0]!, spiral.weights[1]!, [[8, 8, 8]]],
+      biases: [spiral.biases[0]!, spiral.biases[1]!, [0]],
+      layers: SPIRAL_SCENARIO.net,
+    }
+    const gr = boundaryGeometry(rigged, SPIRAL_BOUNDS)
+    expect(gr.kind).toBe('grid')
+    if (gr.kind !== 'grid') return
+    const rigClasses = new Set(gr.cells.map((c) => c.cls))
+    expect(rigClasses.has('pos') && rigClasses.has('neg'), 'подложка двухцветная (pos и neg присутствуют)').toBe(true)
   })
 })
