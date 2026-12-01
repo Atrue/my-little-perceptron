@@ -411,10 +411,10 @@ sub { /* подстрочные индексы (план Б §5.5: ASCII z1 + <s
   50% { opacity: 0.4; }
 }
 
-/* Статус-бар (DESIGN.md §4; 01.2-05): фиксированный футер 48px (sticky
+/* Статус-бар (DESIGN.md §4; 4.1 п.7): фиксированный футер 48px (sticky
    bottom — прибит к нижней кромке вьюпорта), слева индикатор позиции,
-   справа hotkeys; LOSS/LR живут в карточке «Результат»; backdrop-blur
-   разрешён только хрому. */
+   справа FooterControls (подсказки клавиш — Kbd-чипы НА кнопках);
+   backdrop-blur разрешён только хрому. */
 .status-bar {
   position: sticky;
   bottom: 0;
@@ -423,26 +423,8 @@ sub { /* подстрочные индексы (план Б §5.5: ASCII z1 + <s
   background: color-mix(in srgb, var(--color-background) 85%, transparent);
   backdrop-filter: blur(8px);
 }
-.meta-sep { /* волосяной разделитель мета-групп (вместо middle-dot строк) */
-  width: 1px;
-  height: 14px;
-  background: var(--color-outline-variant);
-}
-/* Kbd — kit Kbd (D-43, 03-02): .kbd удалён с последним потребителем */
-
-/* Зона результата (redesign): ŷ/y/L крупным моно — акцент на результате.
-   Лекционный режим масштабирует через --num-size; вес 400 (DESIGN.md §3). */
-.result-value {
-  font-family: var(--font-mono);
-  font-size: calc(var(--num-size) * 1.25);
-  font-weight: 400;
-  line-height: 1.2;
-  font-variant-numeric: tabular-nums;
-}
-.result-trend { /* тренд L против предыдущей лосс-точки — нейтральный глиф */
-  font-size: 0.7em;
-  color: var(--color-on-surface-variant);
-}
+/* Kbd — kit Kbd (D-43, 03-02): .kbd удалён с последним потребителем;
+   .meta-sep удалён вместе с hotkeys-строкой футера (4.1 п.7) */
 
 /* «Примеры» (01.2-02; 01.2-05 — карточка полосы истории): вся обучающая
    выборка — вход x → метка y, у пройденных текущей эпохи ŷ + вердикт ✓/✗;
