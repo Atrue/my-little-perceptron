@@ -4,16 +4,16 @@ milestone: v1.3
 current_phase: "04.1"
 current_phase_name: Правки UX walkthrough (INSERTED 2026-11-25, D-64)
 status: executing
-stopped_at: Completed 4.1-05-PLAN.md
-last_updated: "2026-12-01T17:46:01.355Z"
+stopped_at: Completed 4.1-06-PLAN.md
+last_updated: "2026-12-01T18:07:55.657Z"
 last_activity: 2026-12-01
 last_activity_desc: Phase 04.1 execution started
-state_head: ef9540c2996e380a082d5ebc09e1fbe20e1fda3a
+state_head: 914cf08e2036e2ec3c6219f387297533a35262c4
 progress:
   total_phases: 8
   completed_phases: 7
   total_plans: 51
-  completed_plans: 49
+  completed_plans: 50
 ---
 
 # Project State
@@ -28,7 +28,7 @@ See: .planning/PROJECT.md (updated 2026-11-25)
 ## Current Position
 
 Phase: 04.1 (Правки UX walkthrough (INSERTED 2026-11-25, D-64)) — EXECUTING
-Plan: 6 of 7
+Plan: 7 of 7
 Status: Ready to execute
 Last activity: 2026-12-01 — Phase 04.1 execution started
 
@@ -100,6 +100,7 @@ Progress: [███████▌--] 87% (7/8 фаз v1.3+4.1)
 | Phase 04.1 P03 | 13 min | 5 tasks | 16 files |
 | Phase 4.1 P04 | 18 min | 3 tasks | 5 files |
 | Phase 4.1 P05 | 20 min | 4 tasks | 15 files |
+| Phase 04.1 P06 | 18 min | 3 tasks | 4 files |
 
 ## Accumulated Context
 
@@ -216,6 +217,10 @@ Recent decisions affecting current work:
 - [Phase 4.1]: «Шаг» скрывается на экране эпохи: primary-слот футера единственный (kit default = единственная заливка) — btn-epoch-next занимает его с прежней семантикой advance() (мост к startNextEpoch); клавиатура Space/→ работает на обоих экранах; инвариант «Шаг никогда не disabled» — к walkthrough
 - [Phase 4.1]: LOSS-метрика в CardAction шапки «Лосса» — срез лосс-истории: последняя точка epochLossPoints, иначе последняя completedEpochs.lossAfter («н/д» до первого шага) — одно число с лосс-чартом; ResultPanel/LR/тренд/вердикт-зона удалены (вердикт — в таблице «Примеров»)
 - [Phase 4.1]: Футер (индикатор + FooterControls) — сибил keyed-поддерева ScenarioProvider (вне ключа урока): контролы читают только useRunSlice/фасад run — смена урока не перемонтирует футер; модель состава — footerButtons.ts (предмет, не ствол компонента: пара FooterControls.tsx/footerControls.ts = TS1261 на кейс-инсензитивной ФС)
+- [Phase 04.1]: [4.1-06] «Кламп к bounds» прямой модели = Liang–Barsky-отсечение по границам канвы — наклон сохраняется (два пересечения с границами); распространено на урок 1 (наивный кламп x-концов сплющил бы наклон −10 урока 2)
+- [Phase 04.1]: [4.1-06] Контракт проекции весов per-layer: weights[k] — матрица Wk (число[][][]), biases[k] — вектор слоя; boundaryPlane — чистая функция от проекции (НЕ ScenarioNet); eval-сеть сетки собирается из тех же чисел и гонит тензорные опы движка (ScenarioNet.forward — первый внешний потребитель); инвариант «график = движок» — юнит-гейт бит-в-бит (0.84/5.04 после 6 шагов)
+- [Phase 04.1]: [4.1-06] Подложка спирали на стартовых весах — один класс всюду (σ<0.5 необученной сети) — честное поведение TF Playground-стиля; двухцветность ассертирована на обученной сети (e2e 33 после 100 эпох) и rigged-весах выхода (юнит (д))
+- [Phase 04.1]: [4.1-06] projectNet(net, version) — поколение весов Float64Array в проекции: мемо-зависимость react-hooks/exhaustive-deps (error) удовлетворена данными, селектор useRunSlice остался примитивом (R4); перерисовка плоскости на смену записи шага, не на кадр
 
 ### Pending Todos
 
@@ -246,6 +251,6 @@ Recent decisions affecting current work:
 
 ## Session Continuity
 
-Last session: 2026-12-01T17:46:00.672Z
-Stopped at: Completed 4.1-05-PLAN.md
+Last session: 2026-12-01T18:07:55.001Z
+Stopped at: Completed 4.1-06-PLAN.md
 Resume file: None
