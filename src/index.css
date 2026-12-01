@@ -835,10 +835,6 @@ circle.diag-hit:focus-visible {
   fill: var(--color-on-surface);
   font-size: calc(10px * var(--diag-scale, 1));
 }
-.g-node-value-over { /* значение НАД блоком, когда не влезло (2.1-02, фикс 5) */
-  fill: var(--color-on-surface-variant);
-  font-size: calc(9px * var(--diag-scale, 1));
-}
 /* Рамка-нейрон (2.1-03, фикс 4): слабый полупрозрачный фон-контейнер */
 .g-frame-box {
   fill: color-mix(in srgb, var(--color-surface-container) 45%, transparent);

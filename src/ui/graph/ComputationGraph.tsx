@@ -1,12 +1,11 @@
-import { useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { AnimatePresence, motion } from 'motion/react'
 import { run } from '../../run/run'
 import { useRunSlice } from '../../run/useRunSlice'
 import { netShapeOf } from '../../run/scenario'
 import type { StepRecord } from '../../tensor'
 import { formatKey } from '../../format'
-import { fitsValue } from './capacity'
-import { NODE_H, NODE_W, type GraphNode } from './geometry'
+import { NODE_H, NODE_W, valueOverY, type GraphNode } from './geometry'
 import { FRAME_TITLE_H } from './frames'
 import { bindingGrad, bindingValue, nodeGrad, nodeHint, nodeValue, renderNodeOf, type RenderNodeLookup } from './graphHint'
 import { Button } from '../kit'
@@ -20,10 +19,13 @@ import { useScenario } from '../scenario/ScenarioProvider'
  * узлы-значения и операции, рёбра «·» → «+» без промежуточных пересадок).
  * Узел-значение — закруглённый квадрат (константа — белая рамка,
  * параметр — зелёная --color-pos, вычисленное — нейтральная), узел-операция —
- * круг (операции по-элементно); внутри узла — текущее живое значение, после
- * backward-шагов под узлом — градиент (∂L/∂·). Рёбра операнд→оп→результат
- * показывают движение значения; hover — fwd/bwd числа источника. На шаге sgd
- * амбером подсвечиваются параметры (значения обновляются живым прогоном).
+ * круг (операции по-элементно); текущее живое значение — НАД каждым узлом
+ * на стабильной позиции (D-64 п.2/9: «н/д» — тот же слот, позиция не прыгает;
+ * внутри квадрата — только метка символа), после backward-шагов под узлом —
+ * градиент (∂L/∂·). Рёбра операнд→оп→результат показывают движение значения;
+ * hover — fwd/bwd числа источника. На шаге sgd амбером подсвечиваются
+ * параметры (значения обновляются живым прогоном). Автоскролл (D-64 п.12):
+ * якорь группы вне видимой области канвы — плавная прокрутка к узлу.
  *
  * Значения — live-срезы прогона (инвариант «граф = drill-down = движок»):
  * узел показывает число тогда, когда его операция исполнена в текущем сэмпле,
@@ -41,7 +43,7 @@ import { useScenario } from '../scenario/ScenarioProvider'
  * сбрасывается (семантика reload, D-59).
  */
 
-const OP_LABEL_RADIUS: Record<string, number> = { tanh: 17, σ: 15 }
+const OP_LABEL_RADIUS: Record<string, number> = { tanh: 17, σ: 15, '∂': 15 }
 
 
 /** Индекс шага ленты — index записи (walked-опа спека; для групп шагов инвентаря). */
@@ -195,6 +197,33 @@ export function ComputationGraph({ record }: { record: StepRecord | null }) {
       if (activeGroup.edges.has(e.id)) flowIndexOf.set(e.id, flowIdx++)
     }
   }
+  // Автоскролл (D-64 п.12, план 4.1-03): при смене шага (или зума) якорь
+  // группы — оп-станция шага (update — первый параметр) — вне видимой
+  // области .graph-scroll (запас 48px) → прокрутка к центру канвы. Целевые
+  // координаты — из детерминированного инвентаря × zoom (без DOM-метрик);
+  // чтение scroll*-полей контейнера — только внутри эффекта (не в рендере);
+  // reduced-motion/print — 'instant' (детерминизм e2e: ассерт конечной
+  // позиции). Координаты якоря — примитивы в зависимостях: эффект не
+  // перезапускается на каждый рендер прогона (version).
+  const scrollRef = useRef<HTMLDivElement>(null)
+  const anchorX = activeAnchor?.x
+  const anchorY = activeAnchor?.y
+  useEffect(() => {
+    const container = scrollRef.current
+    if (container === null || stepIdx === null || anchorX === undefined || anchorY === undefined) return
+    const cx = anchorX * zoom
+    const cy = anchorY * zoom
+    const MARGIN = 48
+    const inX = cx >= container.scrollLeft + MARGIN && cx <= container.scrollLeft + container.clientWidth - MARGIN
+    const inY = cy >= container.scrollTop + MARGIN && cy <= container.scrollTop + container.clientHeight - MARGIN
+    if (inX && inY) return
+    const reduce = window.matchMedia('(prefers-reduced-motion: reduce)').matches
+    container.scrollTo({
+      left: cx - container.clientWidth / 2,
+      top: cy - container.clientHeight / 2,
+      behavior: reduce ? 'instant' : 'smooth',
+    })
+  }, [stepIdx, zoom, anchorX, anchorY])
 
   const runClick = (node: GraphNode): void => {
     const action = clickOf(renderNodeById, node)
@@ -202,7 +231,7 @@ export function ComputationGraph({ record }: { record: StepRecord | null }) {
   }
 
   return (
-    <div className="graph-scroll">
+    <div className="graph-scroll" ref={scrollRef}>
       {/* зум: уровни 0.5–2.0 (шаг 0.25, сброс 1); transform на внутренней
           обёртке не ломает скролл (габарит обёртки = масштаб канвы);
           лекционный --diag-scale суммируется, не подменяется */}
@@ -339,7 +368,14 @@ export function ComputationGraph({ record }: { record: StepRecord | null }) {
                 <text x={node.x} y={node.y + 3} textAnchor="middle" className="g-op-label">
                   {node.label}
                 </text>
-                <text x={node.x} y={node.y + r + 12} textAnchor="middle" data-testid="station-value" className="g-node-value">
+                {/* значение НАД кругом — стабильный слот (D-64 п.2/9): «н/д» — та же позиция */}
+                <text
+                  x={node.x}
+                  y={valueOverY({ kind: node.kind, y: node.y, r })}
+                  textAnchor="middle"
+                  data-testid="station-value"
+                  className="g-node-value"
+                >
                   {value === undefined ? 'н/д' : formatKey(value)}
                 </text>
                 {grad !== undefined && (
@@ -348,43 +384,34 @@ export function ComputationGraph({ record }: { record: StepRecord | null }) {
                   </text>
                 )}
                 {clickable && (
-                  <circle
-                    cx={node.x}
-                    cy={node.y}
-                    r={r + 5}
-                    className="diag-hit"
-                    style={{ fill: 'transparent' }}
-                    role="button"
-                    tabIndex={0}
-                    aria-label={ariaOf(renderNodeById, node, value)}
-                    onClick={() => runClick(node)}
-                    onKeyDown={onActivate(() => runClick(node))}
-                  />
+                  <NumberHint hint={nodeHint(renderNodeById, node.id)}>
+                    <circle
+                      cx={node.x}
+                      cy={node.y}
+                      r={r + 5}
+                      className="diag-hit"
+                      style={{ fill: 'transparent' }}
+                      role="button"
+                      tabIndex={0}
+                      aria-label={ariaOf(renderNodeById, node, value)}
+                      onClick={() => runClick(node)}
+                      onKeyDown={onActivate(() => runClick(node))}
+                    />
+                  </NumberHint>
                 )}
               </motion.g>
             )
           }
           return (
             <motion.g key={node.id} data-node={node.id} className={cls} {...memberMotion}>
-              {/* квадрат 1:1 (2.1-02, фикс 5): метка сверху, значение внутри;
-                  не влезло (fitsValue) — значение НАД блоком, блок не растягивается */}
+              {/* квадрат 1:1 (2.1-02, фикс 5) + значения над узлами (D-64 п.2/9):
+                  внутри — только метка символа; значение (или «н/д» — тот же
+                  слот, позиция не прыгает) — НАД квадратом, ∂ — под */}
               <rect x={node.x - NODE_W / 2} y={node.y - NODE_H / 2} width={NODE_W} height={NODE_H} rx={8} className="g-node-box" />
-              <SvgSubLabel text={node.label} x={node.x} y={node.y - 8} className="g-node-label" />
-              {value !== undefined && fitsValue(formatKey(value)) ? (
-                <text x={node.x} y={node.y + 12} textAnchor="middle" data-testid="station-value" className="g-node-value">
-                  {formatKey(value)}
-                </text>
-              ) : (
-                <text
-                  x={node.x}
-                  y={value === undefined ? node.y + 12 : node.y - NODE_H / 2 - 8}
-                  textAnchor="middle"
-                  data-testid="station-value"
-                  className={value === undefined ? 'g-node-value' : 'g-node-value g-node-value-over'}
-                >
-                  {value === undefined ? 'н/д' : formatKey(value)}
-                </text>
-              )}
+              <SvgSubLabel text={node.label} x={node.x} y={node.y + 5} className="g-node-label" />
+              <text x={node.x} y={valueOverY(node)} textAnchor="middle" data-testid="station-value" className="g-node-value">
+                {value === undefined ? 'н/д' : formatKey(value)}
+              </text>
               {grad !== undefined && (
                 <text x={node.x} y={node.y + NODE_H / 2 + 14} textAnchor="middle" data-testid="node-grad" className="node-grad">
                   ∂ = {formatKey(grad)}
@@ -433,8 +460,10 @@ export function ComputationGraph({ record }: { record: StepRecord | null }) {
               transition={COLLAPSE_TRANSITION}
             >
               <rect x={f.cx - NODE_W / 2} y={f.cy - NODE_H / 2} width={NODE_W} height={NODE_H} rx={8} className="g-node-box" />
-              <SvgSubLabel text={f.id} x={f.cx} y={f.cy - 8} className="g-node-label" />
-              <text x={f.cx} y={f.cy + 12} textAnchor="middle" data-testid="station-value" className="g-node-value">
+              {/* тот же слот-контракт, что у обычных квадратов: метка внутри,
+                  значение над блоком (D-64 п.2/9) */}
+              <SvgSubLabel text={f.id} x={f.cx} y={f.cy + 5} className="g-node-label" />
+              <text x={f.cx} y={valueOverY({ kind: 'value', y: f.cy })} textAnchor="middle" data-testid="station-value" className="g-node-value">
                 {value === undefined ? 'н/д' : formatKey(value)}
               </text>
               {grad !== undefined && (
