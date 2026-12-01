@@ -4,16 +4,16 @@ milestone: v1.3
 current_phase: "04.1"
 current_phase_name: Правки UX walkthrough (INSERTED 2026-11-25, D-64)
 status: executing
-stopped_at: Completed 4.1-04-PLAN.md
-last_updated: "2026-12-01T17:20:38.262Z"
+stopped_at: Completed 4.1-05-PLAN.md
+last_updated: "2026-12-01T17:46:01.355Z"
 last_activity: 2026-12-01
 last_activity_desc: Phase 04.1 execution started
-state_head: c7065bca73b98d30e7edd2e9351e4d3d5aaf13e2
+state_head: ef9540c2996e380a082d5ebc09e1fbe20e1fda3a
 progress:
   total_phases: 8
   completed_phases: 7
   total_plans: 51
-  completed_plans: 47
+  completed_plans: 49
 ---
 
 # Project State
@@ -28,7 +28,7 @@ See: .planning/PROJECT.md (updated 2026-11-25)
 ## Current Position
 
 Phase: 04.1 (Правки UX walkthrough (INSERTED 2026-11-25, D-64)) — EXECUTING
-Plan: 5 of 7
+Plan: 6 of 7
 Status: Ready to execute
 Last activity: 2026-12-01 — Phase 04.1 execution started
 
@@ -99,6 +99,7 @@ Progress: [███████▌--] 87% (7/8 фаз v1.3+4.1)
 | Phase 4.1 P02 | 2 сессии (wall 11ч 37м; пауза — сетевой сбой) | 5 tasks | 34 files |
 | Phase 04.1 P03 | 13 min | 5 tasks | 16 files |
 | Phase 4.1 P04 | 18 min | 3 tasks | 5 files |
+| Phase 4.1 P05 | 20 min | 4 tasks | 15 files |
 
 ## Accumulated Context
 
@@ -212,6 +213,9 @@ Recent decisions affecting current work:
 - [Phase 4.1]: Refs модели formulaTokens (4.1-04): скаляр — сам символ, тензор/матрица — sym[0] (первый компонент + «+N»-сноска), sgd-пара «до → после» — ref по последнему компоненту («W[0,0][1]»): число результата = значение ПОСЛЕ update (тот же номер, что у ленты шагов), чтение из замороженной записи шага, не живого тензора (AGENTS №5)
 - [Phase 4.1]: Алиасы без номера для нумерованных символов слоя, отсутствующих в формуле шага (4.1-04): sgd спирали пишет «W = W − η·∂L/∂W» при записи W3[0,0]/∂L/∂W3[0,0] — алиас указывает на ту же статью словаря; longest-match сохраняет приоритет нумерованной формы (юнит-гейт (г) поймал разрыв контракта на lesson-3)
 - [Phase 4.1]: e2e-пины чисел панели операции переписаны на тултипы op-sym-символов (4.1-04): панель рендерит формулу, числа — в тултипах и drill; затронуты тесты 1/6/18/21/30/31/36/41 — шире списка плана (1/18/41), все числовые панельные ассерты по must_have «старые .value-btn-ассерты переписаны»
+- [Phase 4.1]: «Шаг» скрывается на экране эпохи: primary-слот футера единственный (kit default = единственная заливка) — btn-epoch-next занимает его с прежней семантикой advance() (мост к startNextEpoch); клавиатура Space/→ работает на обоих экранах; инвариант «Шаг никогда не disabled» — к walkthrough
+- [Phase 4.1]: LOSS-метрика в CardAction шапки «Лосса» — срез лосс-истории: последняя точка epochLossPoints, иначе последняя completedEpochs.lossAfter («н/д» до первого шага) — одно число с лосс-чартом; ResultPanel/LR/тренд/вердикт-зона удалены (вердикт — в таблице «Примеров»)
+- [Phase 4.1]: Футер (индикатор + FooterControls) — сибил keyed-поддерева ScenarioProvider (вне ключа урока): контролы читают только useRunSlice/фасад run — смена урока не перемонтирует футер; модель состава — footerButtons.ts (предмет, не ствол компонента: пара FooterControls.tsx/footerControls.ts = TS1261 на кейс-инсензитивной ФС)
 
 ### Pending Todos
 
@@ -242,6 +246,6 @@ Recent decisions affecting current work:
 
 ## Session Continuity
 
-Last session: 2026-12-01T17:20:37.634Z
-Stopped at: Completed 4.1-04-PLAN.md
+Last session: 2026-12-01T17:46:00.672Z
+Stopped at: Completed 4.1-05-PLAN.md
 Resume file: None
