@@ -13,9 +13,9 @@ import { LESSON1_SCENARIO, LESSON2_SCENARIO, LESSON_CATALOG, SPIRAL_SCENARIO, ty
  *
  * УРОК 1 «Прямая: y = 2x + 10» (goto('/lesson-1-line'); 10 сэмплов × 6 оп
  * walk / 5 кликов, без активации + MSE, D-64 п.4/5) — базовые проверки живого цикла:
- * (1) первый «Шаг»: числа движка в панели — пин ETALON_LESSON1_SAMPLE_1
- *     (сэмпл 1: x = −4 → z = W·x = 1·(−4) = −4), индикатор «шаг 2», тултип
- *     tier 1 с формулой подстановки, drill;
+ * (1) первый «Шаг»: формула шага интерактивными символами (п.8) — «z = W·x»,
+ *     число движка в тултипе символа — пин ETALON_LESSON1_SAMPLE_1
+ *     (сэмпл 1: x = −4 → z = W·x = 1·(−4) = −4), индикатор «шаг 2», drill;
  * (2) полная эпоха 1 пошагово (10 × 5 кликов): DOM без NaN/Infinity/undefined,
  *     backward-поток с mse-grad (клик №3 = скрытая loss + mse-grad), в конце —
  *     экран завершения эпохи;
@@ -100,9 +100,11 @@ import { LESSON1_SCENARIO, LESSON2_SCENARIO, LESSON_CATALOG, SPIRAL_SCENARIO, ty
  *     (reload-семантика D-59): зум 100%, рамки развёрнуты;
  * (40) канонизация адреса (04-08, WINDOWS #8): query-string и хэш снимаются
  *     на валидном пути — URL несёт только урок (DOCS-04);
- * (41) тултип урока 1 (04-08, WINDOWS #6): hover числа выхода mse-grad
- *     (ŷ-вход с градиентом) и affine-grad — формула подстановки с числами
- *     записи; identity-записей в сэмпле больше нет (D-64 п.4).
+ * (41) интерактивная формула урока 1 (04-08, WINDOWS #6 + п.8): op-sym-якоря —
+ *     hover ŷ-входа mse-grad (значение + градиент), результата ∂L/∂ŷ
+ *     (подстановка + итог, aria) и ∂L/∂W affine-grad (формула подстановки),
+ *     W sgd-шага — число после update + .value-changed; identity-записей в
+ *     сэмпле больше нет (D-64 п.4).
  *
  * Скриншот-self-check (baseline 20): перед записью директория очищается;
  * сохраняются скриншоты каждой операции сэмпла 1 урока 1 (5 кликов) и экрана
@@ -255,17 +257,16 @@ async function chooseLessonByKey(page: Page, index: number): Promise<void> {
   await page.keyboard.press('Enter')
 }
 
-test('1) первый «Шаг» исполняет matvec движка: z = −4 (урок 1)', async ({ page }) => {
+test('1) первый «Шаг» исполняет matvec движка: интерактивная формула z = W·x (урок 1)', async ({ page }) => {
   await page.goto('/lesson-1-line')
   await expect(page.getByTestId('step-indicator')).toHaveText('Эпоха 1 · пример 1 · шаг 1')
   await expect(page.getByTestId('architecture-diagram'), 'до первого шага потока нет').not.toHaveAttribute('data-flow')
   await page.getByTestId('btn-next').click()
   await expect(page.getByTestId('step-indicator')).toHaveText('Эпоха 1 · пример 1 · шаг 2')
+  // формула шага — интерактивные символы (D-64 п.8): текст формулы на месте,
+  // числа панелью больше не рендерятся — они в тултипах символов и drill
   const panel = await page.getByTestId('step-panel').textContent()
-  // пин эталон-константы: z = W·x = 1·(−4) = −4
-  expect(panel, 'matvec первого шага: пин ETALON_LESSON1_SAMPLE_1').toMatch(
-    new RegExp(`z\\s*=\\s*${esc(formatKey(lesson1Out(0)))}`),
-  )
+  expect(panel, 'matvec: формула шага интерактивными символами').toMatch(/z\s*=\s*W\s*·\s*x/)
   expect(panel).not.toContain('NaN')
   await expect(page.getByTestId('architecture-diagram'), 'forward-фаза — поток к выходу').toHaveAttribute(
     'data-flow',
@@ -277,20 +278,21 @@ test('1) первый «Шаг» исполняет matvec движка: z = −
     .evaluate((el) => getComputedStyle(el).animationName)
   expect(flowAnimation, 'reduced-motion: бегущий пунктир погашен (animation-name === none)').toBe('none')
 
-  // R5 (01.1-04): tier-1 тултип — hover на первое число панели: значение +
-  // фрагмент формулы с подстановкой + aria-describedby; Escape закрывает;
-  // клик после тултипа по-прежнему открывает полный NumberDrilldown (tier 2)
-  const firstNumber = page.getByTestId('step-panel').locator('.value-btn').first()
-  await firstNumber.hover()
+  // R5 (01.1-04) + п.8: tier-1 тултип — hover на ПЕРВЫЙ СИМВОЛ формулы
+  // (результат z): значение + фрагмент формулы с подстановкой +
+  // aria-describedby; Escape закрывает; клик после тултипа по-прежнему
+  // открывает полный NumberDrilldown (tier 2)
+  const firstSymbol = page.getByTestId('step-panel').locator('[data-testid^="op-sym-"]').first()
+  await firstSymbol.hover()
   const hint = page.getByTestId('number-hint')
   await expect(hint).toBeVisible()
-  await expect(hint).toContainText(formatKey(lesson1Out(0)))
+  await expect(hint, 'число эталона в тултипе символа — пин ETALON_LESSON1_SAMPLE_1').toContainText(formatKey(lesson1Out(0)))
   await expect(hint, 'формула с подстановкой из экспандеров (символы урока 1)').toContainText('W[0,0]')
-  const describedBy = await firstNumber.getAttribute('aria-describedby')
+  const describedBy = await firstSymbol.getAttribute('aria-describedby')
   expect(describedBy, 'a11y: якорь связан с тултипом aria-describedby').toBeTruthy()
   await page.keyboard.press('Escape')
   await expect(hint).toBeHidden()
-  await firstNumber.click()
+  await firstSymbol.click()
   await expect(page.getByTestId('drill-panel')).toBeVisible()
 })
 
@@ -384,8 +386,12 @@ test('6) легаси-хэш #scenario=xor клампится: контент д
   expect(page.url(), 'URL заменён на канонический путь дефолта — без 404 и без хэша').toMatch(/\/lesson-1-line$/)
   await expect(page.getByTestId('step-indicator')).toHaveText('Эпоха 1 · пример 1 · шаг 1')
   await page.getByTestId('btn-next').click()
-  const panel = await page.getByTestId('step-panel').textContent()
-  expect(panel, 'первый шаг дефолтного урока — пин ETALON_LESSON1_SAMPLE_1').toContain(formatKey(lesson1Out(0)))
+  // число первого шага — в тултипе символа формулы (п.8): панель рендерит
+  // формулу, числа живут в тултипах — пин ETALON_LESSON1_SAMPLE_1
+  await page.getByTestId('step-panel').locator('[data-testid^="op-sym-"]').first().hover()
+  await expect(page.getByTestId('number-hint'), 'первый шаг дефолтного урока — пин ETALON_LESSON1_SAMPLE_1').toContainText(
+    formatKey(lesson1Out(0)),
+  )
 })
 
 test('7) UX-02: ArrowRight исполняет шаг вперёд (шаг 1 → 2)', async ({ page }) => {
@@ -723,9 +729,9 @@ test('18) пилот D-40: radix Tooltip/Collapsible — гейты enter/exit, 
   await page.getByTestId('btn-next').click()
 
   // (а) Pitfall 4: enter/exit kit-тултипа под reduce — animation-name === none
-  // (паттерн теста 1, расширен на kit-компонент)
-  const firstNumber = page.getByTestId('step-panel').locator('.value-btn').first()
-  await firstNumber.hover()
+  // (паттерн теста 1, расширен на kit-компонент); якорь — символ формулы (п.8)
+  const firstSymbol = page.getByTestId('step-panel').locator('[data-testid^="op-sym-"]').first()
+  await firstSymbol.hover()
   const hint = page.getByTestId('number-hint')
   await expect(hint).toBeVisible()
   expect(
@@ -791,7 +797,7 @@ test('18) пилот D-40: radix Tooltip/Collapsible — гейты enter/exit, 
   await touchPage.emulateMedia({ reducedMotion: 'reduce' })
   await touchPage.goto('/lesson-1-line')
   await touchPage.getByTestId('btn-next').click()
-  await touchPage.getByTestId('step-panel').locator('.value-btn').first().tap()
+  await touchPage.getByTestId('step-panel').locator('[data-testid^="op-sym-"]').first().tap()
   await expect(touchPage.getByTestId('drill-panel'), 'тап ведёт в drill (tier 2)').toBeVisible()
   await expect(touchPage.getByTestId('number-hint'), 'тултип на touch не показывается').toHaveCount(0)
   await touchCtx.close()
@@ -899,11 +905,13 @@ test('21) урок 1 по прямой ссылке /lesson-1-line: h1 имен�
   await page.getByTestId('btn-next').click()
   await expect(page.getByTestId('step-indicator')).toHaveText('Эпоха 1 · пример 1 · шаг 2')
   const panel = await page.getByTestId('step-panel').textContent()
-  // пин эталон-константы (межраннеровый мостик): z = W·x = 1·(−4) = −4
-  expect(panel, 'matvec первого шага: пин ETALON_LESSON1_SAMPLE_1 (display-минус U+2212)').toMatch(
-    new RegExp(`z\\s*=\\s*${esc(formatKey(lesson1Out(0)))}`),
-  )
+  // формула шага интерактивными символами (п.8); числа панели — в тултипах
+  expect(panel, 'matvec: формула шага символами').toMatch(/z\s*=\s*W\s*·\s*x/)
   expect(panel).not.toContain('NaN')
+  await page.getByTestId('step-panel').locator('[data-testid^="op-sym-"]').first().hover()
+  await expect(page.getByTestId('number-hint'), 'пин ETALON_LESSON1_SAMPLE_1 (display-минус U+2212)').toContainText(
+    formatKey(lesson1Out(0)),
+  )
 })
 
 test('22) переключатель уроков (D-57): 3 пункта, текущий aria-checked; выбор урока 3 — pushState без перезагрузки', async ({
@@ -1207,10 +1215,14 @@ test('30) урок 2: MSE-числа первого сэмпла (ŷ = −3, L =
   expect([yhat0, loss0], 'константы апрува 04-01 Task 1: ŷ = −3, L = 64').toEqual([-3, 64])
 
   // 2 клика (matvec, add): прогноз ŷ = z = 2·(−1) + 1·(−1) + 0 уже вычислен —
-  // число в панели операции; identity-шага нет (D-64 п.4)
+  // тултип символа результата формулы (п.8); identity-шага нет (D-64 п.4)
   await step(page, 2)
   const panel = page.getByTestId('step-panel')
-  await expect(panel, 'панель add: число прогноза ŷ = z').toContainText(formatKey(yhat0))
+  await expect(panel, 'панель add: формула шага символами').toContainText('z = W·x + b')
+  await panel.locator('[data-testid="op-sym-z"]').first().hover()
+  await expect(page.getByTestId('number-hint'), 'тултип результата: прогноз ŷ = z').toContainText(formatKey(yhat0))
+  await page.keyboard.press('Escape')
+  await expect(page.getByTestId('number-hint')).toBeHidden()
   await expect(page.getByTestId('result-zone'), '«Результат» до лосс-опы: ŷ и L — «н/д»').toContainText('ŷ = н/д')
 
   // клик №3 = скрытая mse + mse-grad: L = (−3 − (−11))² = 64 — в «Результате»
@@ -1235,11 +1247,20 @@ test('31) урок 2: учебный момент нулевого входа �
   // (клик №4 = affine-grad; индикатор — следующая видимая опа sgd = 6)
   await step(page, L2_CLICKS + 4)
   await expect(page.getByTestId('step-indicator')).toHaveText('Эпоха 1 · пример 2 · шаг 6')
-  const panel = await page.getByTestId('step-panel').textContent()
-  expect(panel, '4-й клик — градиенты нейрона (affine-grad)').toContain('∂L/∂W = ∂L/∂z · x')
-  expect(panel, 'нулевой вход: ∂L/∂w₁ = ∂L/∂z · x₁ = ∂L/∂z · 0').toMatch(/∂L\/∂W\s*=\s*0,\s*0/)
-  expect(panel, 'биас всё же шагает (∂L/∂z ≠ 0)').toMatch(/∂L\/∂b\s*=\s*[-−](?!=)\d/)
-  expect(panel, 'нарратив учебного момента').toContain('На примере (0, 0) оба входа нулевые')
+  const panel = page.getByTestId('step-panel')
+  await expect(panel, '4-й клик — градиенты нейрона (affine-grad)').toContainText('∂L/∂W = ∂L/∂z · x')
+  // нулевой вход: ∂L/∂w₁ = ∂L/∂z · x₁ = ∂L/∂z · 0 — числа строк градиентов
+  // теперь в тултипах символов формулы (п.8)
+  const hint = page.getByTestId('number-hint')
+  await panel.locator('[data-testid="op-sym-dL-dW"]').first().hover()
+  await expect(hint, 'нулевой вход: ∂L/∂W = 0').toContainText('∂L/∂W = 0')
+  await page.keyboard.press('Escape')
+  await expect(hint).toBeHidden()
+  await panel.locator('[data-testid="op-sym-dL-db"]').first().hover()
+  await expect(hint, 'биас всё же шагает (∂L/∂z ≠ 0)').toContainText(/∂L\/∂b\s*=\s*[-−](?!=)\d/)
+  await page.keyboard.press('Escape')
+  await expect(hint).toBeHidden()
+  await expect(panel, 'нарратив учебного момента').toContainText('На примере (0, 0) оба входа нулевые')
 })
 
 test('32) спираль: «Запустить эпоху» исполняет 900 оп без NaN; экран завершения эпохи (точность/лосс)', async ({
@@ -1379,8 +1400,11 @@ test('36) публичные закладки: бывшие пути /neuron и 
     await expect(page.locator('h1'), `${path}: открыт урок 1`).toHaveText('Урок 1 · Прямая: y = 2x + 10')
     await expect(page.getByTestId('step-indicator'), `${path}: прогон с первой операции`).toHaveText('Эпоха 1 · пример 1 · шаг 1')
     await page.getByTestId('btn-next').click()
-    const panel = await page.getByTestId('step-panel').textContent()
-    expect(panel, `${path}: первый шаг урока 1 — пин ETALON_LESSON1_SAMPLE_1`).toContain(formatKey(lesson1Out(0)))
+    // число первого шага — в тултипе символа формулы (п.8)
+    await page.getByTestId('step-panel').locator('[data-testid^="op-sym-"]').first().hover()
+    await expect(page.getByTestId('number-hint'), `${path}: первый шаг урока 1 — пин ETALON_LESSON1_SAMPLE_1`).toContainText(
+      formatKey(lesson1Out(0)),
+    )
   }
 
   // легаси-хэш с бывшими значениями сценария: формат умер, закладка жива
@@ -1564,7 +1588,7 @@ test('40) канонизация адреса (WINDOWS #8): query и хэш сн
   await expect(page.locator('h1')).toHaveText(L2.title)
 })
 
-test('41) тултип урока 1 (WINDOWS #6): hover ŷ-входа mse-grad (значение + градиент) и выхода affine-grad — формула подстановки с числами записи; identity-записей нет (D-64 п.4)', async ({
+test('41) интерактивная формула (WINDOWS #6 + п.8): hover ŷ-входа mse-grad (значение + градиент), результата ∂L/∂ŷ (подстановка + итог), ∂L/∂W affine-grad (формула подстановки) и W sgd-шага (число после update, changed-акцент); identity-записей нет (D-64 п.4)', async ({
   page,
 }) => {
   await page.goto('/lesson-1-line')
@@ -1572,7 +1596,7 @@ test('41) тултип урока 1 (WINDOWS #6): hover ŷ-входа mse-grad (
   const formula = page.getByTestId('hint-formula')
   // привязка литералов к эталон-константам сэмпла 1 (x = −4 → y = 2):
   // ŷ = эталон[1] (add), L = эталон[2] (mse), ∂L/∂ŷ = эталон[3],
-  // ∂L/∂W = эталон[4]
+  // ∂L/∂W = эталон[4], sgd «после» = эталон[5]
   const dW = (ETALON_LESSON1_SAMPLE_1[4]!.outputs as number[][])[0]![0]!
   expect([
     lesson1Out(1),
@@ -1581,18 +1605,19 @@ test('41) тултип урока 1 (WINDOWS #6): hover ŷ-входа mse-grad (
     lesson1Out(3),
     L1.samples[0]!.x[0],
     dW,
-  ]).toEqual([1, 2, 1, -2, -4, 8])
+    lesson1SgdAfter(),
+  ]).toEqual([1, 2, 1, -2, -4, 8, 0.84])
 
-  /** Hover числа панели операции (data-ref) → тултип; затем уход. */
-  const hoverFormula = async (ref: string): Promise<void> => {
-    await page.locator(`[data-ref="${ref}"]`).hover()
-    await expect(hint, `${ref}: тултип числа`).toBeVisible()
+  /** Hover символа формулы панели (op-sym-<ascii>) → тултип; затем уход. */
+  const hoverSymbol = async (ascii: string): Promise<void> => {
+    await page.getByTestId(`op-sym-${ascii}`).first().hover()
+    await expect(hint, `op-sym-${ascii}: тултип символа`).toBeVisible()
   }
 
-  // клик №3 = скрытая mse + mse-grad: вход ŷ записиmse-grad несёт значение
+  // клик №3 = скрытая mse + mse-grad: ŷ — вход записи (∂L/∂ŷ) несёт значение
   // ŷ = 1 и градиент ∂L/∂ŷ = −2 (тултип без формулы: ŷ — вход, не выход)
   await step(page, L1_BACKWARD_CLICK)
-  await hoverFormula('ŷ[0]')
+  await hoverSymbol('yhat')
   await expect(hint).toContainText(`ŷ = ${formatKey(lesson1Out(1))}`)
   await expect(hint, 'градиент входа — пин эталона (∂L/∂ŷ = −2)').toContainText(
     `∂L/∂ŷ = ${formatKey(lesson1Out(3))}`,
@@ -1600,11 +1625,34 @@ test('41) тултип урока 1 (WINDOWS #6): hover ŷ-входа mse-grad (
   await page.keyboard.press('Escape')
   await expect(hint).toBeHidden()
 
-  // клик №4 — affine-grad: ∂L/∂W = ∂L/∂z · x — формула с подстановкой
+  // результат формулы (∂L/∂ŷ) — подстановка чисел + итог (п.8, aria-контракт)
+  await hoverSymbol('dL-dyhat')
+  await expect(page.getByTestId('op-sym-dL-dyhat').first(), 'результат — aria «подстановка и итог»').toHaveAttribute(
+    'aria-label',
+    'результат — подстановка и итог',
+  )
+  await expect(formula, 'подстановка 2(ŷ − y) с числами записи').toHaveText('2·(ŷ[0] − y[0]) = 2·(1 − 2) = −2')
+  await page.keyboard.press('Escape')
+  await expect(hint).toBeHidden()
+
+  // клик №4 — affine-grad: символ ∂L/∂W → формула с подстановкой
   await page.getByTestId('btn-next').click()
-  await hoverFormula('∂L/∂W[0]')
+  await hoverSymbol('dL-dW')
   await expect(hint).toContainText(`∂L/∂W = ${formatKey(dW)}`)
   await expect(formula).toHaveText('∂L/∂z[0]·x[0] = −2·−4 = 8')
   await page.keyboard.press('Escape')
   await expect(hint).toBeHidden()
+
+  // клик №5 — sgd: символ W — число ПОСЛЕ update (номер шага ленты) — пин
+  // эталона (пара «до → после» 1 → 0.84); изменившийся символ формулы несёт
+  // .value-changed (акцент перенесён с строк параметров на формулу, п.8)
+  await page.getByTestId('btn-next').click()
+  await hoverSymbol('W')
+  await expect(hint, 'результат sgd — значение после update (пин эталона[5])').toContainText(formatKey(lesson1SgdAfter()))
+  await page.keyboard.press('Escape')
+  await expect(hint).toBeHidden()
+  await expect(page.getByTestId('op-sym-W').first(), 'изменившийся символ sgd — tertiary-тинт (.value-changed)').toHaveClass(
+    /value-changed/,
+  )
+  await expect(page.getByTestId('op-sym-eta'), 'η не менялась — без акцента').not.toHaveClass(/value-changed/)
 })
