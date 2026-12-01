@@ -243,6 +243,6 @@ Phases execute in numeric order: 1 → 2 → 3 → 4
 | 2.1. Правки визуализации графа вычислений (INSERTED) | 3/3 | Complete (UAT-фикс D-36) | 2026-11-17 |
 | 3. shadcn и анимация действий | 5/5 | Complete    | 2026-11-19 |
 | 4. Сценарии, клиентский роутинг и лекционный режим | 8/8 | Complete    | 2026-11-25 |
-| 4.1. Правки UX walkthrough (INSERTED, D-64) | 6/7 | In Progress | — |
+| 4.1. Правки UX walkthrough (INSERTED, D-64) | 7/7 | In Progress | — |
 
 > ¹ Phase 1 закрыта с дескоупом по решению владельца (D-24, 2026-11-05): сбор данных H2/H3 и go/no-go-вердикт отложены на пост-разработочный этап — активация только по явному запросу; трекается в `.planning/todos/pending/deferred-h2-h3-validation.md`. Критерий 4 (нотация/токены) и прототип верифицированы (01-VERIFICATION.md).

@@ -3,17 +3,17 @@ gsd_state_version: "1.0"
 milestone: v1.3
 current_phase: "04.1"
 current_phase_name: Правки UX walkthrough (INSERTED 2026-11-25, D-64)
-status: executing
-stopped_at: Completed 4.1-06-PLAN.md
-last_updated: "2026-12-01T18:07:55.657Z"
+status: verifying
+stopped_at: Completed 4.1-07-PLAN.md
+last_updated: "2026-12-01T18:29:14.785Z"
 last_activity: 2026-12-01
 last_activity_desc: Phase 04.1 execution started
-state_head: 914cf08e2036e2ec3c6219f387297533a35262c4
+state_head: 7503f8b0fdbe513e568f930dd9bc82ebcfa1735a
 progress:
   total_phases: 8
   completed_phases: 7
   total_plans: 51
-  completed_plans: 50
+  completed_plans: 51
 ---
 
 # Project State
@@ -29,7 +29,7 @@ See: .planning/PROJECT.md (updated 2026-11-25)
 
 Phase: 04.1 (Правки UX walkthrough (INSERTED 2026-11-25, D-64)) — EXECUTING
 Plan: 7 of 7
-Status: Ready to execute
+Status: Phase complete — ready for verification
 Last activity: 2026-12-01 — Phase 04.1 execution started
 
 Progress: [███████▌--] 87% (7/8 фаз v1.3+4.1)
@@ -101,6 +101,7 @@ Progress: [███████▌--] 87% (7/8 фаз v1.3+4.1)
 | Phase 4.1 P04 | 18 min | 3 tasks | 5 files |
 | Phase 4.1 P05 | 20 min | 4 tasks | 15 files |
 | Phase 04.1 P06 | 18 min | 3 tasks | 4 files |
+| Phase 04.1 P07 | 20 min | 4 tasks | 8 files |
 
 ## Accumulated Context
 
@@ -221,6 +222,9 @@ Recent decisions affecting current work:
 - [Phase 04.1]: [4.1-06] Контракт проекции весов per-layer: weights[k] — матрица Wk (число[][][]), biases[k] — вектор слоя; boundaryPlane — чистая функция от проекции (НЕ ScenarioNet); eval-сеть сетки собирается из тех же чисел и гонит тензорные опы движка (ScenarioNet.forward — первый внешний потребитель); инвариант «график = движок» — юнит-гейт бит-в-бит (0.84/5.04 после 6 шагов)
 - [Phase 04.1]: [4.1-06] Подложка спирали на стартовых весах — один класс всюду (σ<0.5 необученной сети) — честное поведение TF Playground-стиля; двухцветность ассертирована на обученной сети (e2e 33 после 100 эпох) и rigged-весах выхода (юнит (д))
 - [Phase 04.1]: [4.1-06] projectNet(net, version) — поколение весов Float64Array в проекции: мемо-зависимость react-hooks/exhaustive-deps (error) удовлетворена данными, селектор useRunSlice остался примитивом (R4); перерисовка плоскости на смену записи шага, не на кадр
+- [Phase 04.1]: Каркас-инвариант e2e-41 — по измеренному факту: высота/ширина граф-карточки идентичны при появлении чисел, сдвиг top = дельта высоты ленты (значения пилюль, pre-existing StepperBand); сглаживание ленты — нескоуп — Мотив: п.9 UI-SPEC — над графом ничего не появляется/не схлопывается; проба показала источник сдвига вне зоны графа
+- [Phase 04.1]: NFR-01 замер (критерий 8): шаг 4.383 мкс/клик (0.73 мкс/walked-опу с StepRecord, запас ×22 800 к 100 мс), сетка boundary-плоскости 24×24 — 0.575 мс (вне критического пути); замер временным vitest-итом, числа в 4.1-07-SUMMARY — Мотив: гейт критерия 8 ROADMAP; методика плана — performance.now вокруг 1000 advance()
+- [Phase 04.1]: Absence-гейты умерших зон консолидированы в сводный e2e-41; lecture-кадры возвращены в baseline (deferred #3); Collapsible open-зеркало не возвращается — нет app-хоста после удаления панели звена (deferred #2) — Мотив: селекторная гигиена плана 07; UX-06 инвалидирован D-64 — зон-хостов больше нет
 
 ### Pending Todos
 
@@ -251,6 +255,6 @@ Recent decisions affecting current work:
 
 ## Session Continuity
 
-Last session: 2026-12-01T18:07:55.001Z
-Stopped at: Completed 4.1-06-PLAN.md
+Last session: 2026-12-01T18:29:14.131Z
+Stopped at: Completed 4.1-07-PLAN.md
 Resume file: None
