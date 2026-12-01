@@ -338,10 +338,10 @@ describe('SPIRAL_SCENARIO: состав (D-52/D-53, константы апру�
     }
   })
 
-  it('граф циклами по слоям: 62 узла, 7 рамок-нейронов «Нейрон 1…7»; члены рамок = параметры + «·»/«+» своего нейрона', () => {
+  it('граф циклами по слоям: 64 узла (L3_NODES 62→64, D-64 п.5), 7 рамок-нейронов «Нейрон 1…7»; члены рамок = параметры + «·»/«+» своего нейрона', () => {
     const spec = SPIRAL_SCENARIO
     const r = spec.render
-    expect(r.nodes).toHaveLength(62)
+    expect(r.nodes).toHaveLength(64)
     expect(r.frames.map((f) => f.title)).toEqual([
       'Нейрон 1',
       'Нейрон 2',
@@ -367,10 +367,15 @@ describe('SPIRAL_SCENARIO: состав (D-52/D-53, константы апру�
       const internal = n.role === 'param' || (n.kind === 'op' && (n.label === '·' || n.label === '+'))
       expect(members.has(n.id), `${n.id} ${internal ? '— внутренний — член рамки' : '— последующее вычисление — вне рамки'}`).toBe(internal)
     }
-    // группы шагов без dangling-ссылок; шагов = ops.length
+    // группы шагов без dangling-ссылок; шагов = ops.length; скрытая loss-опа —
+    // пустая группа (D-64 п.5, A1), видимые шаги непусты
     expect(r.stepGroups).toHaveLength(spec.ops.length)
     for (const [step, ids] of r.stepGroups.entries()) {
-      expect(ids.length, `шаг ${String(step)}: группа непуста`).toBeGreaterThan(0)
+      if (spec.ops[step]?.hidden === true) {
+        expect(ids.length, `шаг ${String(step)}: группа скрытой опы пуста`).toBe(0)
+      } else {
+        expect(ids.length, `шаг ${String(step)}: группа непуста`).toBeGreaterThan(0)
+      }
       for (const id of ids) expect(known.has(id), `шаг ${String(step)}: узел ${id} существует`).toBe(true)
     }
   })
@@ -472,5 +477,73 @@ describe('ScenarioRender без звеньевого слоя (D-64 п.1 — ф�
         expect(Object.keys(n.click), `${spec.id}: клик ${n.id} — только drill`).toEqual(['drill'])
       }
     }
+  })
+})
+
+/**
+ * Гейты backward-опы лосс-градиента на графе (D-64 п.5, план 4.1-03 — супрессия
+ * D-32 частичная: сама loss-опа на граф НЕ возвращается; возвращаются
+ * узел-метка y — биндинг target сэмпла, «н/д» никогда — и станция «∂» с живым
+ * ∂L/∂ŷ: биндинг {kind:'grad'} тензора h выходного слоя, step = индекс
+ * loss-grad-опы — гейт видимости, число появляется после loss-grad-шага).
+ * Спираль — зеркально (единое правило A1): op:bce-grad, h[2], шаг 10.
+ */
+describe('Граф: узлы y и «∂» — backward-опа лосс-градиента (D-64 п.5, план 4.1-03)', () => {
+  it('урок 1: y {value/const, target, drill y}; op:mse-grad {op, «∂», grad h/0/0 шаг 3, drill ∂L/∂ŷ}; рёбра ŷ→∂, y→∂', () => {
+    const r = LESSON1_SCENARIO.render
+    const y = r.nodes.find((n) => n.id === 'y')
+    expect(y, 'узел-метка y на графе').toBeDefined()
+    expect(y!.kind).toBe('value')
+    expect(y!.role).toBe('const')
+    expect(y!.value).toEqual({ kind: 'target' })
+    expect(y!.click).toEqual({ drill: 'y' })
+    const dg = r.nodes.find((n) => n.id === 'op:mse-grad')
+    expect(dg, 'станция backward-опы лосс-градиента на графе').toBeDefined()
+    expect(dg!.kind).toBe('op')
+    expect(dg!.role).toBe('op')
+    expect(dg!.label).toBe('∂')
+    expect(dg!.value, 'значение станции — ∂L/∂ŷ (grad тензора h, шаг loss-grad)').toEqual({
+      kind: 'grad',
+      slot: 'h',
+      layer: 0,
+      index: 0,
+      step: 3,
+    })
+    expect(dg!.click).toEqual({ drill: '∂L/∂ŷ' })
+    expect(r.edges.some((e) => e.from === 'ŷ' && e.to === 'op:mse-grad'), 'ребро ŷ→∂').toBe(true)
+    expect(r.edges.some((e) => e.from === 'y' && e.to === 'op:mse-grad'), 'ребро y→∂').toBe(true)
+  })
+
+  it('урок 2: зеркально (y, op:mse-grad, рёбра ŷ→∂, y→∂)', () => {
+    const r = LESSON2_SCENARIO.render
+    const y = r.nodes.find((n) => n.id === 'y')
+    expect(y, 'узел-метка y на графе').toBeDefined()
+    expect(y!.kind).toBe('value')
+    expect(y!.value).toEqual({ kind: 'target' })
+    const dg = r.nodes.find((n) => n.id === 'op:mse-grad')
+    expect(dg, 'станция backward-опы лосс-градиента на графе').toBeDefined()
+    expect(dg!.label).toBe('∂')
+    expect(dg!.value).toEqual({ kind: 'grad', slot: 'h', layer: 0, index: 0, step: 3 })
+    expect(r.edges.some((e) => e.from === 'ŷ' && e.to === 'op:mse-grad'), 'ребро ŷ→∂').toBe(true)
+    expect(r.edges.some((e) => e.from === 'y' && e.to === 'op:mse-grad'), 'ребро y→∂').toBe(true)
+  })
+
+  it('спираль: y и op:bce-grad {grad h/2/0 шаг 10} — единое правило A1', () => {
+    const r = SPIRAL_SCENARIO.render
+    const y = r.nodes.find((n) => n.id === 'y')
+    expect(y, 'узел-метка y на графе спирали').toBeDefined()
+    expect(y!.kind).toBe('value')
+    expect(y!.value).toEqual({ kind: 'target' })
+    const dg = r.nodes.find((n) => n.id === 'op:bce-grad')
+    expect(dg, 'станция backward-опы лосс-градиента на графе').toBeDefined()
+    expect(dg!.kind).toBe('op')
+    expect(dg!.label).toBe('∂')
+    expect(dg!.value, '∂L/∂ŷ спирали — grad тензора h[2], шаг bce-grad').toEqual({
+      kind: 'grad',
+      slot: 'h',
+      layer: 2,
+      index: 0,
+      step: 10,
+    })
   })
 })

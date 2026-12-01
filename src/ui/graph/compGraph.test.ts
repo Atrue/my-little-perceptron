@@ -10,14 +10,20 @@
  * из структуры).
  *
  * 02-05: инвентарь параметризован спеком; план 04-06 (D-54 — библиотека ровно
- * трёх уроков): спираль 2-(3-3)-1 (многослойный граф — 62 звена, 18 шагов) и
- * урок 1 «Прямая» 1-1-1 (8 звеньев, 8 шагов). Гейты (все три урока):
- * детерминизм, связность (каждое звено имеет ≥1 ребро), инвентарь,
- * группы шагов ленты, отсутствие dangling-ссылок шагов (D-32).
+ * трёх уроков): спираль 2-(3-3)-1 (многослойный граф) и урок 1 «Прямая»
+ * 1-1-1. План 4.1-03 (D-64 п.2/3/5/9): значения над узлами — чистая функция
+ * позиции valueOverY («н/д» — та же позиция, слот не прыгает — п.9); фазные
+ * группы шага — подсветка = исполняемая операция (forward — входящие рёбра,
+ * backward — конус цепи до результата, update — без рёбер); на графе
+ * возвращены узел-метка y и станция «∂» (∂L/∂ŷ — супрессия D-32 частичная).
+ * Гейты (все три урока): детерминизм, связность (каждое звено имеет ≥1
+ * ребро), инвентарь, фазные группы шагов ленты, отсутствие dangling-ссылок
+ * шагов (D-32).
  */
 
 import { describe, expect, it } from 'vitest'
-import { buildGraph, graphBounds, type GraphNode } from './geometry'
+import { buildGraph, graphBounds, NODE_H, type GraphNode } from './geometry'
+import * as geometry from './geometry'
 import { buildInventory } from './inventory'
 import { LESSON1_SCENARIO, LESSON2_SCENARIO, SPIRAL_SCENARIO, type ScenarioModel } from '../../run/scenario'
 
@@ -116,9 +122,9 @@ function inventoryGates(spec: ScenarioModel, label: string): void {
 describe('compGraph: инвентарь звеньев спирали 2-(3-3)-1 (многослойный граф)', () => {
   const inv = buildInventory(SPIRAL_SCENARIO)
 
-  it('константы: x[0], x[1] — белая рамка (y — вне графа, D-32)', () => {
+  it('константы: x[0], x[1], y — белая рамка (y возвращён на граф, D-64 п.5 — супрессия D-32 частичная)', () => {
     const consts = inv.nodes.filter((n) => n.role === 'const')
-    expect(ids(consts).sort()).toEqual(['x[0]', 'x[1]'])
+    expect(ids(consts).sort()).toEqual(['x[0]', 'x[1]', 'y'])
   })
 
   it('параметры: все 25 (W1×6, b1×3, W2×9, b2×3, W3×3, b3) отображены и обновляются (Gap-ответ владельца)', () => {
@@ -129,13 +135,14 @@ describe('compGraph: инвентарь звеньев спирали 2-(3-3)-1 
     }
   })
 
-  it('операции по-элементно: «·»×7, «+»×7, tanh×6, σ (update и bce вне графа, D-32/2.1)', () => {
+  it('операции по-элементно: «·»×7, «+»×7, tanh×6, σ, ∂×1 (update и bce вне графа, D-32/2.1; backward-опа bce-grad — D-64 п.5)', () => {
     const ops = inv.nodes.filter((n) => n.kind === 'op')
-    expect(ops).toHaveLength(21)
+    expect(ops).toHaveLength(22)
     expect(ops.filter((n) => n.label === '·')).toHaveLength(7)
     expect(ops.filter((n) => n.label === '+')).toHaveLength(7)
     expect(ops.filter((n) => n.label === 'tanh')).toHaveLength(6)
     expect(ops.filter((n) => n.label === 'σ')).toHaveLength(1)
+    expect(ops.filter((n) => n.label === '∂')).toHaveLength(1)
   })
 
   it('промежуточные значения — только именованные звенья цепи: z1×3, a1×3, z2×3, a2×3, z3, ŷ (matvec-промежуточные удалены)', () => {
@@ -158,8 +165,8 @@ describe('compGraph: инвентарь звеньев спирали 2-(3-3)-1 
     ])
   })
 
-  it('итого 62 звена: 2 константы + 25 параметров + 21 операция + 14 значений', () => {
-    expect(inv.nodes).toHaveLength(62)
+  it('итого 64 звена: 3 константы (x, y) + 25 параметров + 22 операции + 14 значений (D-64 п.5: L3_NODES 62→64)', () => {
+    expect(inv.nodes).toHaveLength(64)
   })
 
   it('18 групп шагов ленты; 18-я (sgd) — только параметры, update-узла нет', () => {
@@ -173,11 +180,11 @@ describe('compGraph: инвентарь звеньев спирали 2-(3-3)-1 
 describe('compGraph: инвентарь звеньев урока 1 «Прямая» 1-1-1 (D-51/D-64: без узла «=»)', () => {
   const inv = buildInventory(LESSON1_SCENARIO)
 
-  it('7 звеньев: 1 константа (x) + 2 параметра (W, b) + 2 операции (· +) + 2 значения (z, ŷ); лосс, update и identity-шаг вне графа (D-32/2.1/D-64 п.4)', () => {
-    expect(inv.nodes).toHaveLength(7)
-    expect(ids(inv.nodes.filter((n) => n.role === 'const')).sort()).toEqual(['x[0]'])
+  it('9 звеньев: 2 константы (x, y) + 2 параметра (W, b) + 3 операции (· + ∂) + 2 значения (z, ŷ); лосс, update и identity-шаг вне графа (D-32/2.1/D-64 п.4; y и «∂» возвращены — D-64 п.5)', () => {
+    expect(inv.nodes).toHaveLength(9)
+    expect(ids(inv.nodes.filter((n) => n.role === 'const')).sort()).toEqual(['x[0]', 'y'])
     expect(ids(inv.nodes.filter((n) => n.role === 'param')).sort()).toEqual(['W[0]', 'b[0]'])
-    expect(inv.nodes.filter((n) => n.kind === 'op').map((n) => n.label)).toEqual(['·', '+'])
+    expect(inv.nodes.filter((n) => n.kind === 'op').map((n) => n.label)).toEqual(['·', '+', '∂'])
     expect(ids(inv.nodes.filter((n) => n.role === 'computed')).sort()).toEqual(['z', 'ŷ'])
   })
 
@@ -193,11 +200,11 @@ describe('compGraph: инвентарь звеньев урока 1 «Пряма
 describe('compGraph: инвентарь звеньев урока 2 «Плоскость» 2-1 (зеркало урока 1, D-64)', () => {
   const inv = buildInventory(LESSON2_SCENARIO)
 
-  it('9 звеньев: 2 константы (x1, x2) + 3 параметра (W×2, b) + 2 операции (· +) + 2 значения (z, ŷ)', () => {
-    expect(inv.nodes).toHaveLength(9)
-    expect(ids(inv.nodes.filter((n) => n.role === 'const')).sort()).toEqual(['x[0]', 'x[1]'])
+  it('11 звеньев: 3 константы (x1, x2, y) + 3 параметра (W×2, b) + 3 операции (· + ∂) + 2 значения (z, ŷ) — зеркало урока 1 (D-64 п.5)', () => {
+    expect(inv.nodes).toHaveLength(11)
+    expect(ids(inv.nodes.filter((n) => n.role === 'const')).sort()).toEqual(['x[0]', 'x[1]', 'y'])
     expect(ids(inv.nodes.filter((n) => n.role === 'param')).sort()).toEqual(['W[0]', 'W[1]', 'b[0]'])
-    expect(inv.nodes.filter((n) => n.kind === 'op').map((n) => n.label)).toEqual(['·', '+'])
+    expect(inv.nodes.filter((n) => n.kind === 'op').map((n) => n.label)).toEqual(['·', '+', '∂'])
     expect(ids(inv.nodes.filter((n) => n.role === 'computed')).sort()).toEqual(['z', 'ŷ'])
   })
 
@@ -207,6 +214,77 @@ describe('compGraph: инвентарь звеньев урока 2 «Плоск
     const g = inv.stepGroups[5]!
     expect(g.nodes.has('op:update')).toBe(false)
     expect([...g.nodes].filter((id) => id === 'W[0]' || id === 'W[1]' || id === 'b[0]')).toHaveLength(3)
+  })
+})
+
+/**
+ * Гейты плана 4.1-03 (D-64 п.2/3/5/9): фазные группы шага — подсветка шага
+ * совпадает с исполняемой операцией. forward — ВХОДЯЩИЕ рёбра оп-группы
+ * (операнды → оп); backward — рёбра предкового конуса до результата группы
+ * (mse-grad — входы станции ∂; affine — цепь от операндов/параметров до ŷ);
+ * update — рёбер НЕТ (подсветка параметров без анимации); loss-группа пуста
+ * (шаг скрыт, A1). Значения над узлами — чистая функция позиции valueOverY
+ * (оп-круг y−r−8, квадрат y−NODE_H/2−8; «н/д» — та же позиция, п.9).
+ */
+describe('compGraph: фазные группы шага и значения над узлами (D-64, план 4.1-03)', () => {
+  const inv = buildInventory(LESSON1_SCENARIO)
+
+  it('forward-группа (шаг 1): edges = ВХОДЯЩИЕ рёбра оп-группы (операнды → оп)', () => {
+    expect([...inv.stepGroups[0]!.nodes]).toEqual(['op:matvec'])
+    const groupEdges = [...inv.stepGroups[0]!.edges]
+    expect(groupEdges, 'ровно рёбра операндов станции «·»').toHaveLength(2)
+    expect(groupEdges).toEqual(expect.arrayContaining(['x[0]->op:matvec', 'W[0]->op:matvec']))
+  })
+
+  it('backward-группа mse-grad (шаг 4): узел — станция «∂»; edges = {ŷ→∂, y→∂}', () => {
+    expect([...inv.stepGroups[3]!.nodes]).toEqual(['op:mse-grad'])
+    const groupEdges = [...inv.stepGroups[3]!.edges]
+    expect(groupEdges, 'входы станции ∂: ŷ и y').toHaveLength(2)
+    expect(groupEdges).toEqual(expect.arrayContaining(['ŷ->op:mse-grad', 'y->op:mse-grad']))
+  })
+
+  it('backward-группа affine-grad (шаг 5): edges = конус цепи от операндов/параметров до результата ŷ', () => {
+    expect([...inv.stepGroups[4]!.nodes].sort()).toEqual(['op:add', 'op:matvec'])
+    const groupEdges = [...inv.stepGroups[4]!.edges]
+    expect(groupEdges, 'цепь x/W/b → «·» → «+» → z → ŷ').toHaveLength(6)
+    expect(groupEdges).toEqual(
+      expect.arrayContaining([
+        'x[0]->op:matvec',
+        'W[0]->op:matvec',
+        'op:matvec->op:add',
+        'b[0]->op:add',
+        'op:add->z',
+        'z->ŷ',
+      ]),
+    )
+  })
+
+  it('update-группа: edges пусты (без анимации), nodes = параметры; loss-группа пуста (шаг скрыт, A1)', () => {
+    expect([...inv.stepGroups[5]!.nodes].sort()).toEqual(['W[0]', 'b[0]'])
+    expect(inv.stepGroups[5]!.edges.size, 'update — подсветка параметров без рёбер').toBe(0)
+    expect(inv.stepGroups[2]!.nodes.size, 'loss-группа скрытого шага пуста').toBe(0)
+    expect(inv.stepGroups[2]!.edges.size).toBe(0)
+  })
+
+  it('инвентарь уроков 1–2: узлы y (value) и op:mse-grad (op, «∂») присутствуют; связность держат общие гейты инвентаря', () => {
+    for (const spec of [LESSON1_SCENARIO, LESSON2_SCENARIO]) {
+      const lessonInv = buildInventory(spec)
+      const y = lessonInv.nodeById.get('y')
+      expect(y, `${spec.id}: узел-метка y на графе`).toBeDefined()
+      expect(y!.kind, 'y — узел-значение').toBe('value')
+      const dg = lessonInv.nodeById.get('op:mse-grad')
+      expect(dg, `${spec.id}: станция «∂» на графе`).toBeDefined()
+      expect(dg!.kind, '«∂» — оп-станция').toBe('op')
+      expect(dg!.label, 'глиф станции — «∂»').toBe('∂')
+    }
+  })
+
+  it('valueOverY: значение НАД узлом — оп-круг y−r−8, квадрат y−NODE_H/2−8 (п.2); «н/д» — та же функция позиции (п.9)', () => {
+    const fn = (geometry as unknown as Record<string, unknown>).valueOverY
+    expect(typeof fn, 'valueOverY экспортирован из geometry (чистая функция позиции)').toBe('function')
+    const over = fn as (node: { kind: 'op' | 'value'; y: number; r?: number }) => number
+    expect(over({ kind: 'op', y: 100, r: 15 }), 'оп-круг: y − r − 8').toBe(77)
+    expect(over({ kind: 'value', y: 100 }), 'квадрат: y − NODE_H/2 − 8').toBe(100 - NODE_H / 2 - 8)
   })
 })
 
