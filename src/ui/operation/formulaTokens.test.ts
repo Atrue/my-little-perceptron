@@ -103,9 +103,10 @@ describe('formulaTokens — интерактивные символы форму
       ['W', 'W', false, false],
       ['x', 'x', false, false],
     ])
-    // результат формулы: hover несёт подстановку чисел записи («z = W·x» → «z[0] = …»)
+    // результат формулы: hover несёт подстановку чисел записи
+    // («z = W·x» → значение z + формула экспандера «W[0,0]·x[0] = …»)
     const z = syms[0]!
-    expect(buildHintData(record, z.ref)?.formula ?? null).toMatch(/^z\[0\]/)
+    expect(buildHintData(record, z.ref)?.formula ?? null).toBe('W[0,0]·x[0] = 1·−4 = −4')
     expect(buildHintData(record, z.ref)?.value).toBe((ETALON_LESSON1_SAMPLE_1[0]!.outputs as number[])[0]!)
   })
 
@@ -114,7 +115,7 @@ describe('formulaTokens — интерактивные символы форму
     const record = records[1]!
     expect(record.op).toBe('add')
     const tokens = formulaTokens(record, record.formula)
-    expect(tokens.map((t) => (t.kind === 'sym' ? t.sym : t.text))).toEqual(['z', ' = ', 'W·x + ', 'b'])
+    expect(tokens.map((t) => (t.kind === 'sym' ? t.sym : t.text))).toEqual(['z', ' = W·x + ', 'b'])
     const syms = tokens.filter((t) => t.kind === 'sym')
     expect(syms.map((t) => [t.sym, t.changed, t.isResult])).toEqual([
       ['z', true, true],
@@ -137,15 +138,42 @@ describe('formulaTokens — интерактивные символы форму
   })
 
   it('векторные символы — одна кнопка, число первого компонента + «+N»-сноска (п.8)', () => {
-    const records = sampleRecords(LESSON2_SCENARIO)
+    const records = sampleRecords(SPIRAL_SCENARIO)
     const record = records[0]!
     expect(record.op).toBe('matvec')
     const syms = formulaTokens(record, record.formula).filter((t) => t.kind === 'sym')
     const bySym = new Map(syms.map((t) => [t.sym, t]))
-    // x и W — тензоры: ref первого компонента + сноска остальных; z — результат-вектор
+    // x, W1 и результат z1 — тензоры: ref первого компонента + сноска остальных.
+    // Результат-вектор показывает первый компонент — итог подстановки в формуле hint
     expect(bySym.get('x')).toMatchObject({ ref: 'x[0]', total: 2, note: '+1' })
-    expect(bySym.get('W')).toMatchObject({ ref: 'W[0]', total: 2, note: '+1' })
-    expect(bySym.get('z')).toMatchObject({ ref: 'z', total: 2, note: '+1', isResult: true })
+    expect(bySym.get('W1')).toMatchObject({ ref: 'W1[0]', total: 6, note: '+5' })
+    expect(bySym.get('z1')).toMatchObject({ ref: 'z1[0]', total: 3, note: '+2', isResult: true })
+    // скалярные символы — без сноски (урок 2: x — вектор, z — скаляр выхода)
+    const l2 = sampleRecords(LESSON2_SCENARIO)
+    const bySym2 = new Map(
+      formulaTokens(l2[0]!, l2[0]!.formula)
+        .filter((t) => t.kind === 'sym')
+        .map((t) => [t.sym, t]),
+    )
+    expect(bySym2.get('W')).toMatchObject({ ref: 'W[0]', total: 2, note: '+1' })
+    expect(bySym2.get('z')).toMatchObject({ ref: 'z', total: 1, note: null, isResult: true })
+  })
+
+  it('sgd спирали: безымянные глифы формулы («W», «∂L/∂W») — алиасы символа записи W3', () => {
+    const records = sampleRecords(SPIRAL_SCENARIO)
+    const record = records[17]!
+    expect(record.op).toBe('sgd')
+    const tokens = formulaTokens(record, record.formula)
+    expect(tokens.map((t) => (t.kind === 'sym' ? t.sym : t.text))).toEqual([
+      'W', ' = ', 'W', ' − ', 'η', '·', '∂L/∂W',
+    ])
+    const syms = tokens.filter((t) => t.kind === 'sym')
+    const bySym = new Map(syms.map((t) => [t.sym, t]))
+    expect(bySym.get('W')).toMatchObject({ ref: 'W3[0,0][1]', changed: true, isResult: true })
+    expect(bySym.get('∂L/∂W')).toMatchObject({ ref: '∂L/∂W3[0,0][0]', changed: false })
+    // refs алиасов резолвятся в запись (гейт (б) на алиасной статье)
+    expect(resolveRef(record, bySym.get('W')!.ref)).not.toBeNull()
+    expect(resolveRef(record, bySym.get('∂L/∂W')!.ref)).not.toBeNull()
   })
 
   it('sgd урока 1: символ W — пара «до → после», ref результата несёт значение ПОСЛЕ (число шага ленты)', () => {
@@ -164,7 +192,8 @@ describe('formulaTokens — интерактивные символы форму
   it('потолок KEY_SYMBOL_CAP: 8-й интерактивный символ формулы — ошибка (гейт будущих уроков)', () => {
     expect(KEY_SYMBOL_CAP).toBe(7)
     const records = sampleRecords(LESSON1_SCENARIO)
-    const record = records[1]! // add: словарь {z, b, y, η}
+    // add: словарь {z, b, y, η} — 4 символа; дубль каждого до восьми
+    const record = records[1]!
     expect(() => formulaTokens(record, 'z + b + y + η + z + b + y + η')).toThrow()
     expect(() => formulaTokens(record, 'z + b + y + η')).not.toThrow()
   })
