@@ -69,9 +69,9 @@ describe('boundaryPlane: линия линейных уроков', () => {
 
 describe('boundaryPlane: детерминизм', () => {
   it('два вызова с одинаковыми весами → глубокое равенство (линия и сетка)', () => {
-    const l1 = { weights: [[[2]]], biases: [[10]], layers: LESSON1_SCENARIO.net } as const
+    const l1 = { weights: [[[2]]], biases: [[10]], layers: LESSON1_SCENARIO.net }
     expect(boundaryGeometry(l1, LESSON1_BOUNDS)).toEqual(boundaryGeometry(l1, LESSON1_BOUNDS))
-    const spiral = projectNet(buildModel(SPIRAL_SCENARIO))
+    const spiral = projectNet(buildModel(SPIRAL_SCENARIO), 0)
     expect(boundaryGeometry(spiral, SPIRAL_BOUNDS)).toEqual(boundaryGeometry(spiral, SPIRAL_BOUNDS))
   })
 })
@@ -79,9 +79,9 @@ describe('boundaryPlane: детерминизм', () => {
 describe('boundaryPlane: инвариант «график = движок»', () => {
   it('живой прогон + 6 шагов: геометрия из проекции run.model == ручной пересчёт весов', () => {
     const run = new TrainingRun(LESSON1_SCENARIO)
-    const before = boundaryGeometry(projectNet(run.model), LESSON1_BOUNDS)
+    const before = boundaryGeometry(projectNet(run.model, run.version), LESSON1_BOUNDS)
     for (let i = 0; i < 6; i++) run.advance()
-    const g = boundaryGeometry(projectNet(run.model), LESSON1_BOUNDS)
+    const g = boundaryGeometry(projectNet(run.model, run.version), LESSON1_BOUNDS)
     expect(g.kind).toBe('line')
     if (g.kind !== 'line') return
     expect(g, 'линия сдвинулась с шагами sgd').not.toEqual(before)
@@ -104,7 +104,7 @@ describe('boundaryPlane: инвариант «график = движок»', ()
 describe('boundaryPlane: coarse-сетка спирали', () => {
   it('сетка 24×24 = 576 тайлов; классы согласованы со знаками forward живой сети; подложка двухцветная', () => {
     expect(GRID_N, 'константа coarse-сетки').toBe(24)
-    const spiral = projectNet(buildModel(SPIRAL_SCENARIO))
+    const spiral = projectNet(buildModel(SPIRAL_SCENARIO), 0)
     const g = boundaryGeometry(spiral, SPIRAL_BOUNDS)
     expect(g.kind, 'спираль — граница-сетка').toBe('grid')
     if (g.kind !== 'grid') return
