@@ -25,12 +25,14 @@ import { SCATTER_VIEWBOX, scatterMap } from './scatterLayout'
 /** Константа coarse-сетки спирали (план: 24×24 = 576 тайлов, A5). */
 export const GRID_N = 24
 
-/** Структурная проекция сети прогона (веса/биасы number[][], НЕ ScenarioNet):
- *  weights[k] — матрица Wk, biases[k] — вектор биасов слоя k. */
+/** Структурная проекция сети прогона (НЕ ScenarioNet): weights[k] — матрица
+ *  Wk (число[][] — строки-нейроны), biases[k] — вектор биасов слоя k;
+ *  version — поколение весов, срезом которого является проекция. */
 export interface BoundaryNet {
-  readonly weights: readonly number[][]
+  readonly weights: readonly number[][][]
   readonly biases: readonly number[][]
   readonly layers: readonly LayerSpec[]
+  readonly version?: number
 }
 
 /** Тайл coarse-сетки: левый-верхний угол в юнитах viewBox + класс знака. */
@@ -67,7 +69,7 @@ interface LineCoeff {
 }
 
 /** Срез матрицы весов [units, inputs] → number[][] (row-major Float64Array). */
-function rowsOf(t: { readonly data: ArrayLike<number>; readonly shape: readonly number[] }): number[][] {
+function rowsOf(t: { readonly data: Float64Array; readonly shape: readonly number[] }): number[][] {
   const rows = t.shape[0]!
   const cols = t.shape[1]!
   const out: number[][] = []
@@ -77,12 +79,15 @@ function rowsOf(t: { readonly data: ArrayLike<number>; readonly shape: readonly 
 
 /** Проекция сети прогона в структурный вход геометрии: веса читаются на
  *  месте (Array.from Float64Array — копия малого размера, useMemo по version
- *  в ScatterView), сама модель не пересобирается. */
-export function projectNet(net: ScenarioNet): BoundaryNet {
+ *  в ScatterView), сама модель не пересобирается. version — поколение весов
+ *  прогона (счётчик мутаций Float64Array): не читается телом, несёт смену
+ *  записи шага в мемо-зависимостях потребителя и в самой проекции. */
+export function projectNet(net: ScenarioNet, version: number): BoundaryNet {
   return {
     weights: net.weights.map((w) => rowsOf(w)),
     biases: net.biases.map((b) => Array.from(b.data)),
     layers: net.layers,
+    version,
   }
 }
 
