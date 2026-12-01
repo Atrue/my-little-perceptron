@@ -1,19 +1,19 @@
 ---
 gsd_state_version: "1.0"
 milestone: v1.3
-current_phase: "4.1"
+current_phase: "04.1"
 current_phase_name: Правки UX walkthrough (INSERTED 2026-11-25, D-64)
 status: executing
-stopped_at: Completed 4.1-02-PLAN.md
-last_updated: "2026-11-27T06:13:22.108Z"
-last_activity: 2026-11-26
-last_activity_desc: Phase 4.1 execution started
-state_head: 8e43932a41d7664b2d5d2fe6669a669bc1d17db4
+stopped_at: Completed 4.1-03-PLAN.md
+last_updated: "2026-12-01T14:02:48.463Z"
+last_activity: 2026-12-01
+last_activity_desc: Phase 04.1 execution started
+state_head: b7db900e73083f43c6a72f578421ebfd14d2e7bd
 progress:
   total_phases: 8
   completed_phases: 7
   total_plans: 51
-  completed_plans: 46
+  completed_plans: 47
 ---
 
 # Project State
@@ -23,14 +23,14 @@ progress:
 See: .planning/PROJECT.md (updated 2026-11-25)
 
 **Core value:** Пользователь сам пошагово исполняет forward/backward-pass готового сценария и видит каждый градиент числом — в браузере, без регистрации, по одной ссылке (первый шаг < 1 мин).
-**Current focus:** Phase 4.1 — Правки UX walkthrough (INSERTED 2026-11-25, D-64)
+**Current focus:** Phase 04.1 — Правки UX walkthrough (INSERTED 2026-11-25, D-64)
 
 ## Current Position
 
-Phase: 4.1 (Правки UX walkthrough (INSERTED 2026-11-25, D-64)) — EXECUTING
-Plan: 3 of 7
+Phase: 04.1 (Правки UX walkthrough (INSERTED 2026-11-25, D-64)) — EXECUTING
+Plan: 4 of 7
 Status: Ready to execute
-Last activity: 2026-11-26 — Phase 4.1 execution started
+Last activity: 2026-12-01 — Phase 04.1 execution started
 
 Progress: [███████▌--] 87% (7/8 фаз v1.3+4.1)
 
@@ -97,6 +97,7 @@ Progress: [███████▌--] 87% (7/8 фаз v1.3+4.1)
 | Phase 04 P07 | 9 min | 2 tasks | 6 files |
 | Phase 4.1 P01 | 38 min | 6 tasks | 23 files |
 | Phase 4.1 P02 | 2 сессии (wall 11ч 37м; пауза — сетевой сбой) | 5 tasks | 34 files |
+| Phase 04.1 P03 | 13 min | 5 tasks | 16 files |
 
 ## Accumulated Context
 
@@ -204,6 +205,9 @@ Recent decisions affecting current work:
 - [Phase 4.1]: [4.1-02] Звеньевой слой удалён целиком (супрессия D-26): formula//chain//selection/segments/series умерли одним планом сверху вниз (спеки → run → UI → CSS/e2e); zero-grep union имён зоны по src/ — 0; лосс-чарт живёт на epochLossPoints/completedEpochs/sessionGeometry (A7)
 - [Phase 4.1]: [4.1-02] Клик по узлу графа — только drill (clickOf → {drill}|null); ScenarioRender = {layerSymbols, nodes, edges, stepGroups, frames}; компиляция-гейты состава (keyof-union) держат форму типа до планов 03/04
 - [Phase 4.1]: [4.1-02] Сканер-гейт 04-08 переведён на absence-семантику (series/linkHistory-модулей не существует); нотация η — LR в спеках нет (метка — план 05); индексное сокращение «формула W vs узел W[0,0]» оговорено в matvec-нарративах всех трёх уроков; e2e 41 → 39 (11/12 удалены, полный редизайн — план 07)
+- [Phase 04.1]: 4.1-03: aria backward-опы графа = «Операция ∂» из node.label (единая ветка op); ∂L/∂ŷ — в тултипе и drill
+- [Phase 04.1]: 4.1-03: PITCH_Y/PAD_Y 56 сохранены — зазоры верхней строки разведены геометрически (6px), контакт заголовок/значение относителен рамке (обоснование в geometry.ts)
+- [Phase 04.1]: 4.1-03: backward-конус группы = предки через op-станции + цепь результата через value-узлы; рёбра В op-станцию не включаются
 
 ### Pending Todos
 
@@ -234,6 +238,6 @@ Recent decisions affecting current work:
 
 ## Session Continuity
 
-Last session: 2026-11-27T06:13:21.325Z
-Stopped at: Completed 4.1-02-PLAN.md
+Last session: 2026-12-01T14:02:47.840Z
+Stopped at: Completed 4.1-03-PLAN.md
 Resume file: None
