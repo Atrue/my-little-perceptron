@@ -27,12 +27,12 @@
 |---|---|---|
 | `run.ts` | `run`, `getRun`, `swapLesson`, `subscribeRun` | модульный держатель прогона (реактивный корень R4): стабильный фасад делегирует текущему TrainingRun; смена урока = честный сброс (D-59) |
 | `useRunSlice.ts` | `useRunSlice` | селекторный хук поверх `useSyncExternalStore` |
-| `trainingRun.ts` | `TrainingRun` | класс прогона (эпохи/FF/reset/история, Set-listeners) |
+| `trainingRun.ts` | `TrainingRun` | класс прогона (эпохи, тихие прыжки `nextSampleStart`/`nextEpochStart`, reset, история; Set-listeners) |
 | `stepRecords.ts` | `buildStepRecord`, `currentPhase`, `firstOpValue`, `flatWeights` | снимки операций в StepRecord (связная группа) |
 | `types.ts` | `Mode`, `RunScreen`, `EpochSummaryData`, `Drill`, `SampleRecord`, `StartRecord`, `HistoryRecord`, `isSampleRecord` | типы и guard'ы истории сессии |
 | `url.ts` | путь-парсер | `LESSON_SLUGS`/`DEFAULT_LESSON`/`parsePath`/`toPath`/`canonicalRedirect`/`isLegacyHash`: путь `/lesson-N-slug` несёт только урок, невалидное клампится (D-55); дефолт — урок 1 (корень → `/lesson-1-line`); `canonicalRedirect(pathname, search, hash)` — решение канонизации адреса ДО первого рендера (04-08): корень, невалидное, любой query или хэш → канонический путь урока, в замену попадает только путь белого списка |
 | `etalon-constants.ts` | эталонные константы | plain-TS, 0 импортов (NFR-02): `ETALON_LESSON1_SAMPLE_1` — эталон-мостик урока 1 |
-| `verdict.ts` | `isCorrect` | вердикт примера per-loss (mse — порог близости \|ŷ−y\| ≤ 0.5, bce — порог 0.5): один предикат на историю, сводку эпохи и карточку «Результат» |
+| `verdict.ts` | `isCorrect` | вердикт примера per-loss (mse — порог близости \|ŷ−y\| ≤ 0.5, bce — порог 0.5): один предикат на историю, сводку эпохи и таблицу «Примеров» |
 | `scenario/` | `LESSON1_SCENARIO`, `LESSON2_SCENARIO`, `SPIRAL_SCENARIO`, `SPIRAL_START_WEIGHTS`, `spiralSamples`, `activeScenario`, `activateScenario`, `netShapeOf`, `SCENARIO_IDS`, `LESSON_CATALOG`, типы | декларативные модели уроков — библиотека ровно трёх (DOCS-03, D-54): types / bindings (фабрики узлов-рёбер) / lesson1 / lesson2 / spiral / registry (реестр) + баррел; урок = файл данных (слаг `url.ts` + запись реестра приходят вместе) |
 | `history/` | `sessionGeometryOf`, `buildLossChartData`, типы | история обучения (UX-05): session (геометрия сессии) / lossChart (график лосса) + баррел; построители получают спек прогона явным аргументом — модульных констант урока нет (смена урока без перезагрузки, D-59). Ряды истории звена удалены вместе с звеньевым слоем (D-64 п.1): лосс-чарт питается epochLossPoints/completedEpochs/sessionGeometry |
 
@@ -57,7 +57,7 @@
 
 ```js
 const { getRun } = await import('/src/run/run.ts')
-getRun().stepInSample // 1..8 урока 1
+getRun().stepInSample // 1..6 урока 1 (видимые шаги; скрытая loss-опа проскакивает)
 getRun().model.weights[0].data // Float64Array живых весов
 ```
 
