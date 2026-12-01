@@ -1,6 +1,7 @@
 import { expect, test, type Frame, type Page } from 'playwright/test'
 import { mkdirSync, rmSync } from 'node:fs'
 import { formatKey } from '../src/format'
+import { PAD_X, PITCH_X } from '../src/ui/graph/geometry'
 import { ETALON_LESSON1_SAMPLE_1 } from '../src/run/etalon-constants'
 import { LESSON1_SCENARIO, LESSON2_SCENARIO, LESSON_CATALOG, SPIRAL_SCENARIO, type ScenarioModel } from '../src/run/scenario'
 
@@ -32,10 +33,14 @@ import { LESSON1_SCENARIO, LESSON2_SCENARIO, LESSON_CATALOG, SPIRAL_SCENARIO, ty
  * (7–9) UX-02 клавиатура: → / Space / PgDn исполняют шаг вперёд;
  * (10) UX-02 «назад» отсутствует by design (ревью R3): ← / Backspace / PgUp
  *     не меняют позицию;
- * (13) граф: клик по биас-узлу b[0] → drill; после клика №3 все станции несут
- *     числа (формула-хребет и звенья удалены — D-64 п.1, супрессия D-26);
- * (14) граф: градиенты ∂L/∂· под узлами после backward, hover рёбер —
- *     fwd/bwd-тултип, 5-й клик sgd — веса обновились (update-узла нет);
+ * (13) граф: «н/д»-слоты на позиции значения (слот не прыгает — п.9); после
+ *     клика №3 станция «∂» несёт ∂L/∂ŷ (пин эталона), клик «∂» → drill;
+ *     после affine-grad все станции несут числа (формула-хребет и звенья
+ *     удалены — D-64 п.1, супрессия D-26);
+ * (14) граф: значения НАД узлами (bbox-гейт), backward-конус mse-grad/affine
+ *     (data-edge-список), автоскролл к якорю при зуме 150% (геометрия × zoom),
+ *     y-узел с числом метки, hover рёбер — fwd/bwd-тултип, 5-й клик sgd —
+ *     веса обновились, рёбер нет (update без анимации — D-64 п.3);
  * (16) result-zone: вход x и метка y сэмпла 1, ŷ/L после клика №3 (loss
  *     исполнена скрыто + mse-grad) — пины ETALON_LESSON1_SAMPLE_1, вердикт
  *     per-loss, LR = η; LOSS/LR ушли из футера.
@@ -425,31 +430,108 @@ test('10) UX-02 «назад» отсутствует: ← / Backspace / PgUp и
   )
 })
 
-test('13) граф: клик по биасу b[0] → drill; после клика №3 все станции несут числа', async ({ page }) => {
+test('13) граф: «н/д»-слоты стабильны, станция «∂» несёт ∂L/∂ŷ (пин эталона), клик «∂» → drill', async ({ page }) => {
   await page.goto('/lesson-1-line')
+  await page.getByTestId('btn-next').click()
+
+  // до backward: «н/д» — на ПОЗИЦИИ значения (D-64 п.9): y-атрибут слота
+  // «н/д» и числового значения станции «∂» — один и тот же (слот не прыгает)
+  const dStation = page.locator('g[data-node="op:mse-grad"] [data-testid="station-value"]')
+  await expect(dStation, 'до mse-grad станция «∂» — «н/д»').toHaveText('н/д')
+  const slotY = await dStation.getAttribute('y')
 
   // клик по узлу параметра b[0] на графе — полный drill числа (tier 2);
   // drill-слот живёт в панели операции: до первого шага записи нет (by design),
   // поэтому один «Шаг» — и разбор числа доступен
-  await page.getByTestId('btn-next').click()
   await page.getByRole('button', { name: /^Биас b\[0\]/ }).click()
   await expect(page.getByTestId('drill-panel')).toBeVisible()
 
-  // 4 клика = 5 walked-оп (matvec, add, loss скрыто + mse-grad, affine-grad):
-  // все значения/параметры/операции несут числа, ни одного «н/д»
-  await step(page, 3)
+  // клик №3 = скрытая loss-опа + mse-grad: станция «∂» несёт ∂L/∂ŷ — пин
+  // эталон-константы (∂L/∂ŷ = 2(ŷ−y) = −2); слот — та же позиция, что у «н/д»
+  await step(page, L1_BACKWARD_CLICK - 1)
+  await expect(dStation, '∂L/∂ŷ — пин ETALON_LESSON1_SAMPLE_1').toHaveText(formatKey(lesson1Out(3)))
+  expect(await dStation.getAttribute('y'), '«н/д»-слот стабилен: позиция не меняется').toBe(slotY)
+
+  // клик по станции «∂» → drill числа ∂L/∂ŷ (инвариант «граф = движок»:
+  // то же число, что на станции)
+  await page.locator('g[data-node="op:mse-grad"] .diag-hit').click()
+  await expect(page.getByTestId('drill-panel')).toBeVisible()
+  await expect(page.getByTestId('drill-panel'), 'drill ∂L/∂ŷ — то же число движка').toContainText(formatKey(lesson1Out(3)))
+
+  // 4-й клик (affine-grad): все станции графа несут числа, ни одного «н/д»
+  await page.getByTestId('btn-next').click()
   const stations = page.getByTestId('station-value')
-  await expect(stations, 'все узлы графа со значениями (x, W, b, z, ŷ + оп · +)').toHaveCount(L1_NODES)
-  await expect(stations.filter({ hasText: 'н/д' }), 'после mse все узлы несут числа').toHaveCount(0)
+  await expect(stations, 'все узлы графа со значениями (x, W, b, z, ŷ, y, «∂» + оп · +)').toHaveCount(L1_NODES)
+  await expect(stations.filter({ hasText: 'н/д' }), 'после backward все узлы несут числа').toHaveCount(0)
   await expect(page.getByTestId('update-station'), 'update-узла на графе нет (2.1-01, расширение D-32)').toHaveCount(0)
 })
 
-test('14) граф: градиенты под звеньями, hover рёбер fwd/bwd, sgd-шаг обновляет веса (update-узла нет)', async ({ page }) => {
+test('14) граф: значения НАД узлами, backward-конус до параметров, автоскролл к якорю, hover, sgd без рёбер', async ({
+  page,
+}) => {
   await page.goto('/lesson-1-line')
+
+  // зум 150% ДО шагов: якорь шага 1 (оп «·», col 2) остаётся в кадре —
+  // автоскролл молчит (детерминированная точка отсчёта; reduce — instant)
+  await page.getByTestId('graph-zoom-in').click()
+  await page.getByTestId('graph-zoom-in').click()
+  await expect(page.getByTestId('graph-zoom-reset')).toHaveText('150%')
+  const scrollLeftBefore = await page.locator('.graph-scroll').evaluate((el) => el.scrollLeft)
+
+  // клик №3 = mse-grad: якорь «∂» (col 7 × zoom 1.5) вне вьюпорта —
+  // автоскролл к центру (D-64 п.12: цель = геометрия инвентаря × zoom)
+  await step(page, L1_BACKWARD_CLICK)
+  const expectedLeft = await page
+    .locator('.graph-scroll')
+    .evaluate(
+      (el, { padX, pitchX, zoom }) => {
+        const cx = (padX + 7 * pitchX) * zoom
+        const target = cx - el.clientWidth / 2
+        return Math.max(0, Math.min(target, el.scrollWidth - el.clientWidth))
+      },
+      { padX: PAD_X, pitchX: PITCH_X, zoom: 1.5 },
+    )
+  expect(scrollLeftBefore, 'якорь «∂» был правее вьюпорта').toBeLessThan(expectedLeft)
+  await expect
+    .poll(() => page.locator('.graph-scroll').evaluate((el) => el.scrollLeft), 'автоскролл к якорю шага (мгновенно под reduce)')
+    .toBeCloseTo(expectedLeft, 0)
+
+  // backward mse-grad: data-flow корня; активные рёбра = входы станции «∂»
+  await expect(page.getByTestId('architecture-diagram')).toHaveAttribute('data-flow', 'backward')
+  const gradEdges = await page.locator('.diag-edge-g.active').evaluateAll((els) => els.map((el) => el.getAttribute('data-edge')))
+  expect([...gradEdges].sort(), 'mse-grad: рёбра ŷ→∂ и y→∂').toEqual(['y->op:mse-grad', 'ŷ->op:mse-grad'].sort())
+
+  // y-узел: число метки сэмпла 1 (пин спека y)
+  await expect(page.locator('g[data-node="y"] [data-testid="station-value"]'), 'y = метка сэмпла на графе').toHaveText(
+    formatKey(L1.samples[0]!.y),
+  )
+
+  // клик №4 — affine-grad: активные рёбра = конус affine-группы (цепь от
+  // операндов/параметров до результата ŷ — до всех параметров, D-64 п.3)
+  await page.getByTestId('btn-next').click()
+  await expect(page.getByTestId('architecture-diagram'), 'affine-grad — backward-поток').toHaveAttribute('data-flow', 'backward')
+  const coneEdges = await page.locator('.diag-edge-g.active').evaluateAll((els) => els.map((el) => el.getAttribute('data-edge')))
+  expect([...coneEdges].sort(), 'конус affine-группы: x/W → «·» → «+» → z → ŷ').toEqual(
+    ['x[0]->op:matvec', 'W[0]->op:matvec', 'op:matvec->op:add', 'b[0]->op:add', 'op:add->z', 'z->ŷ'].sort(),
+  )
+
+  // значения НАД узлами (п.2): bbox текста значения выше bbox узла —
+  // оп-круг и квадрат, детерминированно по data-node-группам
+  const aboveBox = (nodeId: string, selector: string): Promise<number | null> =>
+    page
+      .locator(`g[data-node="${nodeId}"]`)
+      .evaluate((g, sel) => {
+        const shape = g.querySelector(sel)
+        const value = g.querySelector('[data-testid="station-value"]')
+        if (shape === null || value === null) return null
+        return value.getBoundingClientRect().bottom - shape.getBoundingClientRect().top
+      }, selector)
+  expect(await aboveBox('op:matvec', 'circle'), 'значение над оп-кругом').toBeLessThan(0)
+  expect(await aboveBox('W[0]', '.g-node-box'), 'значение над квадратом').toBeLessThan(0)
+  expect(await aboveBox('b[0]', '.g-node-box'), 'значение над квадратом биаса').toBeLessThan(0)
 
   // 4 клика = walked-опы 0–4 (backward завершён на affine-grad, до sgd): под
   // звеньями появляются градиенты ∂L/∂· (параметры, промежуточные значения)
-  await step(page, L1_CLICKS - 1)
   const grads = page.getByTestId('node-grad')
   await expect(grads, 'градиенты под звеньями после backward (все звенья графа урока 1)').toHaveCount(L1_GRAD_NODES)
   await expect(grads.filter({ hasText: '∂ =' }).first()).toBeVisible()
@@ -482,11 +564,13 @@ test('14) граф: градиенты под звеньями, hover рёбер
   ).toBeNull()
 
   // 5-й клик — sgd: update-узла на графе нет (2.1-01), параметры подсвечены
-  // амбером и обновились живым прогоном (W[0])
+  // амбером и обновились живым прогоном (W[0]); рёбер потока нет — update
+  // без анимации (D-64 п.3)
   const w0Value = page.locator('g[data-node="W[0]"] [data-testid="station-value"]')
   const before = ((await w0Value.textContent()) ?? '').trim()
   await page.getByTestId('btn-next').click()
   await expect(page.getByTestId('update-station'), 'update-узла на графе нет (2.1-01)').toHaveCount(0)
+  await expect(page.locator('.diag-edge-g.active'), 'update: подсветка параметров без анимации рёбер (D-64 п.3)').toHaveCount(0)
   await expect(page.locator('g[data-node="W[0]"]'), 'параметр W[0] подсвечен амбером на sgd-шаге').toHaveClass(/active/)
   const after = ((await w0Value.textContent()) ?? '').trim()
   expect(after, 'вес W[0] обновился на sgd-шаге').not.toBe(before)
