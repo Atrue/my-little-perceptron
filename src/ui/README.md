@@ -8,23 +8,31 @@ RU-строки UI описывают содержимое экрана и не 
 звенья цепи удалены целиком (D-64 п.1, супрессия D-26): навигация — лента
 шагов и клик по узлам графа → drill.
 
-## Зоны экрана (после D-64 п.1)
+## Зоны экрана (каркас D-64, фаза 4.1)
 
-- **Вычислительный граф** (`graph/`) — подсветка активной op, клик узла →
-  drill числа.
+- **Шапка** (`app/`) — заголовок урока, меню уроков, бейдж фазы; контролов
+  прогона нет.
 - **Лента шагов** (`stepper/`) — первая зона под шапкой, автоскролл.
+- **Main (xl 8+4)** — слева карточка «Граф вычислений» (flex-1: зум/канва/
+  скролл) + ряд трёх карточек `xl:h-56` («Лосс по сэмплам» с LOSS-метрикой в
+  CardAction | «График» — scatter с разделяющей плоскостью | «Примеры» —
+  таблица); справа панель шага (операция/drill/экран эпохи) высотой =
+  карточке графа.
+- **Футер 48px** (`stepper/FooterControls`) — индикатор позиции + контролы
+  прогона («Шаг»/«Следующая эпоха»/«Следующий пример»/«Сброс»/лекция-
+  иконка); вне keyed-поддерева урока — переживает смену урока.
 
 ## Состав (подпапки сущностей)
 
 | Подпапка | Файлы | Ответственность |
 |---|---|---|
-| `app/` | `App.tsx`, `LessonMenu.tsx` | каркас workbench, экраны walkthrough/epoch-end; переключатель уроков в шапке |
+| `app/` | `App.tsx`, `LessonMenu.tsx` | каркас workbench D-64 (шапка/лента/main 8+4/футер), экраны walkthrough/epoch-end; переключатель уроков в шапке |
 | `scenario/` | `ScenarioProvider.tsx`, `tables.ts`, `scenarioTables.test.ts`, `scenarioSource.test.ts` | таблицы урока: чистая сборка из спека (`buildScenarioTables`) + контекст с ключом урока (`useScenario`); сценарий-гейт «UI без реестра» |
-| `stepper/` | `StepperBand.tsx`, `FooterControls.tsx`, `footerButtons.ts` | лента шагов и футер-контролы прогона (Шаг/Следующая эпоха/Следующий пример/Сброс/лекция — 4.1 п.7; модель состава — `footerButtons`) |
-| `graph/` | `ComputationGraph.tsx`, `geometry.ts`, `inventory.ts`, `frames.ts`, `graphHint.ts`, `capacity.ts` | вычислительный граф: раскладка (pitch/координаты), инвентарь (узлы/рёбра/группы шагов), рамки-нейроны, живые числа узлов |
-| `operation/` | `OperationPanel.tsx`, `operationRows.ts` | панель текущей операции (формула, входы/выходы/градиенты) |
+| `stepper/` | `StepperBand.tsx`, `FooterControls.tsx`, `footerButtons.ts` | лента шагов (автоскролл, пилюли без скрытой loss-опы) и футер-контролы прогона (Шаг/Следующая эпоха/Следующий пример/Сброс/лекция — 4.1 п.7; модель состава — `footerButtons`) |
+| `graph/` | `ComputationGraph.tsx`, `geometry.ts`, `inventory.ts`, `frames.ts`, `graphHint.ts` | вычислительный граф: раскладка (pitch/координаты, `valueOverY`), инвентарь (узлы/рёбра/фазные группы шага, автоскролл), рамки-нейроны, живые значения над узлами и ∂ под |
+| `operation/` | `OperationPanel.tsx`, `formulaTokens.ts` | панель текущей операции — интерактивная формула шага (символы-кнопки op-sym; модель токенов — `formulaTokens`) |
 | `numbers/` | `NumberDrilldown.tsx`, `NumberHint.tsx`, `resolve.ts`, `hint.ts` | drill-down числа и подсказка: resolveRef + контент тултипа |
-| `dataset/` | `ExamplesPanel.tsx`, `ScatterView.tsx`, `scatterLayout.ts`, `datasetColumns.ts` | примеры выборки (таблица) и график датасета — 4.1 п.10: «Результат» удалён |
+| `dataset/` | `ExamplesPanel.tsx`, `ScatterView.tsx`, `scatterLayout.ts`, `boundaryPlane.ts`, `datasetColumns.ts` | примеры выборки (таблица), график датасета с разделяющей плоскостью модели (`boundaryPlane` — 4.1 п.11); «Результат» удалён |
 | `epoch/` | `EpochSummary.tsx`, `LossChart.tsx` | экран эпохи и график лосса |
 | `typography/` | `SubscriptText.tsx`, `NarrativeLine.tsx` | типографика (ASCII-индексы → sub-рендер) |
 
