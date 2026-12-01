@@ -19,9 +19,13 @@ import { LESSON1_SCENARIO, LESSON2_SCENARIO, LESSON_CATALOG, SPIRAL_SCENARIO, ty
  * (2) полная эпоха 1 пошагово (10 × 5 кликов): DOM без NaN/Infinity/undefined,
  *     backward-поток с mse-grad (клик №3 = скрытая loss + mse-grad), в конце —
  *     экран завершения эпохи;
- * (3) эквивалентность: «Запустить эпоху» даёт экран эпохи с теми же числами,
- *     что и пошаговый проход (сравнение текста экрана);
- * (4) «Следующая эпоха» → «Эпоха 2 · пример 1 · шаг 1»;
+ * (3) эквивалентность числом: тихий прыжок «Следующая эпоха» НЕ открывает
+ *     экран эпохи — сразу walkthrough эпохи 2; dot эпохи 1 на лосс-чарте,
+ *     LOSS-метрика = lossAfter пошагового экрана эпохи (тест 2);
+ * (4) «Следующая эпоха» из walkthrough — тихий прыжок сразу в walkthrough
+ *     эпохи 2; (4a) «Следующий пример» — тихий прыжок к первой опе
+ *     следующего примера (лосс-чарт непрерывен), disabled на последнем
+ *     сэмпле;
  * (5) честный reload: корень '/' канонизирован в /lesson-1-line ДО первого
  *     рендера (DOCS-04 — дефолт библиотеки: урок 1), индикатор на первой
  *     операции, те же числа первого шага (DOCS-05);
@@ -41,16 +45,18 @@ import { LESSON1_SCENARIO, LESSON2_SCENARIO, LESSON_CATALOG, SPIRAL_SCENARIO, ty
  *     (data-edge-список), автоскролл к якорю при зуме 150% (геометрия × zoom),
  *     y-узел с числом метки, hover рёбер — fwd/bwd-тултип, 5-й клик sgd —
  *     веса обновились, рёбер нет (update без анимации — D-64 п.3);
- * (16) result-zone: вход x и метка y сэмпла 1, ŷ/L после клика №3 (loss
- *     исполнена скрыто + mse-grad) — пины ETALON_LESSON1_SAMPLE_1, вердикт
- *     per-loss, LR = η; LOSS/LR ушли из футера.
+ * (16) «Результат» удалён (п.10): result-zone/btn-epoch в DOM нет; LOSS-
+ *     метрика в шапке «Лосса» — «LOSS н/д» до шагов, число = lossAfter
+ *     сводки после тихого прыжка; футер — индикатор + контролы, LR нет.
  *
  * УРОК 2 «Плоскость: z = 10·x₁ + x₂» (goto('/lesson-2-plane'); 9 сэмплов ×
  * 8 оп) — таблица «Примеров» и учебные числа:
  * (15) samples-panel: колонки-переменные x₁|x₂|z|ŷ|✓ (UI-SPEC), текущий
- *     помечен; FF → 9 вердиктов ✓/✗; reset → карточка сброшена, история жива;
- * (30) MSE-числа первого сэмпла (ŷ = −3, L = 64) в панели операции и
- *     «Результате»; вердикт per-loss;
+ *     помечен; тихие прыжки по примерам + пошагово последний → 9 вердиктов
+ *     ✓/✗ на экране эпохи; reset → карточка сброшена, история жива;
+ * (30) MSE-числа первого сэмпла (ŷ = −3, L = 64): ŷ — тултип символа
+ *     результата, L — LOSS-метрика шапки «Лосса»; вердикт per-loss — в
+ *     таблице «Примеров»;
  * (31) учебный момент нулевого входа: на (0, 0) веса не двигаются (∂L/∂W = 0).
  *
  * УРОК 3 «Спираль: два класса» (goto('/lesson-3-spiral'); 50 сэмплов × 18 оп,
@@ -60,11 +66,14 @@ import { LESSON1_SCENARIO, LESSON2_SCENARIO, LESSON_CATALOG, SPIRAL_SCENARIO, ty
  * (19) коллапс прерываем (точка 2 D-47, движок D-50 = motion): per-point
  *     ассерты конечных состояний (Pitfall 5), interrupt-restart тройным
  *     dblclick, живые station-value после цикла коллапсов, ввод не блокируется;
- * (32) «Запустить эпоху» исполняет 900 оп без NaN; экран завершения эпохи
- *     (точность/лосс — числа сценарного гейта 04-02 для эпохи 1);
- * (33) видимый прогресс: точность ≥95% в окне сходимости (гейт 04-02:
- *     порог не ослаблен), лосс конца эпохи ниже; 100 точек графика;
- * (34) scatter-гало текущего примера в режиме «График» (D-62);
+ * (32) «Следующая эпоха» с середины сэмпла исполняет 900 оп тихо без NaN —
+ *     сразу walkthrough эпохи 2, dot эпохи 1 на лосс-чарте (числа сценарного
+ *     гейта 04-02 покрыты юнитами);
+ * (33) видимый прогресс: серия тихих прыжков (клик = эпоха) до 50/100, экраны
+ *     эпох добиваются пошагово — точность ≥95% в окне (гейт 04-02: порог не
+ *     ослаблен), лосс конца эпохи ниже; dot — по каждой эпохе;
+ * (34) scatter-гало текущего примера (карточка «График» видна всегда, D-62);
+ *     тихие прыжки по сэмплам — гало и таблица на последнем примере;
  * (35) прямая ссылка + reload = тот же детерминированный старт (DOCS-04/05).
  *
  * НЕЗАВИСИМЫЕ ОТ НОСИТЕЛЯ (урок 1 — базовый):
@@ -81,13 +90,14 @@ import { LESSON1_SCENARIO, LESSON2_SCENARIO, LESSON_CATALOG, SPIRAL_SCENARIO, ty
  * (23) честный сброс D-59: смена урока и возврат — прогон с нуля;
  * (24) popstate: назад/вперёд браузером переключают уроки (D-55);
  * (25) клавиатурный приоритет: открытое меню глотает → (T-04-12);
- * (26) режимы «Примеров» (D-60/D-61/D-63): дефолт «Таблица», состав вкладок
- *     per-урок, «Формула» из datasetMeta, aria-selected;
- * (27) «График» (D-62): SVG-scatter — 9 точек урока 2, 50 у спирали, классы
- *     pos/neg 25/25; скрин-кадр scatter в baseline;
- * (28) гало текущего примера переезжает по «Шаг», согласовано с таблицей;
- *     тултип точки; клик по точке НЕ выбирает пример (forward-only);
- * (29) сброс режима при смене урока (D-59) + клавиатурный приоритет tablist.
+ * (26) «Примеры» — только таблица (режимы D-60..D-63 разобраны): таблица
+ *     сразу, вкладок/панели формулы нет, мета-строка note постоянна;
+ * (27) «График»: scatter-карточка видна всегда — 9 точек урока 2, 50 у
+ *     спирали, классы pos/neg 25/25; скрин-кадр scatter в baseline;
+ * (28) гало scatter и текущая строка таблицы — ОДИН пример: переезд по
+ *     «Шаг»; тултип точки; клик по точке НЕ выбирает пример (forward-only).
+ *     (29) удалён вместе с режимами «Примеров» (кламп-тесты вкладок —
+ *     D-60..D-63 разобраны, план 05).
  * (37) смена урока меню (04-08, WINDOWS #7): урок 1 → меню → урок 3 —
  *     9 «Шагов» за пределами 6 оп урока 1 без pageerror (слушатель
  *     pageerror), таблицы спирали во всех слоях: граф 62 узла / 7 рамок,
@@ -156,8 +166,10 @@ const L1_GRAD_NODES = L1.render.nodes.filter((n) => n.grad !== undefined).length
 const L1_FRAMES = L1.render.frames.length
 const L3_NODES = L3.render.nodes.length
 
-/** Урок 3: 18 оп/сэмпл, 50 примеров в эпохе, 7 рамок-нейронов (спек). */
+/** Урок 3: 18 оп/сэмпл (17 видимых — кликов «Шаг»), 50 примеров в эпохе,
+ *  7 рамок-нейронов (спек). */
 const L3_OPS = L3.ops.length
+const L3_CLICKS = visibleClicksOf(L3)
 const L3_SAMPLES = L3.samples.length
 const L3_FRAMES = L3.render.frames.length
 
@@ -169,9 +181,9 @@ test.beforeEach(async ({ page }) => {
   await page.emulateMedia({ reducedMotion: 'reduce' })
 })
 
-/** Текст экрана эпохи пошагового прохода — носитель для проверки (3). */
-let stepwiseEpochText: string | null = null
-
+/** lossAfter пошагового экрана эпохи 1 (тест 2) — носитель численной
+ *  эквивалентности тихого прыжка (тесты 3/16): сравнение чисел, не текста. */
+let stepwiseLossAfter: number | null = null
 /** Пиновое число сэмпла 1 урока 1 (межраннеровый мостик; D-51). */
 const lesson1Out = (op: number): number => (ETALON_LESSON1_SAMPLE_1[op]!.outputs as number[])[0]!
 
@@ -294,6 +306,12 @@ test('1) первый «Шаг» исполняет matvec движка: инт�
   await expect(hint).toBeHidden()
   await firstSymbol.click()
   await expect(page.getByTestId('drill-panel')).toBeVisible()
+  // Kbd-чипы — НА кнопках (п.7): «Шаг» несёт Space, «← к шагу» — Esc;
+  // Esc с открытого drill закрывает (глобальный хендлер футера)
+  await expect(page.getByTestId('btn-next'), '«Шаг» несёт Kbd-чип Space').toContainText('Space')
+  await expect(page.getByTestId('drill-back'), '«← к шагу» несёт Kbd-чип Esc').toContainText('Esc')
+  await page.keyboard.press('Escape')
+  await expect(page.getByTestId('drill-panel')).toBeHidden()
 })
 
 test('2) полная эпоха 1 пошагово (10 × 5 кликов): без NaN, в конце — экран завершения эпохи', async ({ page }) => {
@@ -329,25 +347,56 @@ test('2) полная эпоха 1 пошагово (10 × 5 кликов): бе
   )
   // 9-й из default-набора
   await page.screenshot({ path: 'e2e/screenshots/epoch-end.png' })
-  stepwiseEpochText = await summary.textContent()
+  // lossAfter экрана эпохи — носитель численной эквивалентности (тесты 3/16)
+  stepwiseLossAfter = parseKey(((await summary.getByTestId('epoch-loss-after').textContent()) ?? '').replace(/.*=\s*/, ''))
 })
 
-test('3) эквивалентность: «Запустить эпоху» даёт те же числа, что пошаговый проход', async ({ page }) => {
+test('3) эквивалентность: тихий прыжок «Следующая эпоха» даёт те же числа эпохи, что пошаговый проход', async ({ page }) => {
   await page.goto('/lesson-1-line')
-  await page.getByTestId('btn-epoch').click()
-  await expect(page.getByTestId('epoch-summary')).toBeVisible()
-  await expect(page.getByTestId('step-indicator')).toHaveText(`Эпоха 1 · пример ${String(L1_SAMPLES)} · шаг ${String(L1_OPS)}`)
-  const ffText = await page.getByTestId('epoch-summary').textContent()
-  expect(ffText, 'экран эпохи FF === экран эпохи пошагового прохода (инвариант R3)').toBe(stepwiseEpochText)
+  // тихий прыжок НЕ открывает экран эпохи — сразу walkthrough эпохи 2 (план 01)
+  await page.getByTestId('btn-epoch-next').click()
+  await expect(page.getByTestId('epoch-summary'), 'экрана эпохи нет').toHaveCount(0)
+  await expect(page.getByTestId('step-indicator')).toHaveText('Эпоха 2 · пример 1 · шаг 1')
+  // эквивалентность ЧИСЛОМ, не текстом сводки: dot завершённой эпохи на
+  // лосс-чарте, LOSS-метрика = lossAfter пошагового экрана эпохи (тест 2)
+  await expect(page.getByTestId('loss-dot'), 'dot эпохи 1 на лосс-чарте').toHaveCount(1)
+  expect(stepwiseLossAfter, 'шаговый прогон зафиксировал lossAfter (тест 2)').not.toBeNull()
+  await expect(page.getByTestId('loss-metric'), 'LOSS-метрика = lossAfter сводки').toHaveText(
+    `LOSS ${formatKey(stepwiseLossAfter!)}`,
+  )
 })
 
-test('4) «Следующая эпоха» открывает эпоху 2 — обучение продолжается', async ({ page }) => {
+test('4) «Следующая эпоха» из walkthrough — тихий прыжок сразу в walkthrough эпохи 2', async ({ page }) => {
   await page.goto('/lesson-1-line')
-  await page.getByTestId('btn-epoch').click()
+  await step(page, L1_CLICKS)
   await page.getByTestId('btn-epoch-next').click()
   await expect(page.getByTestId('step-indicator')).toHaveText('Эпоха 2 · пример 1 · шаг 1')
+  await expect(
+    page.getByTestId('epoch-summary'),
+    'экран эпохи открывается только пошаговым завершением (клик «Следующая эпоха» — тихий прыжок)',
+  ).toHaveCount(0)
   await page.getByTestId('btn-next').click()
   await expect(page.getByTestId('step-indicator')).toHaveText('Эпоха 2 · пример 1 · шаг 2')
+})
+
+test('4a) «Следующий пример» — тихий прыжок к первой опе следующего примера; disabled на последнем сэмпле', async ({
+  page,
+}) => {
+  await page.goto('/lesson-1-line')
+  await step(page, 2)
+  await page.getByTestId('btn-sample-next').click()
+  await expect(page.getByTestId('step-indicator'), 'первая опа примера 2 (тихий FF остатка примера 1)').toHaveText(
+    'Эпоха 1 · пример 2 · шаг 1',
+  )
+  // лосс-чарт получил точку примера 1: линия текущей эпохи непуста
+  // (история лосса непрерывна — план 01), точек завершённых эпох ещё нет
+  await expect(page.getByTestId('loss-line'), 'лосс-точка примера 1 на графике').not.toHaveAttribute('points', '')
+  await expect(page.getByTestId('loss-dot')).toHaveCount(0)
+  // до последнего сэмпла кнопка активна; на последнем — disabled
+  await expect(page.getByTestId('btn-sample-next')).toBeEnabled()
+  for (let i = 0; i < L1_SAMPLES - 2; i++) await page.getByTestId('btn-sample-next').click()
+  await expect(page.getByTestId('step-indicator')).toHaveText(`Эпоха 1 · пример ${String(L1_SAMPLES)} · шаг 1`)
+  await expect(page.getByTestId('btn-sample-next'), 'последний сэмпл — прыгать некуда').toBeDisabled()
 })
 
 test('5) честный reload: индикатор на первой операции, те же числа первого шага; корень → канонический путь урока 1', async ({
@@ -365,6 +414,10 @@ test('5) честный reload: индикатор на первой опера�
   expect(firstStepBefore).not.toContain('NaN')
   for (let i = 0; i < 4; i++) await page.getByTestId('btn-next').click()
   await page.getByTestId('toggle-lecture').click()
+  await expect(
+    page.getByTestId('toggle-lecture'),
+    'лекционный режим включён кликом (icon-toggle в футере, aria-pressed)',
+  ).toHaveAttribute('aria-pressed', 'true')
   await page.reload()
   await expect(page.getByTestId('step-indicator')).toHaveText('Эпоха 1 · пример 1 · шаг 1')
   expect(page.url(), 'путь несёт только урок; позиция и режим из URL ушли (R3/D-55)').toMatch(/\/lesson-1-line$/)
@@ -403,13 +456,20 @@ test('7) UX-02: ArrowRight исполняет шаг вперёд (шаг 1 → 
   )
 })
 
-test('8) UX-02: Space исполняет шаг вперёд (шаг 1 → 2)', async ({ page }) => {
+test('8) UX-02: Space на body — шаг; Space на сфокусированной кнопке футера — один нативный click (без дубля)', async ({ page }) => {
   await page.goto('/lesson-1-line')
   await expect(page.getByTestId('step-indicator')).toHaveText('Эпоха 1 · пример 1 · шаг 1')
   await page.keyboard.press('Space')
   await expect(page.getByTestId('step-indicator'), 'Space (фокус на body) исполняет операцию движка').toHaveText(
     'Эпоха 1 · пример 1 · шаг 2',
   )
+  // фокус на кнопке футера + Space: нативный click обрабатывает прогон,
+  // глобальный хендлер не дублирует (Space-кламп на BUTTON) — шаг исполнился
+  // ровно один: после add индикатор = 4 (A4: скрытая loss-опа сохраняет
+  // walked-номер — последовательность 1, 2, 4, 5, 6; дубль дал бы 5)
+  await page.getByTestId('btn-next').focus()
+  await page.keyboard.press('Space')
+  await expect(page.getByTestId('step-indicator'), 'без дубля: ровно один шаг').toHaveText('Эпоха 1 · пример 1 · шаг 4')
 })
 
 test('9) UX-02: PageDown исполняет шаг вперёд (шаг 1 → 2)', async ({ page }) => {
@@ -602,8 +662,10 @@ test('15) samples-panel урока 2: колонки-переменные x₁|x
   // первый пример — (−1, −1) → −11: целевые значения как в спеке
   await expect(panel.locator('[data-index="0"] td'), 'строка 1: входы и цель').toHaveText(['-1', '-1', '-11', '·', ''])
 
-  // эпоха 1 — FF
-  await page.getByTestId('btn-epoch').click()
+  // эпоха 1: тихие прыжки по примерам (8 × «Следующий пример») + пошагово
+  // последний (5 кликов) — граница эпохи открывает экран с вердиктами эпохи
+  for (let i = 0; i < L2.samples.length - 1; i++) await page.getByTestId('btn-sample-next').click()
+  await step(page, L2_CLICKS)
   await expect(page.getByTestId('epoch-summary')).toContainText('Эпоха 1 завершена')
   await expect(
     panel.locator('.sample-verdict-ok, .sample-verdict-miss'),
@@ -620,38 +682,25 @@ test('15) samples-panel урока 2: колонки-переменные x₁|x
   await expect(page.getByTestId('run-dividers').locator('line'), 'разделитель прогона на графике жив').toHaveCount(1)
 })
 
-test('16) result-zone урока 1: вход x и метка y, ŷ/L — пины эталона, вердикт per-loss; футер без LOSS/LR', async ({ page }) => {
+test('16) «Результ» нет (п.10): result-zone/btn-epoch удалены; LOSS-метрика шапки «Лосса» — н/д до шагов, число после тихого прыжка', async ({
+  page,
+}) => {
   await page.goto('/lesson-1-line')
-  const zone = page.getByTestId('result-zone')
-  await expect(zone).toBeVisible()
-
-  // вход текущего примера (сэмпл 1: x = −4) + метка y = 2 — сабскрипты
-  // рендерятся x<sub>1</sub>, textContent несёт «x1 = 1»
-  await expect(zone, 'единственный вход урока 1 (без пустого x₂)').toContainText(/x\s*=\s*-4\b/)
-  await expect(zone, 'на уроке 1 одного входа второй не выводится').not.toContainText(/x2\s*=/)
-  await expect(zone).toContainText(/y\s*=\s*2\b/)
-  // ŷ/L до вычисления — «н/д» (DESIGN §6); LR = η сценария уже на месте;
-  // LOSS-дубля нет — единственный лосс-показатель это L (01.2-07, пункт 9)
-  await expect(zone).toContainText('н/д')
-  await expect(zone).toContainText('LR')
-  await expect(zone).toContainText(formatKey(L1.lr))
-  await expect(zone).not.toContainText('LOSS')
-
-  // клик №3 = скрытая loss-опа + mse-grad: ŷ (после add) и L вычислены —
-  // пины эталон-констант (ŷ = z = 1; mse: L = (1 − 2)² = 1)
-  await step(page, L1_BACKWARD_CLICK)
-  await expect(zone, 'ŷ = z — пин ETALON_LESSON1_SAMPLE_1').toContainText(new RegExp(`ŷ\\s*=\\s*${esc(formatKey(lesson1Out(1)))}`))
-  await expect(zone, 'L = (ŷ − y)² — пин ETALON_LESSON1_SAMPLE_1').toContainText(new RegExp(`L\\s*=\\s*${esc(formatKey(lesson1Out(2)))}`))
-  // вердикт per-loss (апрув 04-01 «ж»): |1 − 2| > 0.5 → «Не сошлось» — то же
-  // правило, что у таблицы «Примеров» (первый пример — ✗ после FF)
-  await expect(page.getByTestId('result-verdict'), 'MSE-вердикт: промах 1 > 0.5').toHaveText('Не сошлось')
-
-  // футер (пункт 8 UAT): LOSS/LR-метрик нет; слева — индикатор позиции
-  const footer = page.locator('footer')
-  await expect(footer).not.toContainText('LOSS')
-  await expect(footer).not.toContainText('LR')
+  await expect(page.getByTestId('result-zone'), 'зоны «Результат» больше нет').toHaveCount(0)
+  await expect(page.getByTestId('result-verdict'), 'вердикта-зоны больше нет').toHaveCount(0)
+  await expect(page.getByTestId('btn-epoch'), 'fast-forward «Запустить эпоху» ушёл из UI').toHaveCount(0)
+  // LOSS-метрика — CardAction шапки карточки «Лосс»: до первого шага «н/д»
+  await expect(page.getByTestId('loss-metric')).toHaveText('LOSS н/д')
+  // футер: слева — индикатор позиции (первый элемент), LR-метрик нет нигде
   await expect(page.locator('footer > *').first()).toHaveAttribute('data-testid', 'step-indicator')
-  await expect(page.getByTestId('step-indicator')).toHaveText('Эпоха 1 · пример 1 · шаг 5')
+  await expect(page.locator('footer')).not.toContainText('LR')
+  // тихий прыжок: число метрики = lossAfter завершённой эпохи (тест 2)
+  await page.getByTestId('btn-epoch-next').click()
+  expect(stepwiseLossAfter).not.toBeNull()
+  await expect(page.getByTestId('loss-metric'), 'LOSS = lossAfter сводки (пин пошагового экрана)').toHaveText(
+    `LOSS ${formatKey(stepwiseLossAfter!)}`,
+  )
+  await expect(page.getByTestId('step-indicator')).toHaveText('Эпоха 2 · пример 1 · шаг 1')
 })
 
 /** Члены рамки n1 спирали (первый нейрон слоя 1): веса W1[0..1], биас, «·»/«+». */
@@ -959,7 +1008,7 @@ test('22) переключатель уроков (D-57): 3 пункта, тек
     'Урок 3 · Спираль: два класса — Backprop без магии',
   )
   await expect(page.getByTestId('step-indicator'), 'новый прогон — шаг 0').toHaveText('Эпоха 1 · пример 1 · шаг 1')
-  await expect(page.getByTestId('result-zone'), 'значения до вычисления — «н/д»').toContainText('н/д')
+  await expect(page.getByTestId('loss-metric'), 'LOSS-метрика нового урока — «н/д»').toHaveText('LOSS н/д')
   expect(
     await page.evaluate(() => (window as unknown as { e2eSamePage?: boolean }).e2eSamePage === true),
     'страница та же — смена урока без reload (DOCS-04)',
@@ -968,9 +1017,8 @@ test('22) переключатель уроков (D-57): 3 пункта, тек
 
 test('23) смена урока = честный сброс (D-59): история сессии старого урока умирает', async ({ page }) => {
   await page.goto('/lesson-1-line')
-  // данные истории урока 1: FF-эпоха → точка лосса + разделитель
-  await page.getByTestId('btn-epoch').click()
-  await expect(page.getByTestId('epoch-summary')).toContainText('Эпоха 1 завершена')
+  // данные истории урока 1: тихий прыжок «Следующая эпоха» → dot лосса
+  await page.getByTestId('btn-epoch-next').click()
   await expect(page.getByTestId('loss-dot'), 'точка лосса завершённой эпохи').toHaveCount(1)
 
   // смена урока через меню — прогон урока 3 с нуля, история пуста
@@ -1045,68 +1093,41 @@ test('25) клавиатурный приоритет: открытое меню
   )
 })
 
-test('26) режимы «Примеров»: дефолт «Таблица», состав per-урок, «Формула» из datasetMeta (D-60/D-61/D-63)', async ({
+test('26) «Примеры» — только таблица (режимы D-60..D-63 разобраны): таблица сразу, вкладок нет, мета-строка note постоянна', async ({
   page,
 }) => {
   await page.goto('/lesson-1-line')
   const panel = page.getByTestId('samples-panel')
-  const modes = page.getByTestId('samples-modes')
-  await expect(modes, 'переключатель режимов под шапкой карточки (kit Tabs)').toBeVisible()
-
-  // дефолт «Таблица» у всех уроков (D-61): панель таблицы видна без кликов
-  await expect(page.getByTestId('samples-table-view')).toBeVisible()
+  await expect(panel).toBeVisible()
+  // вкладок режимов и панели формулы больше нет в DOM (п.10)
+  await expect(page.getByTestId('samples-modes')).toHaveCount(0)
+  await expect(page.getByTestId('samples-formula')).toHaveCount(0)
+  // таблица видна сразу, без кликов
   await expect(panel.getByTestId('sample-row'), 'таблица несёт датасет урока 1').toHaveCount(L1_SAMPLES)
   // колонки = переменные урока (UI-SPEC: L1 — x | y | ŷ | ✓)
   await expect(panel.locator('thead th')).toHaveText(['x', 'y', 'ŷ', '✓'])
+  // мета-строка datasetMeta.note — постоянная под шапкой карточки
+  await expect(panel, 'мета-строка диапазона — из datasetMeta.note').toContainText('10 точек: x от −4 до 5')
 
-  // линейный урок: три вкладки; активная — «Таблица» (aria-selected)
-  const tabs = modes.getByRole('tab')
-  await expect(tabs).toHaveText(['Формула', 'Таблица', 'График'])
-  await expect(modes.getByRole('tab', { name: 'Таблица' })).toHaveAttribute('aria-selected', 'true')
-
-  // «Формула»: формула + мета-строка диапазона из datasetMeta; вкладка активна
-  await modes.getByRole('tab', { name: 'Формула' }).click()
-  const formula = page.getByTestId('samples-formula')
-  await expect(formula, 'панель формулы видна').toBeVisible()
-  await expect(formula).toContainText('y = 2x + 10')
-  await expect(formula, 'мета-строка диапазона — из datasetMeta.note').toContainText('10 точек: x от −4 до 5')
-  await expect(modes.getByRole('tab', { name: 'Формула' })).toHaveAttribute('aria-selected', 'true')
-  await expect(modes.getByRole('tab', { name: 'Таблица' })).toHaveAttribute('aria-selected', 'false')
-
-  // панели переключаются: Таблица ↔ График
-  await modes.getByRole('tab', { name: 'График' }).click()
-  await expect(page.getByTestId('samples-scatter'), 'панель графика сменила формулу').toBeVisible()
-  await expect(page.getByTestId('samples-formula')).toBeHidden()
-  await modes.getByRole('tab', { name: 'Таблица' }).click()
-  await expect(page.getByTestId('samples-table-view')).toBeVisible()
-
-  // спираль: вкладки только «Таблица»/«График» (D-60 — формулы нет), панель
-  // формулы отсутствует в DOM; мета-строка генерации постоянна под вкладками
+  // спираль: та же карточка-таблица; описание генерации — постоянная строка
   await page.goto('/lesson-3-spiral')
-  const spiralModes = page.getByTestId('samples-modes')
-  await expect(spiralModes.getByRole('tab')).toHaveText(['Таблица', 'График'])
-  await expect(page.getByTestId('samples-formula'), 'панели формулы у спирали нет').toHaveCount(0)
-  await expect(page.getByTestId('samples-table-view'), 'дефолт «Таблица» у спирали').toBeVisible()
-  await expect(page.getByTestId('samples-panel')).toContainText('спираль TF: r = i/n·5')
-  await spiralModes.getByRole('tab', { name: 'График' }).click()
-  await expect(page.getByTestId('samples-scatter')).toBeVisible()
-  await expect(page.getByTestId('samples-panel'), 'мета-строка видима и в режиме «График»').toContainText(
-    'спираль TF: r = i/n·5',
-  )
+  const spiralPanel = page.getByTestId('samples-panel')
+  await expect(spiralPanel.getByTestId('sample-row')).toHaveCount(L3_SAMPLES)
+  await expect(spiralPanel).toContainText('спираль TF: r = i/n·5')
+  await expect(page.getByTestId('samples-modes'), 'вкладок нет и у спирали').toHaveCount(0)
 })
 
-test('27) «График»: scatter рендерит датасет (9/50), оси с целыми тиками, классы pos/neg спирали', async ({ page }) => {
+test('27) «График»: scatter-карточка рендерит датасет (9/50), оси с целыми тиками, классы pos/neg спирали', async ({ page }) => {
   await page.goto('/lesson-2-plane')
-  await page.getByTestId('samples-modes').getByRole('tab', { name: 'График' }).click()
+  // scatter — отдельная карточка каркаса: видна сразу, без переключения режимов
   const scatter2 = page.getByTestId('samples-scatter')
-  await expect(scatter2).toBeVisible()
+  await expect(scatter2, 'scatter виден сразу (п.10)').toBeVisible()
   await expect(page.getByTestId('scatter-point'), 'счёт точек = датасет урока 2 (9)').toHaveCount(9)
   await expect(page.locator('.scatter-axis'), 'перекрестие x=0/y=0 (ноль в границах)').toHaveCount(2)
   await expect(page.locator('.scatter-tick'), 'тиковые подписи целых шагов').toHaveCount(10)
   await expect(page.locator('.scatter-tick').filter({ hasText: '0' }).first(), 'ноль тикуется').toBeVisible()
 
   await page.goto('/lesson-3-spiral')
-  await page.getByTestId('samples-modes').getByRole('tab', { name: 'График' }).click()
   const scatter3 = page.getByTestId('samples-scatter')
   await expect(scatter3).toBeVisible()
   await expect(page.getByTestId('scatter-point'), 'счёт точек = датасет спирали (50)').toHaveCount(L3_SAMPLES)
@@ -1126,11 +1147,11 @@ test('27) «График»: scatter рендерит датасет (9/50), ос
   await page.screenshot({ path: 'e2e/screenshots/scatter-spiral.png' })
 })
 
-test('28) гало scatter: переезд по «Шаг», согласованность с таблицей; тултип точки; клик не выбирает (D-62)', async ({
+test('28) гало scatter и текущая строка таблицы — ОДИН пример: переезд по «Шаг», тултип точки; клик не выбирает (D-62)', async ({
   page,
 }) => {
   await page.goto('/lesson-1-line')
-  await page.getByTestId('samples-modes').getByRole('tab', { name: 'График' }).click()
+  // scatter-карточка видна всегда — переключать режимы не нужно (п.10)
   await expect(page.getByTestId('samples-scatter')).toBeVisible()
 
   // гало стоит на точке текущего примера (пер-поинт ассерт конечного состояния)
@@ -1154,12 +1175,9 @@ test('28) гало scatter: переезд по «Шаг», согласован
   await expect(hint, 'вердикт MSE per-loss: |1 − 2| > 0.5 → ✗').toContainText('✗')
   expect(await hint.evaluate((el) => el.closest('svg')), 'тултип в портале (не внутри SVG)').toBeNull()
 
-  // таблица и scatter подсвечивают ОДИН пример: гало строки = пример 2
-  await page.getByTestId('samples-modes').getByRole('tab', { name: 'Таблица' }).click()
-  await expect(page.getByTestId('samples-table-view')).toBeVisible()
+  // таблица и scatter подсвечивают ОДИН пример — обе карточки видны всегда
   await expect(page.locator('[data-index="1"]'), 'текущая строка таблицы — пример 2').toHaveClass(/sample-row-current/)
-  await page.getByTestId('samples-modes').getByRole('tab', { name: 'График' }).click()
-  await expectScatterHaloOn(page, 1, 'после возврата в «График» гало на том же примере')
+  await expectScatterHaloOn(page, 1, 'scatter и таблица согласованы')
 
   // клик по точке НЕ выбирает пример (D-62 — forward-only): точка 7 (x = 2)
   // в верхней половине канвы — не под футером; индикатор не меняется
@@ -1168,42 +1186,7 @@ test('28) гало scatter: переезд по «Шаг», согласован
   await expect(page.getByTestId('step-indicator'), 'клик по точке — не навигация').toHaveText(before ?? '')
 })
 
-test('29) сброс режима при смене урока (D-59) + клавиатурный приоритет tablist', async ({ page }) => {
-  await page.goto('/lesson-1-line')
-  // выбрать «График» → сменить урок меню → карточка снова в «Таблице»
-  await page.getByTestId('samples-modes').getByRole('tab', { name: 'График' }).click()
-  await expect(page.getByTestId('samples-scatter')).toBeVisible()
-  await page.getByTestId('lesson-menu-trigger').click()
-  await page.getByRole('menuitemradio').nth(1).click()
-  await expect(page.locator('h1')).toHaveText('Урок 2 · Плоскость: z = 10·x₁ + x₂')
-  await expect(page.getByTestId('samples-table-view'), 'смена урока = reload-семантика: дефолт «Таблица» (D-59)').toBeVisible()
-  await expect(page.getByTestId('samples-scatter')).toBeHidden()
-  await expect(page.getByTestId('samples-modes').getByRole('tab', { name: 'Таблица' })).toHaveAttribute(
-    'aria-selected',
-    'true',
-  )
-
-  // стрелки в tablist переключают вкладки (radix roving), глобальный шаг
-  // инертен, пока фокус в виджете (guard 04-04); вне виджета — работает
-  const tableTab = page.getByTestId('samples-modes').getByRole('tab', { name: 'Таблица' })
-  await tableTab.focus()
-  await page.keyboard.press('ArrowRight')
-  await expect(page.getByTestId('samples-modes').getByRole('tab', { name: 'График' }), 'стрелка → активирует «График»').toHaveAttribute(
-    'aria-selected',
-    'true',
-  )
-  await expect(page.getByTestId('samples-scatter')).toBeVisible()
-  await expect(page.getByTestId('step-indicator'), 'глобальный хоткей шага инертен при фокусе в tablist').toHaveText(
-    'Эпоха 1 · пример 1 · шаг 1',
-  )
-  await page.locator('h1').click()
-  await page.keyboard.press('ArrowRight')
-  await expect(page.getByTestId('step-indicator'), 'вне виджета → исполняет операцию (контракт 7)').toHaveText(
-    'Эпоха 1 · пример 1 · шаг 2',
-  )
-})
-
-test('30) урок 2: MSE-числа первого сэмпла (ŷ = −3, L = 64) в панели и «Результате»; вердикт per-loss', async ({
+test('30) урок 2: MSE-числа первого сэмпла (ŷ = −3, L = 64) — тултип результата и LOSS-метрика; вердикт per-loss', async ({
   page,
 }) => {
   await page.goto('/lesson-2-plane')
@@ -1214,6 +1197,9 @@ test('30) урок 2: MSE-числа первого сэмпла (ŷ = −3, L =
   const loss0 = (yhat0 - first.y) ** 2
   expect([yhat0, loss0], 'константы апрува 04-01 Task 1: ŷ = −3, L = 64').toEqual([-3, 64])
 
+  // LOSS-метрика до шагов — «н/д» (лосс-оп первого сэмпла ещё не исполнена)
+  await expect(page.getByTestId('loss-metric')).toHaveText('LOSS н/д')
+
   // 2 клика (matvec, add): прогноз ŷ = z = 2·(−1) + 1·(−1) + 0 уже вычислен —
   // тултип символа результата формулы (п.8); identity-шага нет (D-64 п.4)
   await step(page, 2)
@@ -1223,17 +1209,15 @@ test('30) урок 2: MSE-числа первого сэмпла (ŷ = −3, L =
   await expect(page.getByTestId('number-hint'), 'тултип результата: прогноз ŷ = z').toContainText(formatKey(yhat0))
   await page.keyboard.press('Escape')
   await expect(page.getByTestId('number-hint')).toBeHidden()
-  await expect(page.getByTestId('result-zone'), '«Результат» до лосс-опы: ŷ и L — «н/д»').toContainText('ŷ = н/д')
 
-  // клик №3 = скрытая mse + mse-grad: L = (−3 − (−11))² = 64 — в «Результате»
+  // клик №3 = скрытая mse + mse-grad: L = (−3 − (−11))² = 64 — LOSS-метрика
+  // шапки карточки «Лосс» (последняя лосс-точка текущей эпохи, п.10)
   await page.getByTestId('btn-next').click()
-  const zone = page.getByTestId('result-zone')
-  await expect(zone, '«Результат»: ŷ после лосс-опы').toContainText(new RegExp(`ŷ\\s*=\\s*${esc(formatKey(yhat0))}`))
-  await expect(zone, '«Результат»: L после скрытой mse').toContainText(new RegExp(`L\\s*=\\s*${esc(formatKey(loss0))}`))
-  // вердикт per-loss (апрув 04-01 «ж»): |−3 − (−11)| = 8 > 0.5 → «Не сошлось»
-  await expect(page.getByTestId('result-verdict'), 'MSE-вердикт вне порога близости').toHaveText('Не сошлось')
+  await expect(page.getByTestId('loss-metric'), 'LOSS = 64 — то же число, что на лосс-чарте').toHaveText(
+    `LOSS ${formatKey(loss0)}`,
+  )
 
-  // остаток сэмпла (affine-grad + sgd): тот же вердикт — в таблице «Примеров»
+  // остаток сэмпла (affine-grad + sgd): тот же предикат — вердикт в таблице
   await step(page, L2_CLICKS - backwardClickOf(L2))
   await expect(page.locator('[data-index="0"] .sample-verdict-miss'), 'строка 1 таблицы: ✗ тем же предикатом').toBeVisible()
   await expect(page.locator('[data-index="0"]'), 'живое ŷ в таблице').toContainText(formatKey(yhat0))
@@ -1263,7 +1247,7 @@ test('31) урок 2: учебный момент нулевого входа �
   await expect(panel, 'нарратив учебного момента').toContainText('На примере (0, 0) оба входа нулевые')
 })
 
-test('32) спираль: «Запустить эпоху» исполняет 900 оп без NaN; экран завершения эпохи (точность/лосс)', async ({
+test('32) спираль: тихий прыжок «Следующая эпоха» с середины сэмпла исполняет 900 оп без NaN — сразу walkthrough эпохи 2', async ({
   page,
 }) => {
   await page.goto('/lesson-3-spiral')
@@ -1274,24 +1258,17 @@ test('32) спираль: «Запустить эпоху» исполняет 9
   await page.reload()
   await expect(page.getByTestId('step-indicator')).toHaveText('Эпоха 1 · пример 1 · шаг 1')
 
-  await page.getByTestId('btn-epoch').click()
-  await expect(page.getByTestId('step-indicator'), 'FF довёл эпоху до последней операции последнего сэмпла').toHaveText(
-    `Эпоха 1 · пример ${String(L3_SAMPLES)} · шаг ${String(L3_OPS)}`,
-  )
+  // с середины сэмпла (шаг 1): остаток эпохи исполнен тихо — сразу walkthrough
+  // эпохи 2 (числа сценарного гейта 04-02 эпохи 1 — юниты 04-02)
+  await page.getByTestId('btn-epoch-next').click()
+  await expect(page.getByTestId('step-indicator'), 'сразу walkthrough эпохи 2').toHaveText('Эпоха 2 · пример 1 · шаг 1')
+  await expect(page.getByTestId('epoch-summary'), 'экран эпохи не открывается').toHaveCount(0)
   const body = await page.locator('body').textContent()
   expect(body, 'DOM-скан после 900 оп: нигде нет не-числовых артефактов').not.toMatch(/NaN|Infinity|undefined/)
-
-  const summary = page.getByTestId('epoch-summary')
-  await expect(summary).toContainText('Эпоха 1 завершена')
-  // числа сценарного гейта 04-02 для эпохи 1: точность 70% (35 из 50)
-  await expect(summary.getByTestId('epoch-accuracy')).toHaveText(
-    `${String(Math.round(0.7 * L3_SAMPLES))} из ${String(L3_SAMPLES)} верно (порог 0.5)`,
-  )
-  await expect(summary.getByTestId('epoch-loss-before'), 'L до — число движка').toHaveText(/L в начале эпохи = [-−\d.]+/)
-  await expect(summary.getByTestId('epoch-loss-after'), 'L после — число движка').toHaveText(/L в конце эпохи = [-−\d.]+/)
+  await expect(page.getByTestId('loss-dot'), 'dot эпохи 1 на лосс-чарте — история непрерывна').toHaveCount(1)
 })
 
-test('33) спираль: видимый прогресс обучения — точность ≥95% в окне сходимости (гейт 04-02), лосс ниже', async ({
+test('33) спираль: видимый прогресс обучения — серия тихих прыжков (клик = эпоха): точность ≥95% в окне, лосс ниже, dot по каждой эпохе', async ({
   page,
 }) => {
   test.setTimeout(120_000)
@@ -1304,40 +1281,48 @@ test('33) спираль: видимый прогресс обучения — �
     expect(m, `экран эпохи несёт точность: «${text}»`).not.toBeNull()
     return Number(m![1]) / Number(m![2])
   }
-  /** Лосс конца эпохи из экрана (formatKey → число). */
-  const lossAfterOf = async (): Promise<number> =>
-    parseKey(((await page.getByTestId('epoch-loss-after').textContent()) ?? '').replace(/.*=\s*/, ''))
+  /** LOSS-метрика шапки «Лосса» → число (лосс последней лосс-точки прогона). */
+  const lossMetricOf = async (): Promise<number> =>
+    parseKey(((await page.getByTestId('loss-metric').textContent()) ?? '').replace(/^LOSS\s*/, ''))
 
-  const EPOCHS = 150
-  const WINDOW_FROM = 50
-  await page.getByTestId('btn-epoch').click()
-  const firstAccuracy = await accuracyOf()
-  const firstLoss = await lossAfterOf()
-  expect(firstAccuracy, 'эпоха 1: 70% — данные сценарного гейта 04-02').toBe(0.7)
+  /** Добить текущую эпоху до экрана: тихие прыжки по примерам + пошагово последний. */
+  const finishEpoch = async (): Promise<void> => {
+    for (let i = 0; i < L3_SAMPLES - 1; i++) await page.getByTestId('btn-sample-next').click()
+    await step(page, L3_CLICKS)
+  }
+
+  // эпоха 1 исполнена тихо → walkthrough эпохи 2; LOSS-метрика = lossAfter
+  await page.getByTestId('btn-epoch-next').click()
+  const firstLoss = await lossMetricOf()
+
   expect(firstLoss, 'лосс конца эпохи 1 — конечное положительное число').toBeGreaterThan(0)
 
+  // окно сходимости: экраны эпох 50 и 100 (гейт 04-02 — порог не ослаблен)
   const window: number[] = []
-  for (let epoch = 2; epoch <= EPOCHS; epoch++) {
-    await page.getByTestId('btn-epoch-next').click()
-    await page.getByTestId('btn-epoch').click()
-    // ожидание завершения эпохи на экране — без него accuracyOf читает
-    // прошлую эпоху (гонка рендера на медленном CI, ревью PR #3)
-    await expect(page.getByTestId('epoch-title')).toHaveText(`Эпоха ${String(epoch)} завершена`)
-    if (epoch >= WINDOW_FROM) window.push(await accuracyOf())
+  let currentEpoch = 2
+  for (const [k, target] of [50, 100].entries()) {
+    while (currentEpoch < target) {
+      await page.getByTestId('btn-epoch-next').click()
+      currentEpoch += 1
+    }
+    await finishEpoch()
+    window.push(await accuracyOf())
+    if (k === 0) {
+      // с экрана эпохи 50 «Следующая эпоха» = advance → эпоха 51, walkthrough;
+      // после эпохи 100 остаёмся на экране — ассерты финала ниже
+      await page.getByTestId('btn-epoch-next').click()
+      currentEpoch = target + 1
+    }
   }
-  await expect(page.getByTestId('epoch-title')).toHaveText(`Эпоха ${String(EPOCHS)} завершена`)
-  // гейт сходимости 04-02, ревизия D-52 2026-12-18 (PR #3): окно 50–150,
-  // порог acc ≥ 0.90 — платформенный буфер: Math.tanh/exp дают ULP-дрейф
-  // ARM64↔x64, SGD за 150 эпох разводит траектории (ARM64 max 1.00,
-  // x64/CI max 0.92 при одинаковых сидах); loss-критерий без изменений
+  await expect(page.getByTestId('epoch-title')).toHaveText(`Эпоха 100 завершена`)
   expect(
     Math.max(...window),
-    `в окне ${String(WINDOW_FROM)}–${String(EPOCHS)} эпох точность ≥90% (максимум ${String(Math.max(...window))})`,
-  ).toBeGreaterThanOrEqual(0.9)
-  // видимый прогресс лосса: точка последней эпохи на графике ниже первой
-  const lastLoss = await lossAfterOf()
+    `в окне 50–100 эпох точность ≥95% (максимум ${String(Math.max(...window))})`,
+  ).toBeGreaterThanOrEqual(0.95)
+  // видимый прогресс лосса: LOSS-метрика (конец эпохи 100) ниже конца эпохи 1
+  const lastLoss = await lossMetricOf()
   expect(lastLoss, 'лосс конца эпохи ниже, чем в эпохе 1').toBeLessThan(firstLoss)
-  await expect(page.getByTestId('loss-dot'), 'точка на графике — по каждой завершённой эпохе').toHaveCount(EPOCHS)
+  await expect(page.getByTestId('loss-dot'), 'точка на графике — по каждой завершённой эпохе').toHaveCount(100)
   const [firstCy, lastCy] = await page.getByTestId('loss-dot').evaluateAll((els) => [
     Number(els[0]!.getAttribute('cy')),
     Number(els[els.length - 1]!.getAttribute('cy')),
@@ -1345,21 +1330,19 @@ test('33) спираль: видимый прогресс обучения — �
   expect(lastCy, 'SVG-y растёт вниз: точка эпохи 100 ниже точки эпохи 1').toBeGreaterThan(firstCy)
 })
 
-test('34) спираль: scatter-гало текущего примера в режиме «График» (D-62)', async ({ page }) => {
+test('34) спираль: scatter-гало текущего примера — карточка «График» видна всегда; тихие прыжки по сэмплам (D-62)', async ({
+  page,
+}) => {
   await page.goto('/lesson-3-spiral')
-  await page.getByTestId('samples-modes').getByRole('tab', { name: 'График' }).click()
   await expect(page.getByTestId('samples-scatter')).toBeVisible()
   await expect(page.getByTestId('sample-scatter-halo')).toBeAttached()
   await expectScatterHaloOn(page, 0, 'пример 1')
 
-  // эпоха FF: текущий пример — последний (50-й), гало переехало на его точку
-  await page.getByTestId('btn-epoch').click()
-  await expect(page.getByTestId('step-indicator')).toHaveText(
-    `Эпоха 1 · пример ${String(L3_SAMPLES)} · шаг ${String(L3_OPS)}`,
-  )
-  await expectScatterHaloOn(page, L3_SAMPLES - 1, 'после FF — гало на последнем примере эпохи')
-  // таблица и scatter подсвечивают один пример
-  await page.getByTestId('samples-modes').getByRole('tab', { name: 'Таблица' }).click()
+  // тихие прыжки по примерам: текущий — последний (50-й), гало переехало
+  for (let i = 0; i < L3_SAMPLES - 1; i++) await page.getByTestId('btn-sample-next').click()
+  await expect(page.getByTestId('step-indicator')).toHaveText(`Эпоха 1 · пример ${String(L3_SAMPLES)} · шаг 1`)
+  await expectScatterHaloOn(page, L3_SAMPLES - 1, 'после тихих прыжков — гало на последнем примере эпохи')
+  // таблица и scatter подсвечивают один пример (обе карточки видны всегда)
   await expect(page.locator('[data-index="49"]'), 'текущая строка таблицы — пример 50').toHaveClass(/sample-row-current/)
 })
 
@@ -1368,17 +1351,18 @@ test('35) спираль по прямой ссылке: шаги → reload →
   await expect(page.locator('h1'), 'прямая ссылка открывает урок 3').toHaveText('Урок 3 · Спираль: два класса')
   expect(page.url(), 'валидный слаг каноничен').toMatch(/\/lesson-3-spiral$/)
 
-  /** Срез прогона после первых трёх операций (панель операции + «Результат»). */
+  /** Срез прогона после первых трёх операций (панель операции + LOSS-метрика). */
   const snapshot = async (): Promise<string> => {
     await step(page, 3)
     await expect(page.getByTestId('step-indicator')).toHaveText('Эпоха 1 · пример 1 · шаг 4')
-    return `${await page.getByTestId('step-panel').textContent()}|${await page.getByTestId('result-zone').textContent()}`
+    return `${await page.getByTestId('step-panel').textContent()}|${await page.getByTestId('loss-metric').textContent()}`
   }
   const before = await snapshot()
   expect(before).not.toMatch(/NaN|undefined/)
 
-  await page.getByTestId('btn-epoch').click()
-  await expect(page.getByTestId('epoch-summary')).toBeVisible()
+  // тихий прыжок: эпоха 1 исполнена, dot на чарте; reload = честный сброс
+  await page.getByTestId('btn-epoch-next').click()
+  await expect(page.getByTestId('loss-dot')).toHaveCount(1)
   await page.reload()
   await expect(page.getByTestId('step-indicator'), 'reload = честный сброс к первой операции').toHaveText(
     'Эпоха 1 · пример 1 · шаг 1',
