@@ -2,7 +2,7 @@ import { run } from '../../run/run'
 import type { Drill } from '../../run/types'
 import type { StepRecord } from '../../tensor'
 import { exactRepr, formatKey } from '../../format'
-import { Button, Card, CardHeader, CardTitle } from '../kit'
+import { Button, Card, CardHeader, CardTitle, Kbd } from '../kit'
 import { flattenTensorValues, resolveRef, type ResolvedNumber } from './resolve'
 import { SubscriptText } from '../typography/SubscriptText'
 import { useScenario } from '../scenario/ScenarioProvider'
@@ -81,6 +81,9 @@ export function NumberDrilldown({ record, drill }: { record: StepRecord; drill: 
           onClick={() => run.closeDrill()}
         >
           ← к шагу
+          {/* подсказка клавиши — НА кнопке (4.1-05 п.7): Esc закрывает drill
+              (глобальный хендлер футера); hotkeys-строка статус-бара удалена */}
+          <Kbd>Esc</Kbd>
         </Button>
       </CardHeader>
 

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { footerControls, type FooterControlSpec } from './footerControls'
+import { footerButtons, type FooterControlSpec } from './footerButtons'
 
 /**
  * Гейты контракта футер-контролов (4.1-05 Task 1, D-64 п.7): состав, порядок,
@@ -20,9 +20,9 @@ const testidsOf = (specs: FooterControlSpec[]): string[] => specs.map((s) => s.t
 const buttonsOf = (specs: FooterControlSpec[]) =>
   specs.filter((s): s is Extract<FooterControlSpec, { kind: 'button' }> => s.kind === 'button')
 
-describe('footerControls — контракт кнопок футера (D-64 п.7)', () => {
+describe('footerButtons — контракт кнопок футера (D-64 п.7)', () => {
   it('(а) walkthrough: порядок [Сброс][Следующий пример][Следующая эпоха][лекция][Шаг]; варианты quiet×3 + primary', () => {
-    const specs = footerControls(WALKTHROUGH_MID)
+    const specs = footerButtons(WALKTHROUGH_MID)
     expect(testidsOf(specs)).toEqual(['btn-reset', 'btn-sample-next', 'btn-epoch-next', 'toggle-lecture', 'btn-next'])
     const buttons = buttonsOf(specs)
     expect(buttons.map((b) => b.variant)).toEqual(['quiet', 'quiet', 'quiet', 'default'])
@@ -30,7 +30,7 @@ describe('footerControls — контракт кнопок футера (D-64 п
   })
 
   it('(б) RU-лейблы Copywriting Contract; у «Шага» Kbd-чип Space; лекция — icon-toggle с aria', () => {
-    const specs = footerControls(WALKTHROUGH_MID)
+    const specs = footerButtons(WALKTHROUGH_MID)
     const buttons = buttonsOf(specs)
     expect(buttons.map((b) => b.label)).toEqual(['Сброс', 'Следующий пример', 'Следующая эпоха', 'Шаг'])
     const step = buttons.find((b) => b.testid === 'btn-next')
@@ -43,12 +43,12 @@ describe('footerControls — контракт кнопок футера (D-64 п
   })
 
   it('(в) walkthrough на последнем сэмпле: «Следующий пример» disabled — прыгать некуда', () => {
-    const sampleNext = buttonsOf(footerControls(WALKTHROUGH_LAST)).find((b) => b.testid === 'btn-sample-next')
+    const sampleNext = buttonsOf(footerButtons(WALKTHROUGH_LAST)).find((b) => b.testid === 'btn-sample-next')
     expect(sampleNext?.disabled, 'последний сэмпл эпохи — тихого прыжка нет').toBe(true)
   })
 
   it('(г) экран эпохи: primary-слот — «Следующая эпоха» (btn-epoch-next), «Шаг» скрыт, «Следующий пример» disabled', () => {
-    const specs = footerControls(EPOCH_END)
+    const specs = footerButtons(EPOCH_END)
     expect(testidsOf(specs), '«Шаг» на экране эпохи не рендерится — заливка primary единственная').not.toContain('btn-next')
     const epochNext = buttonsOf(specs).find((b) => b.testid === 'btn-epoch-next')
     expect(epochNext?.variant, 'btn-epoch-next — primary-слот экрана эпохи').toBe('default')
@@ -58,7 +58,7 @@ describe('footerControls — контракт кнопок футера (D-64 п
   })
 
   it('(д) действия кнопок — методы фасада прогона (тихие прыжки плана 01)', () => {
-    const actions = buttonsOf(footerControls(WALKTHROUGH_MID)).map((b) => [b.testid, b.action] as const)
+    const actions = buttonsOf(footerButtons(WALKTHROUGH_MID)).map((b) => [b.testid, b.action] as const)
     expect(actions).toEqual([
       ['btn-reset', 'reset'],
       ['btn-sample-next', 'nextSampleStart'],
