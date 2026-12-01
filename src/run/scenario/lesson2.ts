@@ -3,8 +3,9 @@
  * линейная регрессия 2-1 — matvec + add (без активации, identity не
  * порождает шагов walk) и MSE. Данные одного субъекта по образцу neuron.ts
  * (2 входа, подписи x₁/x₂): 6 оп walkthrough (walk 3K+3 при identity:
- * 2K forward + loss + loss-grad + K affine-grad + sgd; K = 1), граф 9 узлов
- * (узла «=» нет — ŷ живёт на ребре z→ŷ).
+ * 2K forward + loss + loss-grad + K affine-grad + sgd; K = 1), граф 11 узлов
+ * (узла «=» нет — ŷ живёт на ребре z→ŷ; y и станция «∂» ∂L/∂ŷ возвращены
+ * на граф — D-64 п.5).
  *
  * Константы утверждены план-ревью 2026-11-20 + checkpoint 04-01 Task 1
  * (approve-research-defaults 2026-11-23): датасет 9 примеров — вся сетка
@@ -16,7 +17,7 @@
  * эпохе, веса → точно (10, 1, 0)).
  */
 
-import { bB, dot, flow, inB, ten, wB } from './bindings'
+import { bB, dot, flow, gradB, inB, ten, wB } from './bindings'
 import type { RenderEdge, RenderFrame, RenderNode, ScenarioModel, ScenarioOpMeta } from './types'
 
 /** Метаданные 6 операций walkthrough урока 2 (формулы/нарративы RU;
@@ -71,10 +72,11 @@ const LESSON2_OPS: readonly ScenarioOpMeta[] = [
 const L2_SYM = { z: 'z', h: 'ŷ', w: 'W', b: 'b' } as const
 
 /**
- * Узлы графа урока 2 (9; лосс вне графа — D-32; узла «=» нет — D-64 п.4:
- * identity-шага в walk больше нет, ŷ читает h = alias zPost): два входа
- * x₁/x₂, веса W/b, операции «·»/«+». Раскладка — как у neuron.ts (те же
- * 2 входа).
+ * Узлы графа урока 2 (11; лосс вне графа — D-32, супрессия частичная — D-64
+ * п.5; узла «=» нет — D-64 п.4: identity-шага в walk больше нет, ŷ читает
+ * h = alias zPost): два входа x₁/x₂, веса W/b, операции «·»/«+»; backward-опа
+ * лосс-градиента — зеркало урока 1 (узел y, станция «∂»). Раскладка — как у
+ * neuron.ts (те же 2 входа).
  */
 const LESSON2_NODES: readonly RenderNode[] = [
   { id: 'x[0]', kind: 'value', role: 'const', label: 'x1', col: 0, row: 3, value: inB(0), grad: inB(0), click: { drill: 'x[0]' } },
@@ -86,6 +88,8 @@ const LESSON2_NODES: readonly RenderNode[] = [
   { id: 'op:add', kind: 'op', role: 'op', label: '+', col: 3, row: 4, value: ten('zPost', 0, 0, 1), grad: ten('zPost', 0, 0) },
   { id: 'z', kind: 'value', role: 'computed', label: 'z', col: 4, row: 4, value: ten('zPost', 0, 0, 1), grad: ten('zPost', 0, 0) },
   { id: 'ŷ', kind: 'value', role: 'computed', label: 'ŷ', col: 6, row: 4, value: ten('h', 0, 0, 1), grad: ten('h', 0, 0), click: { drill: 'ŷ' } },
+  { id: 'y', kind: 'value', role: 'const', label: 'y', col: 6, row: 6, value: { kind: 'target' }, click: { drill: 'y' } },
+  { id: 'op:mse-grad', kind: 'op', role: 'op', label: '∂', col: 7, row: 4, value: gradB('h', 0, 0, 3), click: { drill: '∂L/∂ŷ' } },
 ]
 
 const LESSON2_EDGES: readonly RenderEdge[] = [
@@ -97,14 +101,20 @@ const LESSON2_EDGES: readonly RenderEdge[] = [
   flow('b[0]', 'op:add'),
   flow('op:add', 'z'),
   flow('z', 'ŷ'),
+  flow('ŷ', 'op:mse-grad'),
+  flow('y', 'op:mse-grad'),
 ]
 
+/**
+ * Группы шагов — только оп-станции + параметры update (D-64 п.3): value-узлы
+ * (z, ŷ) из групп исключены; фазная семантика подсветки — inventory.stepGroup.
+ */
 const LESSON2_STEP_GROUPS: readonly (readonly string[])[] = [
   ['op:matvec'],
   ['op:add'],
   [], // loss-опа скрыта из ленты (D-64 п.5): шаг исполняется, подсветки нет
-  ['ŷ'],
-  ['op:matvec', 'z'],
+  ['op:mse-grad'],
+  ['op:add', 'op:matvec'],
   ['W[0]', 'W[1]', 'b[0]'],
 ]
 
