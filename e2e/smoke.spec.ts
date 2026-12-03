@@ -127,13 +127,16 @@ import { LESSON1_SCENARIO, LESSON2_SCENARIO, LESSON_CATALOG, SPIRAL_SCENARIO, ty
  *     (data-boundary-version растёт, концы — конечные числа; точная
  *     геометрия — юнит-гейт boundaryPlane.test.ts (г)); урок 2 — линия,
  *     version растёт с шагами;
- * (41) сводный гейт каркаса и селекторной гигиены (план 4.1-07): умершие
- *     селекторы формулы-хребта, звеньевого слоя, «Результ» и режимов
- *     «Примеров» — absence-ассерты одним тестом; нотация η — «LR» нет во
- *     всём DOM; ряд трёх карточек (Лосс | График | Примеры) в одной строке;
- *     высота граф-карточки стабильна при появлении чисел (п.9); ∂ под
- *     узлом; непрерывность лосс-истории после тихих прыжков и reset;
- *     лекционные кадры baseline (возвращены — deferred #3).
+ * (41) сводный гейт каркаса и селекторной гигиены (план 4.1-07; каркас —
+ *     ревизия UAT 2026-12-03 №2/№3): умершие селекторы формулы-хребта,
+ *     звеньевого слоя, «Результ», режимов «Примеров» и ряда-обёртки
+ *     history-zone — absence-ассерты одним тестом; нотация η — «LR» нет во
+ *     всём DOM; плоская сетка main 12×2 — граф и панель одним треком
+ *     (top/height), ряд трёх карточек (Лосс | График | Примеры) на всю
+ *     ширину, «Примеры» на вертикали панели; высота граф-карточки стабильна
+ *     при появлении чисел (п.9); ∂ под узлом; непрерывность лосс-истории
+ *     после тихих прыжков и reset; лекционные кадры baseline (возвращены —
+ *     deferred #3).
  *
  * Скриншот-self-check (baseline 11): перед записью директория очищается
  * rmSync-блоком; op-кадры сэмплов 1 линейных уроков (5 кликов = 6 walked-оп;
@@ -1720,7 +1723,7 @@ test('40) разделяющая плоскость (4.1-06, п.11): линия 
   )
 })
 
-test('41) сводный гейт каркаса и селекторной гигиены (4.1-07): умершие селекторы — absence, нотация η без «LR», ряд трёх карточек, стабильная высота над графом, ∂ под узлом, лекционные кадры', async ({
+test('41) сводный гейт каркаса и селекторной гигиены (4.1-07; сетка UAT 2026-12-03 №2/№3): умершие селекторы — absence, нотация η без «LR», граф/панель одним треком, ряд на всю ширину, стабильная высота над графом, ∂ под узлом, лекционные кадры', async ({
   page,
 }) => {
   await page.goto('/lesson-1-line')
@@ -1742,34 +1745,75 @@ test('41) сводный гейт каркаса и селекторной ги�
   await expect(page.getByTestId('btn-epoch'), 'fast-forward «Запустить эпоху» ушёл из UI (btn-epoch-next жив, п.7)').toHaveCount(0)
   await expect(page.getByTestId('samples-modes'), 'режимов «Примеров» нет (п.10)').toHaveCount(0)
   await expect(page.getByTestId('samples-formula'), 'панели формулы режимов нет').toHaveCount(0)
+  await expect(
+    page.getByTestId('history-zone'),
+    'ряда-обёртки нет (UAT 2026-12-03 №3: три карточки — прямые ячейки main)',
+  ).toHaveCount(0)
   // живые зоны на месте: футер-контролы и лекционный icon-toggle (п.7)
   await expect(page.getByTestId('btn-reset')).toBeVisible()
   await expect(page.getByTestId('btn-sample-next')).toBeVisible()
   await expect(page.getByTestId('btn-epoch-next')).toBeVisible()
   await expect(page.getByTestId('toggle-lecture')).toBeVisible()
 
-  // Каркас (п.10): ряд трёх карточек — ячейки грида в одной строке (grid-cols-3
-  // на xl), высота ряда фиксированная (xl:h-56 = 224px)
+  // Каркас (UAT 2026-12-03 №2/№3): плоская сетка main — 12 колонок × 2 трека
+  // (grid-template-rows: minmax(0,1fr) auto). (а) граф и панель — ячейки
+  // одной строки: top/height идентичны (общий grid-трек, ручных высот нет),
+  // left различаются; (б) три карточки нижнего трека — прямые ячейки на всю
+  // ширину (по xl 4): top идентичны, высота ряда h-56, левый край «Примеров»
+  // — вертикаль панели, левый край «Лосса» — край контента main, ширина
+  // каждой = треть трека (контент main минус два межколонных зазора)
   const rowTitles = ['Лосс по сэмплам', 'График', 'Примеры']
   for (const text of rowTitles) {
     await expect(
-      page.locator('[data-testid="history-zone"] h2', { hasText: text }),
-      `карточка «${text}» в ряду трёх блоков`,
+      page.locator('main h2', { hasText: text }),
+      `карточка «${text}» — прямая ячейка main (без ряда-обёртки)`,
     ).toHaveCount(1)
   }
-  const cardBoxes = await page.getByTestId('history-zone').evaluate((zone) => {
-    const cards = [...zone.children] as HTMLElement[]
-    return cards.map((c) => {
-      const r = c.getBoundingClientRect()
-      return { top: r.top, height: r.height }
-    })
+  const grid = await page.locator('main').evaluate((main) => {
+    const rectOf = (el: Element): { top: number; left: number; width: number; height: number } => {
+      const r = el.getBoundingClientRect()
+      return { top: r.top, left: r.left, width: r.width, height: r.height }
+    }
+    const cardOf = (title: string): Element => {
+      const h2 = [...main.querySelectorAll('h2')].find((el) => el.textContent?.includes(title))
+      if (h2 === undefined) throw new Error(`карточка «${title}» не найдена`)
+      const card = h2.closest('[data-slot="card"]')
+      if (card === null) throw new Error(`карточка «${title}» вне kit Card`)
+      return card
+    }
+    const style = getComputedStyle(main)
+    const mainRect = rectOf(main)
+    const padL = parseFloat(style.paddingLeft)
+    const padR = parseFloat(style.paddingRight)
+    const gap = parseFloat(style.columnGap)
+    return {
+      contentLeft: mainRect.left + padL,
+      trackWidth: mainRect.width - padL - padR - 2 * gap,
+      diagram: rectOf(main.querySelector('[data-testid="diagram-slot"]')!),
+      panel: rectOf(main.querySelector('section[aria-label="Панель шага"]')!),
+      loss: rectOf(cardOf('Лосс по сэмплам')),
+      chart: rectOf(cardOf('График')),
+      samples: rectOf(cardOf('Примеры')),
+    }
   })
-  expect(cardBoxes, 'ряд несёт ровно три карточки').toHaveLength(3)
-  for (const [i, box] of cardBoxes.entries()) {
-    expect(box.top, `карточка ${String(i)} в одной строке с соседними`).toBeCloseTo(cardBoxes[0]!.top, 0)
-    expect(box.height, `карточка ${String(i)} — фиксированная высота ряда h-56`).toBeGreaterThanOrEqual(220)
-    expect(box.height, `карточка ${String(i)} — не выше ряда h-56`).toBeLessThanOrEqual(228)
+  // (а) выравнивание граф/панель общим треком (допуск 0.5px)
+  expect(grid.diagram.top, 'граф и панель — один top (общий трек ряда)').toBeCloseTo(grid.panel.top, 0)
+  expect(grid.diagram.height, 'граф и панель — одна высота (общий трек ряда)').toBeCloseTo(grid.panel.height, 0)
+  expect(grid.diagram.left, 'левые края граф/панель различаются (8+4, не стек)').not.toBeCloseTo(grid.panel.left, 0)
+  // (б) нижний трек — три карточки на всю ширину (допуск 0.5px)
+  const rowCards = [
+    ['Лосс', grid.loss],
+    ['График', grid.chart],
+    ['Примеры', grid.samples],
+  ] as const
+  for (const [name, box] of rowCards) {
+    expect(box.top, `карточка «${name}» в одной строке с соседними`).toBeCloseTo(grid.loss.top, 0)
+    expect(box.height, `карточка «${name}» — фиксированная высота ряда h-56`).toBeGreaterThanOrEqual(220)
+    expect(box.height, `карточка «${name}» — не выше ряда h-56`).toBeLessThanOrEqual(228)
+    expect(box.width, `карточка «${name}» — треть трека нижнего ряда`).toBeCloseTo(grid.trackWidth / 3, 0)
   }
+  expect(grid.samples.left, 'левый край «Примеров» — вертикаль панели').toBeCloseTo(grid.panel.left, 0)
+  expect(grid.loss.left, 'левый край «Лосса» — левый край контента main').toBeCloseTo(grid.contentLeft, 0)
 
   // Высота зоны над графом стабильна (п.9): габариты граф-карточки до
   // появления чисел и после (значения над узлами + градиенты под) —
