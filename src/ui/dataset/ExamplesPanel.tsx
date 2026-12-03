@@ -56,7 +56,7 @@ export function ExamplesPanel() {
   }, [sampleIndex])
 
   return (
-    <Card aria-label="Примеры" data-testid="samples-panel" className="min-h-[160px] xl:min-h-0">
+    <Card aria-label="Примеры" data-testid="samples-panel" className="min-h-[160px] xl:col-span-4 xl:h-56">
       <CardHeader>
         <span className="icon" aria-hidden="true">
           target

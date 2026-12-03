@@ -21,17 +21,24 @@ import { LessonMenu } from './LessonMenu'
 import { ScenarioProvider } from '../scenario/ScenarioProvider'
 
 /**
- * Воркбенч walkthrough (4.1, D-64 п.7/10 — каркас main): шапка = h1 +
+ * Воркбенч walkthrough (4.1, D-64 п.7/10; каркас main — ревизия владельца
+ * UAT 2026-12-03 №2/№3, суперсеет схему «8+4» из D-64 п.10): шапка = h1 +
  * LessonMenu + бейдж фазы (кнопок прогона в шапке больше нет — все контролы
- * в футере) → горизонтальная лента шагов (первая зона под шапкой) → main
- * (xl 12 колонок): левая 8 = карточка «Граф вычислений» (flex-1; зум, канва,
- * скролл) + ряд фиксированной высоты (xl:h-56, grid-cols-3) из карточек
+ * в футере) → горизонтальная лента шагов (первая зона под шапкой) → main —
+ * ПЛОСКАЯ сетка xl 12 колонок × 2 трека (grid-template-rows:
+ * minmax(0,1fr) auto) без колонки-обёртки: верхний резиновый трек = карточка
+ * «Граф вычислений» (xl 8; зум, канва, скролл) + секция «Панель шага»
+ * (xl 4; операция / drill-down / экран эпохи) — выравнивание по вертикали
+ * гарантирует ОБЩИЙ grid-трек (top/height ячеек идентичны, ручных высот и
+ * синхронизации нет); нижний трек (auto) = три карточки по xl 4 на ВСЮ
+ * ширину, высота ряда фиксированная (xl:h-56, внутренний скролл):
  * «Лосс по сэмплам» (CardAction — LOSS-метрика прогона) | «График»
- * (scatter-канва датасета) | «Примеры» (таблица); правая 4 = панель шага
- * (операция / drill-down / экран эпохи) высотой = карточке графа (screen-слот
- * без внутренних фиксированных высот); md — 2 колонки, mobile — стек.
- * Футер 48px: слева индикатор позиции, справа FooterControls; подсказки
- * клавиш — НА кнопках (Kbd-чипы), hotkeys-строка удалена. ФУТЕР ВНЕ КЛЮЧА
+ * (scatter-канва датасета) | «Примеры» (таблица); левый край «Примеров» —
+ * на вертикали панели, левый край «Лосса» — на краю контента main.
+ * md — 2 колонки, mobile — стек по DOM-порядку ячеек: граф → панель →
+ * лосс → график → примеры. Футер 48px: слева индикатор позиции, справа
+ * FooterControls; подсказки клавиш — НА кнопках (Kbd-чипы), hotkeys-строка
+ * удалена. ФУТЕР ВНЕ КЛЮЧА
  * (фикс ревью плана 05): индикатор и контролы читают только useRunSlice/
  * фасад run — useScenario футеру не нужен, поэтому <footer> — сибил
  * keyed-поддерева урока: смена урока размонтирует поддерево, футер не
@@ -177,78 +184,35 @@ export function App() {
           <StepperBand />
         </nav>
 
-        <main className="grid min-h-0 flex-1 grid-cols-1 gap-4 p-4 md:grid-cols-2 xl:grid-cols-12">
-          {/* Левая колонка (xl — 8): карточка «Граф вычислений» (flex-1:
-              зум/канва/скролл) + ряд трёх карточек фиксированной высоты
-              (п.10): «Лосс по сэмплам» (LOSS-метрика) | «График» (scatter) |
-              «Примеры» (таблица) — содержимое со внутренним скроллом,
-              графики во viewBox без обрезки. Мобильный порядок: сцена
-              первой — лента не закапывает диаграмму */}
-          <div className="flex min-h-0 flex-col gap-4 max-xl:order-first md:col-span-1 xl:col-span-8 xl:order-none">
-            <Card
-              aria-label="Слот графа вычислений"
-              data-testid="diagram-slot"
-              className="min-h-[320px] flex-1"
-            >
-              <CardHeader>
-                <span className="icon" aria-hidden="true">
-                  hub
-                </span>
-                {/* метка формы — канонические данные спека (D-53: «1-1-1»/
-                    «2-2-1»/«2-3-3-1»), fallback netShapeOf — прецедент
-                    LessonMenu 04-04 */}
-                <CardTitle>Граф вычислений {spec.shapeLabel ?? netShapeOf(spec)}</CardTitle>
-                <CardAction className="ui-label">живые значения и градиенты</CardAction>
-              </CardHeader>
-              <div className="screen min-h-0 flex-1">
-                <ComputationGraph record={record} />
-              </div>
-            </Card>
-            {/* Ряд трёх карточек (п.10; ex-«полоса истории», UX-05/06):
-                лосс-чарт с LOSS-метрикой в CardAction, scatter-карточка
-                «График» (режимы «Примеров» разобраны, D-60..D-63), таблица
-                «Примеры». Высота ряда фиксированная (xl:h-56), содержимое
-                скроллится внутри карточек */}
-            <div
-              aria-label="Лосс, график и примеры"
-              data-testid="history-zone"
-              className="grid min-h-0 grid-cols-1 gap-4 xl:h-56 xl:grid-cols-3"
-            >
-              <Card className="min-h-[160px] xl:min-h-0">
-                <CardHeader>
-                  <span className="icon" aria-hidden="true">
-                    monitoring
-                  </span>
-                  <CardTitle>Лосс по сэмплам</CardTitle>
-                  {/* LOSS-метрика (п.10; ex-зона «Результат»): моно-метка
-                      последнего числа лосса прогона; testid — e2e-контракт */}
-                  <CardAction data-testid="loss-metric" className="ui-label num">
-                    LOSS {lastLoss === null ? 'н/д' : formatKey(lastLoss)}
-                  </CardAction>
-                </CardHeader>
-                <div className="screen min-h-0 flex-1 overflow-auto">
-                  <LossChart />
-                </div>
-              </Card>
-              <Card className="min-h-[160px] xl:min-h-0">
-                <CardHeader>
-                  <span className="icon" aria-hidden="true">
-                    scatter_chart
-                  </span>
-                  <CardTitle>График</CardTitle>
-                  <CardAction className="ui-label">{scatterAxesLabel(spec)}</CardAction>
-                </CardHeader>
-                <div className="screen min-h-0 flex-1 overflow-auto">
-                  <ScatterView />
-                </div>
-              </Card>
-              <ExamplesPanel />
+        <main className="grid min-h-0 flex-1 grid-cols-1 gap-4 p-4 md:grid-cols-2 xl:[grid-template-rows:minmax(0,1fr)_auto] xl:grid-cols-12">
+          {/* Верхний трек (UAT 2026-12-03 №2): карточка «Граф вычислений» и
+              секция «Панель шага» — ячейки ОДНОЙ строки грида, вертикальное
+              выравнивание гарантирует общий grid-трек (top/height идентичны
+              без ручных высот). Карточка графа: зум/канва/скролл во
+              flex-1-экране (п.10) */}
+          <Card
+            aria-label="Слот графа вычислений"
+            data-testid="diagram-slot"
+            className="min-h-0 md:col-span-1 xl:col-span-8"
+          >
+            <CardHeader>
+              <span className="icon" aria-hidden="true">
+                hub
+              </span>
+              {/* метка формы — канонические данные спека (D-53: «1-1-1»/
+                  «2-2-1»/«2-3-3-1»), fallback netShapeOf — прецедент
+                  LessonMenu 04-04 */}
+              <CardTitle>Граф вычислений {spec.shapeLabel ?? netShapeOf(spec)}</CardTitle>
+              <CardAction className="ui-label">живые значения и градиенты</CardAction>
+            </CardHeader>
+            <div className="screen min-h-0 flex-1">
+              <ComputationGraph record={record} />
             </div>
-          </div>
+          </Card>
 
-          {/* Правая колонка (xl — 4): панель шага (п.10) — высота = карточке
-              графа (flex-1 до дна левой колонки): операция / drill-down /
-              экран эпохи; мобильный тир — панель под графом */}
+          {/* Панель шага (п.10) — верхний трек, xl 4: операция / drill-down /
+              экран эпохи; высота = карточке графа (общий трек ряда);
+              мобильный тир — панель сразу под графом */}
           <section aria-label="Панель шага" className="flex min-h-0 flex-col md:col-span-1 xl:col-span-4">
             {screen === 'epoch-end' ? (
               <EpochSummary />
@@ -258,6 +222,41 @@ export function App() {
               <OperationPanel record={record} />
             )}
           </section>
+
+          {/* Нижний трек (UAT 2026-12-03 №3): три карточки — прямые ячейки
+              main на всю ширину (по xl 4): левый край «Примеров» — на
+              вертикали панели, левый край «Лосса» — на краю контента main.
+              Высота ряда фиксированная (xl:h-56), содержимое со внутренним
+              скроллом, графики во viewBox без обрезки */}
+          <Card className="min-h-[160px] xl:col-span-4 xl:h-56">
+            <CardHeader>
+              <span className="icon" aria-hidden="true">
+                monitoring
+              </span>
+              <CardTitle>Лосс по сэмплам</CardTitle>
+              {/* LOSS-метрика (п.10; ex-зона «Результат»): моно-метка
+                  последнего числа лосса прогона; testid — e2e-контракт */}
+              <CardAction data-testid="loss-metric" className="ui-label num">
+                LOSS {lastLoss === null ? 'н/д' : formatKey(lastLoss)}
+              </CardAction>
+            </CardHeader>
+            <div className="screen min-h-0 flex-1 overflow-auto">
+              <LossChart />
+            </div>
+          </Card>
+          <Card className="min-h-[160px] xl:col-span-4 xl:h-56">
+            <CardHeader>
+              <span className="icon" aria-hidden="true">
+                scatter_chart
+              </span>
+              <CardTitle>График</CardTitle>
+              <CardAction className="ui-label">{scatterAxesLabel(spec)}</CardAction>
+            </CardHeader>
+            <div className="screen min-h-0 flex-1 overflow-auto">
+              <ScatterView />
+            </div>
+          </Card>
+          <ExamplesPanel />
         </main>
       </ScenarioProvider>
 
