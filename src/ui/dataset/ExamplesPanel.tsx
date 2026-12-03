@@ -12,14 +12,17 @@ import { useScenario } from '../scenario/ScenarioProvider'
  * больше нет, tree-shaking снимет с бандла), ScatterView — отдельная
  * карточка «График» каркаса (App, план 05 Task 2). Колонки = переменные
  * урока (datasetColumns), у пройденных текущей эпохи ŷ + вердикт ✓/✗
- * (per-loss предикат движка), мета-строка datasetMeta.note — постоянная
- * под шапкой. Текущий пример подсвечен travel-гало строки (useLayoutEffect
- * до отрисовки — первый кадр без анимации, далее transition 250 мс;
- * deps [sampleIndex] — цель = геометрия структуры). Таблица скроллится
- * внутри карточки (высоты — от каркаса main); строки — индикаторы, НЕ
- * навигация (forward-only, D-62). testid samples-panel/sample-row и классы
- * вердиктов сохранены — контракт e2e. Данные — только опубликованные срезы
- * прогона (sampleHistory текущего runId+epoch); новых вычислений нет.
+ * (per-loss предикат движка). Строки описания датасета под шапкой НЕТ
+ * (замечание владельца UAT 2026-12-03 №4: формула — в названии
+ * урока; поле описания datasetMeta (note) удалено из контракта с последним
+ * потребителем — конвенция D-38). Текущий пример подсвечен travel-гало
+ * строки (useLayoutEffect до отрисовки — первый кадр без анимации, далее
+ * transition 250 мс; deps [sampleIndex] — цель = геометрия структуры).
+ * Таблица скроллится внутри карточки (высоты — от каркаса main, нижний
+ * трек xl:h-56); строки — индикаторы, НЕ навигация (forward-only, D-62).
+ * testid samples-panel/sample-row и классы вердиктов сохранены — контракт
+ * e2e. Данные — только опубликованные срезы прогона (sampleHistory
+ * текущего runId+epoch); новых вычислений нет.
  */
 export function ExamplesPanel() {
   const sampleIndex = useRunSlice((r) => r.sampleIndex)
@@ -64,13 +67,10 @@ export function ExamplesPanel() {
         <CardTitle>Примеры</CardTitle>
         <CardAction className="ui-label">{spec.datasetLabel}</CardAction>
       </CardHeader>
-      {/* мета-строка описания датасета (datasetMeta.note) — постоянная под
-          шапкой (у спирали — описание генерации, у линейных — диапазон);
-          вес 400 (ui-label 400) */}
-      {spec.datasetMeta !== undefined && (
-        <p className="ui-label font-normal text-on-surface-variant">{spec.datasetMeta.note}</p>
-      )}
-      {/* внутренний скролл таблицы (п.10): высоты — от каркаса (ряд
+      {/* мета-строки описания датасета под шапкой НЕТ (замечание владельца
+          UAT 2026-12-03 №4): карточка = шапка + таблица; формула датасета —
+          в названии урока, datasetMeta сужен до target (D-38) */}
+      {/* внутренний скролл таблицы (п.10): высоты — от каркаса (нижний трек
           xl:h-56); wrap несёт гало и горизонтальный скролл колонок */}
       <div className="screen-scroll min-h-0 flex-1 overflow-auto">
         <div className="samples-table-wrap" ref={wrapRef}>

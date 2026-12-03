@@ -113,7 +113,7 @@ export function ScatterView() {
       viewBox={`0 0 ${String(SCATTER_VIEWBOX)} ${String(SCATTER_VIEWBOX)}`}
       className="samples-scatter"
       role="img"
-      aria-label={`${spec.datasetMeta?.note ?? 'график датасета урока'} · разделяющая плоскость модели`}
+      aria-label="график датасета урока · разделяющая плоскость модели"
     >
       {/* перекрестие x=0 / y=0 — hairline (если ноль в границах данных) */}
       {layout.axes.x0 !== null && (
