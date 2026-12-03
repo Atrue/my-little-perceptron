@@ -909,14 +909,16 @@ circle.diag-hit:focus-visible {
   overflow-x: auto;
   min-height: 0;
 }
-/* Режим «График» карточки «Примеры» (04-05, D-62): SVG-scatter — квадратная
-   канва container-lowest («экран»), растягивается по ширине карточки;
+/* Карточка «График» — SVG-scatter (4.1-05, D-62; размеры — от контейнера
+   UAT 2026-12-03 №1): канва умещается в экран карточки (flex-слот h-56 на
+   xl) без обрезки/переполнения — width/height 100% + viewBox-квадрат
+   (preserveAspectRatio по умолчанию вписывает геометрию без искажения);
    раскладка — чистая функция scatterLayout (детерминизм двойных прогонов);
    точки/тики масштабируются лекционным --diag-scale через CSS r/font-size */
 .samples-scatter {
   display: block;
   width: 100%;
-  height: auto; /* квадрат через viewBox */
+  height: 100%;
   background: var(--color-surface-container-lowest);
   font-variant-numeric: tabular-nums;
 }

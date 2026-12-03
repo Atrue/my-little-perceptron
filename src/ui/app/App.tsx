@@ -246,8 +246,16 @@ export function App() {
           </Card>
           <Card className="min-h-[160px] xl:col-span-4 xl:h-56">
             <CardHeader>
+              {/* глиф scatter_plot (UAT 2026-12-03 №1 «нет иконки»): прежнее
+                  имя scatter_chart — лиатуры НЕТ в загруженном Material
+                  Symbols, рендерился текстовый фолбэк (playwright-проба
+                  measure 2026-12-03: span.icon 260px ≈ ширина строки
+                  против 20px у рендерящихся глифов; scatter_plot/bubble_
+                  chart/monitoring/hub/target — 20px). Зафиксировано: первый
+                  кандидат scatter_plot рендерится — фолбэк bubble_chart не
+                  потребовался */}
               <span className="icon" aria-hidden="true">
-                scatter_chart
+                scatter_plot
               </span>
               <CardTitle>График</CardTitle>
               <CardAction className="ui-label">{scatterAxesLabel(spec)}</CardAction>
