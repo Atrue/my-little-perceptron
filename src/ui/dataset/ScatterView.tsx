@@ -38,6 +38,13 @@ import { useScenario } from '../scenario/ScenarioProvider'
  * «пример N», координаты моно, цель y, живое ŷ и вердикт, если пример
  * пройден в текущей эпохе. Клик/тап по точке НЕ выбирает пример (D-62 —
  * forward-only прогрессия): якорь не имеет обработчика выбора.
+ *
+ * Размеры канвы — от контейнера (UAT 2026-12-03 №1: канва умещается в
+ * экран карточки без обрезки/переполнения): пиксельные width/height у
+ * svg-корня сняты, viewBox 320 сохранён — вся геометрия
+ * ticks/points/boundary в юнитах viewBox, масштабирует контейнер
+ * (preserveAspectRatio по умолчанию — квадрат вписан без искажения);
+ * CSS .samples-scatter (width/height 100%). DOM-замеров в рендере нет.
  */
 export function ScatterView() {
   const sampleIndex = useRunSlice((r) => r.sampleIndex)
@@ -103,8 +110,6 @@ export function ScatterView() {
     <svg
       data-testid="samples-scatter"
       data-boundary-version={String(version)}
-      width={SCATTER_VIEWBOX}
-      height={SCATTER_VIEWBOX}
       viewBox={`0 0 ${String(SCATTER_VIEWBOX)} ${String(SCATTER_VIEWBOX)}`}
       className="samples-scatter"
       role="img"

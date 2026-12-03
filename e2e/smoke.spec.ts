@@ -104,7 +104,8 @@ import { LESSON1_SCENARIO, LESSON2_SCENARIO, LESSON_CATALOG, SPIRAL_SCENARIO, ty
  * (26) «График»: scatter-карточка видна всегда — 9 точек урока 2, 50 у
  *     спирали, классы pos/neg 25/25; разделяющая плоскость модели под
  *     точками (линия / boundary-grid 24×24, data-boundary-version);
- *     кадры scatter в baseline;
+ *     канва от контейнера и умещается в карточку без переполнения
+ *     (UAT 2026-12-03 №1); кадры scatter в baseline;
  * (27) гало scatter и текущая строка таблицы — ОДИН пример: переезд по
  *     «Шаг»; тултип точки (живое ŷ, вердикт ✗); клик по точке НЕ выбирает
  *     пример (forward-only, D-62);
@@ -1145,6 +1146,17 @@ test('26) «График»: scatter-карточка рендерит датас
   // разделяющая плоскость (п.11): линия модели одного нейрона в плоскости x1/x2
   await expect(page.getByTestId('boundary-line'), 'линия w1·x1 + w2·x2 + b = 0 под точками').toBeVisible()
   await expect(scatter2, 'e2e-якорь перерисовки — version прогона').toHaveAttribute('data-boundary-version', '0')
+  // канва от контейнера (UAT 2026-12-03 №1): не фикс 320px и умещается в
+  // экран карточки без обрезки/скролла (viewBox-квадрат вписан целиком)
+  await expect(scatter2, 'viewBox квадратной канвы сохранён').toHaveAttribute('viewBox', '0 0 320 320')
+  const fit = await scatter2.evaluate((svg) => {
+    const s = svg.getBoundingClientRect()
+    const screen = svg.parentElement?.getBoundingClientRect()
+    return { w: s.width, h: s.height, screenW: screen?.width ?? 0, screenH: screen?.height ?? 0 }
+  })
+  expect(fit.w, 'ширина канвы — от контейнера (не фикс 320)').toBeGreaterThan(320)
+  expect(fit.w, 'канва не шире экрана карточки').toBeLessThanOrEqual(fit.screenW + 0.5)
+  expect(fit.h, 'канва не выше экрана карточки (без обрезки/скролла)').toBeLessThanOrEqual(fit.screenH + 0.5)
   // baseline: кадр scatter урока 2 с линией плоскости (детерминизм растеризации)
   await page.screenshot({ path: 'e2e/screenshots/scatter-lesson2.png' })
 
