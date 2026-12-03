@@ -6,7 +6,7 @@ import { datasetColumns } from './datasetColumns'
  * Колонки датасета адаптивны из спека (UI-SPEC фазы 4, режим «Таблица»):
  * L1 — `x | y | ŷ | ✓`, L2 — `x₁ | x₂ | z | ŷ | ✓` (переменная плоскости),
  * L3 — `x₁ | x₂ | y | ŷ | ✓`. Подписи входов и цели таблицы «Примеров» и
- * карточки «Результат» — из одного источника.
+ * scatter-осей (scatterAxesLabel) — из одного источника.
  */
 describe('datasetColumns: колонки датасета — переменные урока (адаптивно из спека)', () => {
   it('урок 1 (1 вход): вход x без индекса, цель y', () => {
@@ -22,7 +22,9 @@ describe('datasetColumns: колонки датасета — переменны
   })
 
   it('цель без datasetMeta.target — по умолчанию y; входы — по размерности x сэмпла', () => {
-    const noMeta: Parameters<typeof datasetColumns>[0] = { ...LESSON1_SCENARIO, datasetMeta: { note: 'только описание' } }
+    // мета без цели (UAT 2026-12-03 №4: поле note удалено из контракта,
+    // datasetMeta сужен до target) — интент «цель по умолчанию y» сохранён
+    const noMeta: Parameters<typeof datasetColumns>[0] = { ...LESSON1_SCENARIO, datasetMeta: {} }
     expect(datasetColumns(noMeta).target).toBe('y')
     const wide: Parameters<typeof datasetColumns>[0] = {
       ...LESSON2_SCENARIO,

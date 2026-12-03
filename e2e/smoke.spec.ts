@@ -100,7 +100,8 @@ import { LESSON1_SCENARIO, LESSON2_SCENARIO, LESSON_CATALOG, SPIRAL_SCENARIO, ty
  *     кодовым путём;
  * (24) клавиатурный приоритет: открытое меню глотает → (T-04-12);
  * (25) «Примеры» — только таблица (режимы D-60..D-63 разобраны): таблица
- *     сразу, мета-строка note постоянна (уроки 1/3);
+ *     сразу, строки описания датасета нет (UAT 2026-12-03 №4 — поле
+ *     описания datasetMeta (note) удалено с последним потребителем);
  * (26) «График»: scatter-карточка видна всегда — 9 точек урока 2, 50 у
  *     спирали, классы pos/neg 25/25; разделяющая плоскость модели под
  *     точками (линия / boundary-grid 24×24, data-boundary-version);
@@ -1114,7 +1115,7 @@ test('24) клавиатурный приоритет: открытое меню
   )
 })
 
-test('25) «Примеры» — только таблица (режимы D-60..D-63 разобраны): таблица сразу, мета-строка note постоянна', async ({
+test('25) «Примеры» — только таблица (режимы D-60..D-63 разобраны; описание удалено UAT 2026-12-03 №4): таблица сразу, строки описания датасета нет', async ({
   page,
 }) => {
   await page.goto('/lesson-1-line')
@@ -1124,14 +1125,16 @@ test('25) «Примеры» — только таблица (режимы D-60.
   await expect(panel.getByTestId('sample-row'), 'таблица несёт датасет урока 1').toHaveCount(L1_SAMPLES)
   // колонки = переменные урока (UI-SPEC: L1 — x | y | ŷ | ✓)
   await expect(panel.locator('thead th')).toHaveText(['x', 'y', 'ŷ', '✓'])
-  // мета-строка datasetMeta.note — постоянная под шапкой карточки
-  await expect(panel, 'мета-строка диапазона — из datasetMeta.note').toContainText('10 точек: x от −4 до 5')
+  // строки описания датасета под шапкой нет (замечание владельца
+  // UAT 2026-12-03 №4: формула — в названии урока; бывшая мета-строка
+  // datasetMeta (note) умерла вместе с полем контракта)
+  await expect(panel, 'описания диапазона в карточке нет').not.toContainText('10 точек: x от −4 до 5')
 
-  // спираль: та же карточка-таблица; описание генерации — постоянная строка
+  // спираль: та же карточка-таблица; описания генерации тоже нет
   await page.goto('/lesson-3-spiral')
   const spiralPanel = page.getByTestId('samples-panel')
   await expect(spiralPanel.getByTestId('sample-row')).toHaveCount(L3_SAMPLES)
-  await expect(spiralPanel).toContainText('спираль TF: r = i/n·5')
+  await expect(spiralPanel, 'описания генерации спирали в карточке нет').not.toContainText('спираль TF: r = i/n·5')
 })
 
 test('26) «График»: scatter-карточка рендерит датасет (9/50), оси с целыми тиками, классы pos/neg спирали; разделяющая плоскость под точками', async ({ page }) => {
@@ -1175,9 +1178,9 @@ test('26) «График»: scatter-карточка рендерит датас
   // coarse-сетка 24×24 под точками (п.11): тайлы с классом знака σ
   await expect(page.getByTestId('boundary-grid'), 'граница-сетка глубокой сети').toBeVisible()
   await expect(page.getByTestId('boundary-grid').locator('rect'), 'сетка GRID_N×GRID_N = 576 тайлов').toHaveCount(GRID_N * GRID_N)
-  await expect(scatter3, 'aria-label канвы — описание генерации + разделяющая плоскость').toHaveAttribute(
+  await expect(scatter3, 'aria-label канвы — константная строка (описание удалено UAT 2026-12-03 №4)').toHaveAttribute(
     'aria-label',
-    'спираль TF: r = i/n·5 · t = 0.75·i/n·2π + ΔT · шум U(−1,1)·0.1 · сид 42 · разделяющая плоскость модели',
+    'график датасета урока · разделяющая плоскость модели',
   )
   // baseline: кадр scatter (растеризация квадратной канвы/точек — доказательство
   // детерминизма двойных прогонов для нового вида)
