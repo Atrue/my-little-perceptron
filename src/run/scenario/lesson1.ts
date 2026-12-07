@@ -18,8 +18,8 @@ import { bB, dot, flow, gradB, inB, lossChain, ten, wB } from './bindings'
 import type { RenderEdge, RenderFrame, RenderNode, ScenarioModel, ScenarioOpMeta } from './types'
 
 /** Метаданные 6 операций walkthrough урока 1 (формулы/нарративы RU;
- *  identity/identity-grad удалены из walk — D-64 п.4; loss-опа скрыта из
- *  ленты флагом hidden — D-64 п.5). */
+ *  identity/identity-grad удалены из walk — D-64 п.4; лосс-шаг — полноценный
+ *  шаг ленты «до L», UAT 2026-12-03 №7 — план 4.1-10). */
 const LESSON1_OPS: readonly ScenarioOpMeta[] = [
   {
     op: 'matvec',
@@ -41,7 +41,6 @@ const LESSON1_OPS: readonly ScenarioOpMeta[] = [
     phase: 'loss',
     formula: 'L = (ŷ − y)²',
     narrative: 'Квадрат ошибки (MSE, n = 1): расстояние между прогнозом ŷ и правильным ответом y. Именно это число будем уменьшать.',
-    hidden: true,
   },
   {
     op: 'mse-grad',

@@ -45,11 +45,10 @@ describe('LESSON1_SCENARIO: состав (D-51/D-53, константы план
     }
   })
 
-  it('loss-шаг скрыт из ленты (D-64 п.5): ops[2] (mse).hidden === true, остальные скрыты не являются', () => {
-    expect(LESSON1_SCENARIO.ops[2]!.op, '3-я опа — mse (скрытая)').toBe('mse')
-    expect(LESSON1_SCENARIO.ops[2]!.hidden, 'mse — скрытая опа ленты').toBe(true)
-    for (const [i, o] of LESSON1_SCENARIO.ops.entries()) {
-      if (i !== 2) expect(o.hidden, `${o.op} — видимая опа`).not.toBe(true)
+  it('лосс-шаг — полноценный шаг ленты (UAT 2026-12-03 №7, план 4.1-10): флага скрытия нет ни у одной опы', () => {
+    expect(LESSON1_SCENARIO.ops[2]!.op, '3-я опа — mse (лосс-шаг «до L»)').toBe('mse')
+    for (const o of LESSON1_SCENARIO.ops) {
+      expect('hidden' in o, `${o.op}: поля скрытия нет — механизм удалён (план 4.1-10)`).toBe(false)
     }
   })
 })
@@ -160,11 +159,10 @@ describe('LESSON2_SCENARIO: состав (D-51/D-53, константы апру
     }
   })
 
-  it('loss-шаг скрыт из ленты (D-64 п.5): ops[2] (mse).hidden === true, остальные скрыты не являются', () => {
-    expect(LESSON2_SCENARIO.ops[2]!.op, '3-я опа — mse (скрытая)').toBe('mse')
-    expect(LESSON2_SCENARIO.ops[2]!.hidden, 'mse — скрытая опа ленты').toBe(true)
-    for (const [i, o] of LESSON2_SCENARIO.ops.entries()) {
-      if (i !== 2) expect(o.hidden, `${o.op} — видимая опа`).not.toBe(true)
+  it('лосс-шаг — полноценный шаг ленты (UAT 2026-12-03 №7): флага скрытия нет ни у одной опы', () => {
+    expect(LESSON2_SCENARIO.ops[2]!.op, '3-я опа — mse (лосс-шаг «до L»)').toBe('mse')
+    for (const o of LESSON2_SCENARIO.ops) {
+      expect('hidden' in o, `${o.op}: поля скрытия нет — механизм удалён (план 4.1-10)`).toBe(false)
     }
   })
 })
@@ -321,11 +319,10 @@ describe('SPIRAL_SCENARIO: состав (D-52/D-53, константы апру�
     }
   })
 
-  it('walk = 18 оп на живом движке (tanh/sigmoid шаги не тронуты); bce-шаг скрыт из ленты — единое правило A1 (D-64 п.5)', () => {
+  it('walk = 18 оп на живом движке (tanh/sigmoid шаги не тронуты); лосс-шаг bce — полноценный шаг ленты (UAT 2026-12-03 №7, план 4.1-10)', () => {
     const spec = SPIRAL_SCENARIO
     const bce = spec.ops.find((o) => o.phase === 'loss')
     expect(bce?.op, 'лосс-опа спирали — bce').toBe('bce')
-    expect(bce?.hidden, 'bce — скрытая опа ленты').toBe(true)
     const spiralModel = buildModel(spec)
     const s = spec.samples[0]!
     const cursor = new SampleCursor(spiralModel, s.x, s.y, spec.lr)
@@ -334,7 +331,7 @@ describe('SPIRAL_SCENARIO: состав (D-52/D-53, константы апру�
     expect(kinds.filter((k) => k === 'activate'), '3 activate-шага (tanh×2, sigmoid)').toHaveLength(3)
     expect(kinds.filter((k) => k === 'activate-grad'), '3 activate-grad-шага').toHaveLength(3)
     for (const o of spec.ops) {
-      if (o.phase !== 'loss') expect(o.hidden, `${o.op} — видимая опа`).not.toBe(true)
+      expect('hidden' in o, `${o.op}: поля скрытия нет — механизм удалён (план 4.1-10)`).toBe(false)
     }
   })
 

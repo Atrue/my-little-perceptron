@@ -59,21 +59,17 @@ function inventoryGates(spec: ScenarioModel, label: string): void {
   it(`${label}: ни одной dangling-ссылки — все id шагов существуют в графе (T-2-10)`, () => {
     const known = new Set(inv.nodes.map((n) => n.id))
     for (const [step, stepIds] of spec.render.stepGroups.entries()) {
-      // скрытая loss-опа (D-64 п.5) — шаг без подсветки: пустая группа легальна
-      if (spec.ops[step]?.hidden !== true) {
-        expect(stepIds.length, `${label}: шаг ${String(step)}: группа непуста`).toBeGreaterThan(0)
-      }
+      // каждая walked-опа — группа подсветки (план 4.1-10: лосс-шаг = станции)
+      expect(stepIds.length, `${label}: шаг ${String(step)}: группа непуста`).toBeGreaterThan(0)
       for (const id of stepIds) {
         expect(known.has(id), `${label}: шаг ${String(step)}: узел ${id} существует`).toBe(true)
       }
     }
   })
 
-  it(`${label}: шагов = ops.length; группы видимых шагов непустые`, () => {
+  it(`${label}: шагов = ops.length; все группы непустые (лосс-шаг — станции, план 4.1-10)`, () => {
     expect(inv.stepGroups).toHaveLength(spec.ops.length)
     for (const [step, g] of Object.entries(inv.stepGroups)) {
-      // скрытый шаг — пустая группа легальна (D-64 п.5)
-      if (spec.ops[Number(step)]?.hidden === true) continue
       expect(g.nodes.size, `${label}: шаг ${step} имеет группу узлов`).toBeGreaterThan(0)
     }
   })

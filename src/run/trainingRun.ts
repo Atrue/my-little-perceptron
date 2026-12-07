@@ -65,18 +65,11 @@ export class TrainingRun {
     return this.scenario.ops.length
   }
 
-  /** Номер следующей ВИДИМОЙ операции сэмпла, 1-based (индикатор R3;
-   *  D-64 п.5: скрытая loss-опа клика не требует — индикатор её
-   *  проскакивает); на завершённом сэмпле (экран эпохи) — opsCount. */
+  /** Номер следующей операции сэмпла, 1-based (индикатор R3; план 4.1-10,
+   *  UAT 2026-12-03 №7: каждая walked-опа — один клик «Шаг», включая
+   *  лосс-шаг «до L»); на завершённом сэмпле (экран эпохи) — opsCount. */
   get stepInSample(): number {
-    return Math.min(this.nextVisibleIndex(), this.opsCount)
-  }
-
-  /** 1-based номер следующей видимой опы: пока ops[i].hidden — i+1. */
-  private nextVisibleIndex(): number {
-    let i = this.cursor.opIndex
-    while (i < this.opsCount && this.scenario.ops[i]!.hidden === true) i += 1
-    return i + 1
+    return Math.min(this.cursor.opIndex + 1, this.opsCount)
   }
 
   /** Курсор активного сэмпла — живые входы/метка для drill-down. */
@@ -123,22 +116,17 @@ export class TrainingRun {
     }
   }
 
-  /** Исполняет операции до ближайшей ВИДИМОЙ (D-64 п.5): скрытая loss-опа
-   *  исполняется тихо вместе со следующей backward-опой — один клик «Шаг»;
-   *  после исполненной видимой опы цикл останавливается. На границе
-   *  сэмплов меняет курсор, на границе эпохи открывает экран завершения
-   *  эпохи (R3). */
+  /** Исполняет СЛЕДУЮЩУЮ операцию движка (record:true — StepRecord) и
+   *  предъявляет её: каждая walked-опа — один клик «Шаг» (план 4.1-10,
+   *  UAT 2026-12-03 №7 — лосс-шаг «до L» полноценный шаг, механизм скрытых
+   *  шагов удалён). На границе сэмплов меняет курсор, на границе эпохи
+   *  открывает экран завершения эпохи (R3). */
   advance(): void {
     if (this.screen === 'epoch-end') {
       this.startNextEpoch()
       return
     }
-    let executedHidden = false
-    do {
-      const i = this.cursor.opIndex
-      this.execOp(true)
-      executedHidden = this.scenario.ops[i]?.hidden === true
-    } while (!this.cursor.done && executedHidden)
+    this.execOp(true)
     this.drill = null
     this.afterOpBoundary()
     this.version += 1
