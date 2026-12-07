@@ -135,13 +135,15 @@ describe('compGraph: инвентарь звеньев спирали 2-(3-3)-1 
     }
   })
 
-  it('операции по-элементно: «·»×7, «+»×7, tanh×6, σ, ∂×1 (update и bce вне графа, D-32/2.1; backward-опа bce-grad — D-64 п.5)', () => {
+  it('операции по-элементно: «·»×9, «+»×8, tanh×6, σ, ln×2, «−»×1, ∂×1 (update вне графа, 2.1; лосс-цепь BCE — рамка «Лосс», UAT 2026-12-03 №10)', () => {
     const ops = inv.nodes.filter((n) => n.kind === 'op')
-    expect(ops).toHaveLength(22)
-    expect(ops.filter((n) => n.label === '·')).toHaveLength(7)
-    expect(ops.filter((n) => n.label === '+')).toHaveLength(7)
+    expect(ops).toHaveLength(28)
+    expect(ops.filter((n) => n.label === '·')).toHaveLength(9)
+    expect(ops.filter((n) => n.label === '+')).toHaveLength(8)
     expect(ops.filter((n) => n.label === 'tanh')).toHaveLength(6)
     expect(ops.filter((n) => n.label === 'σ')).toHaveLength(1)
+    expect(ops.filter((n) => n.label === 'ln')).toHaveLength(2)
+    expect(ops.filter((n) => n.label === '−')).toHaveLength(1)
     expect(ops.filter((n) => n.label === '∂')).toHaveLength(1)
   })
 
@@ -165,8 +167,8 @@ describe('compGraph: инвентарь звеньев спирали 2-(3-3)-1 
     ])
   })
 
-  it('итого 64 звена: 3 константы (x, y) + 25 параметров + 22 операции + 14 значений (D-64 п.5: L3_NODES 62→64)', () => {
-    expect(inv.nodes).toHaveLength(64)
+  it('итого 70 звеньев: 3 константы (x, y) + 25 параметров + 28 операций + 14 значений (64 + 6 станций BCE-цепи, UAT 2026-12-03 №10)', () => {
+    expect(inv.nodes).toHaveLength(70)
   })
 
   it('18 групп шагов ленты; 18-я (sgd) — только параметры, update-узла нет', () => {
@@ -180,17 +182,17 @@ describe('compGraph: инвентарь звеньев спирали 2-(3-3)-1 
 describe('compGraph: инвентарь звеньев урока 1 «Прямая» 1-1-1 (D-51/D-64: без узла «=»)', () => {
   const inv = buildInventory(LESSON1_SCENARIO)
 
-  it('9 звеньев: 2 константы (x, y) + 2 параметра (W, b) + 3 операции (· + ∂) + 2 значения (z, ŷ); лосс, update и identity-шаг вне графа (D-32/2.1/D-64 п.4; y и «∂» возвращены — D-64 п.5)', () => {
-    expect(inv.nodes).toHaveLength(9)
+  it('11 звеньев: 2 константы (x, y) + 2 параметра (W, b) + 5 операций (· + − ² ∂) + 2 значения (z, ŷ); identity-шаг вне графа (D-64 п.4), лосс — рамка-нейрон «Лосс» (UAT 2026-12-03 №10)', () => {
+    expect(inv.nodes).toHaveLength(11)
     expect(ids(inv.nodes.filter((n) => n.role === 'const')).sort()).toEqual(['x[0]', 'y'])
     expect(ids(inv.nodes.filter((n) => n.role === 'param')).sort()).toEqual(['W[0]', 'b[0]'])
-    expect(inv.nodes.filter((n) => n.kind === 'op').map((n) => n.label)).toEqual(['·', '+', '∂'])
+    expect(inv.nodes.filter((n) => n.kind === 'op').map((n) => n.label)).toEqual(['·', '+', '−', '²', '∂'])
     expect(ids(inv.nodes.filter((n) => n.role === 'computed')).sort()).toEqual(['z', 'ŷ'])
   })
 
-  it('6 групп шагов; loss-группа (№3) пуста — шаг скрыт (D-64 п.5); 6-я (sgd) — только параметры', () => {
+  it('6 групп шагов; лосс-группа (№3) = станции вычисления (UAT 2026-12-03 №7 — шаг больше не пуст); 6-я (sgd) — только параметры', () => {
     expect(inv.stepGroups).toHaveLength(6)
-    expect(inv.stepGroups[2]!.nodes.size, 'loss-группа скрытого шага пуста').toBe(0)
+    expect([...inv.stepGroups[2]!.nodes], 'лосс-шаг — станции «−» и «²»').toEqual(['op:loss-sub', 'op:loss-sq'])
     const g = inv.stepGroups[5]!
     expect(g.nodes.has('op:update')).toBe(false)
     expect([...g.nodes].filter((id) => id === 'W[0]' || id === 'b[0]')).toHaveLength(2)
@@ -200,17 +202,17 @@ describe('compGraph: инвентарь звеньев урока 1 «Пряма
 describe('compGraph: инвентарь звеньев урока 2 «Плоскость» 2-1 (зеркало урока 1, D-64)', () => {
   const inv = buildInventory(LESSON2_SCENARIO)
 
-  it('11 звеньев: 3 константы (x1, x2, y) + 3 параметра (W×2, b) + 3 операции (· + ∂) + 2 значения (z, ŷ) — зеркало урока 1 (D-64 п.5)', () => {
-    expect(inv.nodes).toHaveLength(11)
+  it('13 звеньев: 3 константы (x1, x2, y) + 3 параметра (W×2, b) + 5 операций (· + − ² ∂) + 2 значения (z, ŷ) — зеркало урока 1 (лосс — рамка «Лосс», UAT 2026-12-03 №10)', () => {
+    expect(inv.nodes).toHaveLength(13)
     expect(ids(inv.nodes.filter((n) => n.role === 'const')).sort()).toEqual(['x[0]', 'x[1]', 'y'])
     expect(ids(inv.nodes.filter((n) => n.role === 'param')).sort()).toEqual(['W[0]', 'W[1]', 'b[0]'])
-    expect(inv.nodes.filter((n) => n.kind === 'op').map((n) => n.label)).toEqual(['·', '+', '∂'])
+    expect(inv.nodes.filter((n) => n.kind === 'op').map((n) => n.label)).toEqual(['·', '+', '−', '²', '∂'])
     expect(ids(inv.nodes.filter((n) => n.role === 'computed')).sort()).toEqual(['z', 'ŷ'])
   })
 
-  it('6 групп шагов; loss-группа (№3) пуста; 6-я (sgd) — только параметры', () => {
+  it('6 групп шагов; лосс-группа (№3) = станции; 6-я (sgd) — только параметры', () => {
     expect(inv.stepGroups).toHaveLength(6)
-    expect(inv.stepGroups[2]!.nodes.size, 'loss-группа скрытого шага пуста').toBe(0)
+    expect([...inv.stepGroups[2]!.nodes]).toEqual(['op:loss-sub', 'op:loss-sq'])
     const g = inv.stepGroups[5]!
     expect(g.nodes.has('op:update')).toBe(false)
     expect([...g.nodes].filter((id) => id === 'W[0]' || id === 'W[1]' || id === 'b[0]')).toHaveLength(3)
@@ -218,13 +220,14 @@ describe('compGraph: инвентарь звеньев урока 2 «Плоск
 })
 
 /**
- * Гейты плана 4.1-03 (D-64 п.2/3/5/9): фазные группы шага — подсветка шага
- * совпадает с исполняемой операцией. forward — ВХОДЯЩИЕ рёбра оп-группы
- * (операнды → оп); backward — рёбра предкового конуса до результата группы
- * (mse-grad — входы станции ∂; affine — цепь от операндов/параметров до ŷ);
- * update — рёбер НЕТ (подсветка параметров без анимации); loss-группа пуста
- * (шаг скрыт, A1). Значения над узлами — чистая функция позиции valueOverY
- * (оп-круг y−r−8, квадрат y−NODE_H/2−8; «н/д» — та же позиция, п.9).
+ * Гейты плана 4.1-03 (D-64 п.2/3/5/9) + план 4.1-10 (UAT 2026-12-03 №7):
+ * фазные группы шага — подсветка шага совпадает с исполняемой операцией.
+ * forward и loss — ВХОДЯЩИЕ рёбра оп-группы (операнды → оп; лосс-шаг — поток
+ * «от ŷ/y вперёд до L»); backward — рёбра предкового конуса до результата
+ * группы (mse-grad — входы станции ∂; affine — цепь от операндов/параметров
+ * до ŷ); update — рёбер НЕТ (подсветка параметров без анимации). Значения
+ * над узлами — чистая функция позиции valueOverY (оп-круг y−r−8, квадрат
+ * y−NODE_H/2−8; «н/д» — та же позиция, п.9).
  */
 describe('compGraph: фазные группы шага и значения над узлами (D-64, план 4.1-03)', () => {
   const inv = buildInventory(LESSON1_SCENARIO)
@@ -259,11 +262,18 @@ describe('compGraph: фазные группы шага и значения на
     )
   })
 
-  it('update-группа: edges пусты (без анимации), nodes = параметры; loss-группа пуста (шаг скрыт, A1)', () => {
+  it('loss-группа (шаг 3): edges = ВХОДЯЩИЕ рёбра станций — forward-поток от ŷ/y до L (UAT 2026-12-03 №7)', () => {
+    expect([...inv.stepGroups[2]!.nodes]).toEqual(['op:loss-sub', 'op:loss-sq'])
+    const groupEdges = [...inv.stepGroups[2]!.edges]
+    expect(groupEdges, 'входы станций: ŷ→«−», y→«−», «−»→«²»').toHaveLength(3)
+    expect(groupEdges).toEqual(
+      expect.arrayContaining(['ŷ->op:loss-sub', 'y->op:loss-sub', 'op:loss-sub->op:loss-sq']),
+    )
+  })
+
+  it('update-группа: edges пусты (без анимации), nodes = параметры', () => {
     expect([...inv.stepGroups[5]!.nodes].sort()).toEqual(['W[0]', 'b[0]'])
     expect(inv.stepGroups[5]!.edges.size, 'update — подсветка параметров без рёбер').toBe(0)
-    expect(inv.stepGroups[2]!.nodes.size, 'loss-группа скрытого шага пуста').toBe(0)
-    expect(inv.stepGroups[2]!.edges.size).toBe(0)
   })
 
   it('инвентарь уроков 1–2: узлы y (value) и op:mse-grad (op, «∂») присутствуют; связность держат общие гейты инвентаря', () => {
