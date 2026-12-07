@@ -3,17 +3,17 @@ gsd_state_version: "1.0"
 milestone: v1.3
 current_phase: "04.1"
 current_phase_name: Правки UX walkthrough (INSERTED 2026-11-25, D-64)
-status: executing
-stopped_at: Completed 4.1-11-PLAN.md
-last_updated: "2026-12-07T10:10:18.039Z"
+status: verifying
+stopped_at: Completed 4.1-12-PLAN.md
+last_updated: "2026-12-07T10:25:55.533Z"
 last_activity: 2026-12-03
 last_activity_desc: Phase 04.1 execution started
-state_head: dadc1801bcfe74f39de6f046ab71746a788ca847
+state_head: c4138be72170f5c792b7e05332d90321f6826b0a
 progress:
   total_phases: 8
   completed_phases: 7
   total_plans: 56
-  completed_plans: 55
+  completed_plans: 56
 ---
 
 # Project State
@@ -29,7 +29,7 @@ See: .planning/PROJECT.md (updated 2026-11-25)
 
 Phase: 04.1 (Правки UX walkthrough (INSERTED 2026-11-25, D-64)) — EXECUTING
 Plan: 12 of 12
-Status: Ready to execute
+Status: Phase complete — ready for verification
 Last activity: 2026-12-03 — Phase 04.1 execution started
 
 Progress: [███████▌--] 87% (7/8 фаз v1.3+4.1)
@@ -106,6 +106,7 @@ Progress: [███████▌--] 87% (7/8 фаз v1.3+4.1)
 | Phase 04.1 P09 | 14 min | 3 tasks | 7 files |
 | Phase 04.1 P10 | 36 min | 3 tasks | 20 files |
 | Phase 04.1 P11 | 28 min | 3 tasks | 22 files |
+| Phase 04.1 P12 | 12 min | 3 tasks | 7 files |
 
 ## Accumulated Context
 
@@ -241,6 +242,7 @@ Recent decisions affecting current work:
 - [Phase 04.1]: Расщепление backward-опы слоя — walk-виды add-grad/matvec-grad (замечание №8 UAT 2026-12-03): порядок замыканий движка сохранён, числа бит-идентичны — эталон регенерирован процессом 02-09 (gradcheck ДО констант, гейт порядка), инварианты зелёные без ослабления
 - [Phase 04.1]: ∂ на узле показывается шагом своей backward-опы (step в grad-биндинге + гейт в bindingGrad): для identity-уроков ∂L/∂z пишется на лосс-градиенте (алиас h = zPost), но показывается шагом «+» — гейт видимости ≠ момент вычисления
 - [Phase 04.1]: Подсветка backward = станция шага + рёбра одного хопа (входящие + исходящие) — coneEdges/resultEdges удалены; forward/loss-правила не тронуты
+- [Phase 04.1]: Gap-цикл UAT 2026-12-03 закрыт (D-65, планы 4.1-08…12): лосс-шаг «до L» — полноценный предъявляемый шаг (суперсессия D-64 п.5), сетка каркаса 12×2 (суперсессия 8+4 D-64 п.10), футер с картой Space/N/E/R/L и фазным бейджем, рамка «Лосс» с lossChain (суперсессия изображения D-32), backward однохопен/расщеплён (walk 7/7/21, эталон 7 записей); гейты: e2e ×2 бит-идентично 42/42, NFR-01 3.147 мкс/шаг (запас ×31 781), сетка 0.586 мс, test 310/310, lint 0, oxlint freeze; доки синхронны (DOCS-01, DESIGN §4/§9a, глоссарий, README) — 10 визуальных замечаний владельца маршрутизированы gap-планами 08–11; план 12 — гейты закрытия фазы-цикла и docs-sync по grep-гейтам факта; клавиши N/E/R/L — дискреция исполнителя (латинские мнемоники, модификатор-guard, конфликтов с UX-02 нет); указатель на суперседенную §Layout 4.1-UI-SPEC.md — в записи D-65
 
 ### Pending Todos
 
@@ -271,6 +273,6 @@ Recent decisions affecting current work:
 
 ## Session Continuity
 
-Last session: 2026-12-07T10:10:17.233Z
-Stopped at: Completed 4.1-11-PLAN.md
+Last session: 2026-12-07T10:25:41.517Z
+Stopped at: Completed 4.1-12-PLAN.md
 Resume file: None
