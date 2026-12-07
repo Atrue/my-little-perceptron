@@ -86,18 +86,20 @@ const L2_SYM = { z: 'z', h: 'ŷ', w: 'W', b: 'b' } as const
  * два входа x₁/x₂, веса W/b, операции «·»/«+»; backward-опа лосс-градиента —
  * зеркало урока 1 (узел y, станция «∂»); рамка «Лосс» (UAT 2026-12-03 №7/№10) —
  * станции «−»/«²», «∂» сдвинута правее лосс-рамки. Раскладка — как у neuron.ts
- * (те же 2 входа).
+ * (те же 2 входа). Grad-биндинги — гейт волны ∂ (UAT 2026-12-03 №8): ŷ 3,
+ * z/«+»/«·»/b 4, W/x 5 (identity-алиас: ∂L/∂z пишется на лосс-градиенте,
+ * показ — шагом «+»).
  */
 const LESSON2_NODES: readonly RenderNode[] = [
-  { id: 'x[0]', kind: 'value', role: 'const', label: 'x1', col: 0, row: 3, value: inB(0), grad: inB(0), click: { drill: 'x[0]' } },
-  { id: 'x[1]', kind: 'value', role: 'const', label: 'x2', col: 0, row: 5, value: inB(1), grad: inB(1), click: { drill: 'x[1]' } },
-  { id: 'W[0]', kind: 'value', role: 'param', label: 'W[0,0]', col: 1, row: 2, value: wB(0, 0), grad: wB(0, 0), click: { drill: 'W[0]' } },
-  { id: 'W[1]', kind: 'value', role: 'param', label: 'W[0,1]', col: 1, row: 6, value: wB(0, 1), grad: wB(0, 1), click: { drill: 'W[1]' } },
-  { id: 'op:matvec', kind: 'op', role: 'op', label: '·', col: 2, row: 4, value: dot(0, 0, 0), grad: ten('zPost', 0, 0) },
-  { id: 'b[0]', kind: 'value', role: 'param', label: 'b[0]', col: 2, row: 6, value: bB(0, 0), grad: bB(0, 0), click: { drill: 'b[0]' } },
-  { id: 'op:add', kind: 'op', role: 'op', label: '+', col: 3, row: 4, value: ten('zPost', 0, 0, 1), grad: ten('zPost', 0, 0) },
-  { id: 'z', kind: 'value', role: 'computed', label: 'z', col: 4, row: 4, value: ten('zPost', 0, 0, 1), grad: ten('zPost', 0, 0) },
-  { id: 'ŷ', kind: 'value', role: 'computed', label: 'ŷ', col: 6, row: 4, value: ten('h', 0, 0, 1), grad: ten('h', 0, 0), click: { drill: 'ŷ' } },
+  { id: 'x[0]', kind: 'value', role: 'const', label: 'x1', col: 0, row: 3, value: inB(0), grad: inB(0, 5), click: { drill: 'x[0]' } },
+  { id: 'x[1]', kind: 'value', role: 'const', label: 'x2', col: 0, row: 5, value: inB(1), grad: inB(1, 5), click: { drill: 'x[1]' } },
+  { id: 'W[0]', kind: 'value', role: 'param', label: 'W[0,0]', col: 1, row: 2, value: wB(0, 0), grad: wB(0, 0, 5), click: { drill: 'W[0]' } },
+  { id: 'W[1]', kind: 'value', role: 'param', label: 'W[0,1]', col: 1, row: 6, value: wB(0, 1), grad: wB(0, 1, 5), click: { drill: 'W[1]' } },
+  { id: 'op:matvec', kind: 'op', role: 'op', label: '·', col: 2, row: 4, value: dot(0, 0, 0), grad: ten('zPost', 0, 0, 4) },
+  { id: 'b[0]', kind: 'value', role: 'param', label: 'b[0]', col: 2, row: 6, value: bB(0, 0), grad: bB(0, 0, 4), click: { drill: 'b[0]' } },
+  { id: 'op:add', kind: 'op', role: 'op', label: '+', col: 3, row: 4, value: ten('zPost', 0, 0, 1), grad: ten('zPost', 0, 0, 4) },
+  { id: 'z', kind: 'value', role: 'computed', label: 'z', col: 4, row: 4, value: ten('zPost', 0, 0, 1), grad: ten('zPost', 0, 0, 4) },
+  { id: 'ŷ', kind: 'value', role: 'computed', label: 'ŷ', col: 6, row: 4, value: ten('h', 0, 0, 1), grad: ten('h', 0, 0, 3), click: { drill: 'ŷ' } },
   { id: 'y', kind: 'value', role: 'const', label: 'y', col: 6, row: 6, value: { kind: 'target' }, click: { drill: 'y' } },
   { id: 'op:loss-sub', kind: 'op', role: 'op', label: '−', col: 7, row: 5, value: lossChain(0, 2) },
   { id: 'op:loss-sq', kind: 'op', role: 'op', label: '²', col: 8, row: 5, value: ten('L', 0, 0, 2) },
