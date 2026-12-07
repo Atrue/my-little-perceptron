@@ -4,16 +4,16 @@ milestone: v1.3
 current_phase: "04.1"
 current_phase_name: Правки UX walkthrough (INSERTED 2026-11-25, D-64)
 status: executing
-stopped_at: Completed 4.1-10-PLAN.md
-last_updated: "2026-12-07T09:37:59.924Z"
+stopped_at: Completed 4.1-11-PLAN.md
+last_updated: "2026-12-07T10:10:18.039Z"
 last_activity: 2026-12-03
 last_activity_desc: Phase 04.1 execution started
-state_head: 5153c494ee4a35b6146bcbde032bc356d2b91f84
+state_head: dadc1801bcfe74f39de6f046ab71746a788ca847
 progress:
   total_phases: 8
   completed_phases: 7
   total_plans: 56
-  completed_plans: 54
+  completed_plans: 55
 ---
 
 # Project State
@@ -28,7 +28,7 @@ See: .planning/PROJECT.md (updated 2026-11-25)
 ## Current Position
 
 Phase: 04.1 (Правки UX walkthrough (INSERTED 2026-11-25, D-64)) — EXECUTING
-Plan: 11 of 12
+Plan: 12 of 12
 Status: Ready to execute
 Last activity: 2026-12-03 — Phase 04.1 execution started
 
@@ -105,6 +105,7 @@ Progress: [███████▌--] 87% (7/8 фаз v1.3+4.1)
 | Phase 04.1 P08 | 12 min | 3 tasks | 10 files |
 | Phase 04.1 P09 | 14 min | 3 tasks | 7 files |
 | Phase 04.1 P10 | 36 min | 3 tasks | 20 files |
+| Phase 04.1 P11 | 28 min | 3 tasks | 22 files |
 
 ## Accumulated Context
 
@@ -237,6 +238,9 @@ Recent decisions affecting current work:
 - [Phase 04.1]: lossChain-биндинг: значения станций рамки «Лосс» = элементы expander-цепи движка (пост-порядок без листьев и «1−x»-дополнений), порядок индексов зафиксирован контрактом (mse [ŷ−y, L]; bce 6 значений) и юнит-гейтами против эталона rel ≤ 1e-12
 - [Phase 04.1]: «∂» сдвинута за лосс-рамку на строку ниже потока (row 7): S-кривые backward-рёбер ŷ/y→∂ разводятся с рамкой без касания станций; кэш цепи лосса — однослотный по identity курсора (WeakMap в src/ui запрещён S3-гейтом без исключений)
 - [Phase 04.1]: Механизм скрытых шагов удалён целиком одним атомарным срезом Task 3 (поле hidden + фильтр пилюль + каскад advance + nextVisibleIndex + юнит/e2e-фильтры): снятие флага в Task 2 роняло собственный verify-гейт задачи (pnpm test) — стейджинг отклонён, конечное состояние = must_haves truths #4; лосс-шаг — полноценный клик «Шаг» (последовательность 1..6/1..18)
+- [Phase 04.1]: Расщепление backward-опы слоя — walk-виды add-grad/matvec-grad (замечание №8 UAT 2026-12-03): порядок замыканий движка сохранён, числа бит-идентичны — эталон регенерирован процессом 02-09 (gradcheck ДО констант, гейт порядка), инварианты зелёные без ослабления
+- [Phase 04.1]: ∂ на узле показывается шагом своей backward-опы (step в grad-биндинге + гейт в bindingGrad): для identity-уроков ∂L/∂z пишется на лосс-градиенте (алиас h = zPost), но показывается шагом «+» — гейт видимости ≠ момент вычисления
+- [Phase 04.1]: Подсветка backward = станция шага + рёбра одного хопа (входящие + исходящие) — coneEdges/resultEdges удалены; forward/loss-правила не тронуты
 
 ### Pending Todos
 
@@ -267,6 +271,6 @@ Recent decisions affecting current work:
 
 ## Session Continuity
 
-Last session: 2026-12-07T09:37:43.523Z
-Stopped at: Completed 4.1-10-PLAN.md
+Last session: 2026-12-07T10:10:17.233Z
+Stopped at: Completed 4.1-11-PLAN.md
 Resume file: None
