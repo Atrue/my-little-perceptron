@@ -200,11 +200,12 @@ describe('per-op сверка с контрольными константами
     const { model, cursor } = batchTo(0)
     while (!cursor.done) cursor.advance()
     const g = etalonStep('matvec-grad').grads!
+    const gb = etalonStep('add-grad').grads!
     const lr = spec.lr
     const startW = (spec.startWeights.w1 as number[]).flat()
     const startB = spec.startWeights.b1 as number[]
     flatten(g['∂L/∂W']!).forEach((grad, i) => expectClose(model.weights[0]!.data[i]!, startW[i]! - lr * grad, `W[${String(i)}]`))
-    flatten(g['∂L/∂b']!).forEach((grad, i) => expectClose(model.biases[0]!.data[i]!, startB[i]! - lr * grad, `b[${String(i)}]`))
+    flatten(gb['∂L/∂b']!).forEach((grad, i) => expectClose(model.biases[0]!.data[i]!, startB[i]! - lr * grad, `b[${String(i)}]`))
     // контрольное «до → после» W[0,0]: станция после update = последний элемент выхода sgd
     const sgd = etalonStep('sgd').outputs as number[]
     expectClose(model.weights[0]!.data[0]!, sgd.at(-1)!, 'W[0,0] после sgd')
