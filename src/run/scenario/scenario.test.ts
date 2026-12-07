@@ -1,5 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import { buildModel, SampleCursor } from '../../tensor'
+import { nodeGrad } from '../../ui/graph/graphHint'
+import { getRun, swapLesson } from '../run'
 import { LESSON1_SCENARIO, LESSON2_SCENARIO, SPIRAL_SCENARIO, spiralSamples } from './index'
 import type { RenderNode, ScenarioModel, ScenarioRender } from './types'
 
@@ -671,4 +673,141 @@ describe('Граф: рамка «Лосс» — станции вычислен�
     const maxStationCol = Math.max(...r.nodes.filter((n) => n.id.startsWith('op:loss-')).map((n) => n.col))
     expect(dg.col, '«∂» правее лосс-рамки').toBeGreaterThan(maxStationCol)
   })
+})
+
+/**
+ * Гейты волны ∂ (план 4.1-11, UAT 2026-12-03 №8): значение ∂ на узле графа
+ * появляется ровно шагом backward-волны — шагом walked-опы, которая пишет/
+ * показывает этот градиент; до своего хопа — undefined («н/д» в стабильном
+ * слоте под узлом). Значения — НЕ обгоняют волну: на mse-grad шаге ∂ виден
+ * только на ŷ; на шаге «+» (add-grad) — на z, «+», «·» и b; на шаге «·»
+ * (matvec-grad) — на W и x. Гейт (г) сверяет step каждого grad-биндинга
+ * спеков с ожидаемым walked-индексом хопа — защита от дрейфа спек/walk.
+ *
+ * Драйвер — фасад run (прецедент formulaTokens.test): swapLesson → курсор →
+ * advance до walked-индекса → nodeGrad по списку узлов (bindingGrad читает
+ * sampleOpValues прогона — те же числа, что видит UI).
+ */
+
+/** nodeGrad узла id после advance до walked-индекса включительно (свежий прогон спека). */
+function gradAfter(spec: ScenarioModel, through: number, id: string): number | undefined {
+  swapLesson(spec.id)
+  const cursor = getRun().activeCursor
+  for (let k = 0; k <= through; k++) cursor.advance()
+  const nodes = new Map(spec.render.nodes.map((n) => [n.id, n]))
+  return nodeGrad(nodes, id)
+}
+
+/** Ожидаемые шаги хопов grad-биндингов линейного урока (walked-индексы после
+ *  расщепления: mse-grad 3, add-grad 4, matvec-grad 5). Для identity-уроков
+ *  zPost-алиас: ∂L/∂z пишется на лосс-градиенте (шаг 3), но ПОКАЗЫВАЕТСЯ
+ *  шагом «+» (4) — показ позже записи, замечание №8. */
+const LINEAR_HOPS: Readonly<Record<string, number>> = {
+  ŷ: 3,
+  z: 4,
+  'op:add': 4,
+  'op:matvec': 4,
+  'b[0]': 4,
+  'W[0]': 5,
+  'x[0]': 5,
+  'W[1]': 5,
+  'x[1]': 5,
+}
+
+/** Ожидаемые шаги хопов спирали — по слоям от выхода (walked-индексы:
+ *  bce-grad 10, sigmoid-grad 11, add/matvec-grad L3 12/13, tanh-grad L2 14,
+ *  add/matvec-grad L2 15/16, tanh-grad L1 17, add/matvec-grad L1 18/19). */
+const SPIRAL_HOPS: Readonly<Record<string, number>> = Object.fromEntries(
+  [
+    ...['x[0]', 'x[1]'].map((id) => [id, 19] as const),
+    ...Array.from({ length: 6 }, (_, m) => [`W1[${String(m)}]`, 19] as const),
+    ...Array.from({ length: 3 }, (_, j) => [`b1[${String(j)}]`, 18] as const),
+    ...Array.from({ length: 3 }, (_, j) => [`op:matvec1[${String(j)}]`, 17] as const),
+    ...Array.from({ length: 3 }, (_, j) => [`op:add1[${String(j)}]`, 17] as const),
+    ...Array.from({ length: 3 }, (_, j) => [`z1[${String(j)}]`, 17] as const),
+    ...Array.from({ length: 3 }, (_, j) => [`op:tanh1[${String(j)}]`, 16] as const),
+    ...Array.from({ length: 3 }, (_, j) => [`a1[${String(j)}]`, 16] as const),
+    ...Array.from({ length: 9 }, (_, m) => [`W2[${String(m)}]`, 16] as const),
+    ...Array.from({ length: 3 }, (_, j) => [`b2[${String(j)}]`, 15] as const),
+    ...Array.from({ length: 3 }, (_, j) => [`op:matvec2[${String(j)}]`, 14] as const),
+    ...Array.from({ length: 3 }, (_, j) => [`op:add2[${String(j)}]`, 14] as const),
+    ...Array.from({ length: 3 }, (_, j) => [`z2[${String(j)}]`, 14] as const),
+    ...Array.from({ length: 3 }, (_, j) => [`op:tanh2[${String(j)}]`, 13] as const),
+    ...Array.from({ length: 3 }, (_, j) => [`a2[${String(j)}]`, 13] as const),
+    ...Array.from({ length: 3 }, (_, m) => [`W3[${String(m)}]`, 13] as const),
+    ...[['b3[0]', 12], ['op:matvec3', 11], ['op:add3', 11], ['z3', 11], ['op:sigmoid', 10], ['ŷ', 10]] as const,
+  ].map(([id, step]) => [id, step]),
+)
+
+describe('волна ∂: значения градиентов появляются шагом backward (UAT 2026-12-03 №8, план 4.1-11)', () => {
+  it('(а) урок 1, walked-индекс 3 (mse-grad): ∂ виден только на ŷ; z/«+»/«·»/b/W/x — «н/д»', () => {
+    const spec = LESSON1_SCENARIO
+    expect(gradAfter(spec, 3, 'ŷ'), 'ŷ — число (∂L/∂ŷ с лосс-градиента)').toBeDefined()
+    for (const id of ['z', 'op:add', 'op:matvec', 'b[0]', 'W[0]', 'x[0]']) {
+      expect(gradAfter(spec, 3, id), `${id}: до своего хопа — «н/д»`).toBeUndefined()
+    }
+  })
+
+  it('(б) урок 1, walked-индекс 4 (add-grad, хоп «+»): z/«+»/«·»/b — числа; W/x — «н/д»', () => {
+    const spec = LESSON1_SCENARIO
+    for (const id of ['z', 'op:add', 'op:matvec', 'b[0]']) {
+      expect(gradAfter(spec, 4, id), `${id}: ∂ с хопа «+»`).toBeDefined()
+    }
+    for (const id of ['W[0]', 'x[0]']) {
+      expect(gradAfter(spec, 4, id), `${id}: вес-градиент — следующий шаг`).toBeUndefined()
+    }
+  })
+
+  it('(в) урок 1, walked-индекс 5 (matvec-grad, хоп «·»): все ∂-узлы несут числа', () => {
+    const spec = LESSON1_SCENARIO
+    for (const id of ['ŷ', 'z', 'op:add', 'op:matvec', 'b[0]', 'W[0]', 'x[0]']) {
+      expect(gradAfter(spec, 5, id), `${id}: backward завершён`).toBeDefined()
+    }
+  })
+
+  it('(а–в) урок 2 — зеркало урока 1 (те же walked-индексы 3/4/5)', () => {
+    const spec = LESSON2_SCENARIO
+    expect(gradAfter(spec, 3, 'ŷ'), 'ŷ — число на mse-grad').toBeDefined()
+    expect(gradAfter(spec, 3, 'z'), 'z до хопа — «н/д»').toBeUndefined()
+    for (const id of ['z', 'op:add', 'op:matvec', 'b[0]']) {
+      expect(gradAfter(spec, 4, id), `${id}: ∂ с хопа «+»`).toBeDefined()
+    }
+    expect(gradAfter(spec, 4, 'W[1]'), 'W до хопа «·» — «н/д»').toBeUndefined()
+    for (const id of ['ŷ', 'z', 'op:add', 'op:matvec', 'b[0]', 'W[0]', 'W[1]', 'x[0]', 'x[1]']) {
+      expect(gradAfter(spec, 5, id), `${id}: backward завершён`).toBeDefined()
+    }
+  })
+
+  it('(волна) спираль: хопы по слоям от выхода — ŷ 10; z3 11; b3 12; a2/W3 13; z2 14; b2 15; a1/W2 16; z1 17; b1 18; x/W1 19', () => {
+    const spec = SPIRAL_SCENARIO
+    // через bce-grad (10): ŷ — число, z3 ещё нет
+    expect(gradAfter(spec, 10, 'ŷ'), 'ŷ с лосс-градиента').toBeDefined()
+    expect(gradAfter(spec, 10, 'z3'), 'z3 до sigmoid-grad — «н/д»').toBeUndefined()
+    // через matvec-grad L3 (13): z3-семейство, b3, a2/W3 — числа; z2-семейство ещё нет
+    for (const id of ['z3', 'op:add3', 'op:matvec3', 'b3[0]', 'a2[0]', 'W3[0]']) {
+      expect(gradAfter(spec, 13, id), `${id}: хопы слоёв 11–13`).toBeDefined()
+    }
+    expect(gradAfter(spec, 13, 'z2[0]'), 'z2 до tanh-grad L2 — «н/д»').toBeUndefined()
+    // через matvec-grad L2 (16): z2/b2/a1/W2 — числа; z1-семейство ещё нет
+    for (const id of ['z2[1]', 'op:add2[1]', 'b2[1]', 'a1[1]', 'W2[4]']) {
+      expect(gradAfter(spec, 16, id), `${id}: хопы слоёв 14–16`).toBeDefined()
+    }
+    expect(gradAfter(spec, 16, 'z1[2]'), 'z1 до tanh-grad L1 — «н/д»').toBeUndefined()
+    // через matvec-grad L1 (19): всё
+    for (const id of ['z1[0]', 'op:add1[0]', 'b1[0]', 'W1[0]', 'x[0]', 'x[1]']) {
+      expect(gradAfter(spec, 19, id), `${id}: backward завершён`).toBeDefined()
+    }
+  })
+
+  it.each([LESSON1_SCENARIO, LESSON2_SCENARIO, SPIRAL_SCENARIO] as const)(
+    '(г) $id: step каждого grad-биндинга = ожидаемый индекс хопа (защита от дрейфа спек/walk)',
+    (spec) => {
+      const expected = spec.id === 'lesson-3-spiral' ? SPIRAL_HOPS : LINEAR_HOPS
+      for (const node of spec.render.nodes) {
+        if (node.grad === undefined) continue
+        const step = 'step' in node.grad ? node.grad.step : undefined
+        expect(step, `${spec.id}, узел ${node.id}: grad-биндинг несёт шаг хопа`).toBe(expected[node.id])
+      }
+    },
+  )
 })
