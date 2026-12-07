@@ -347,7 +347,8 @@ describe('TrainingRun: эпохи и fast-forward (R3)', () => {
 
       const stepwise = new TrainingRun(SPEC)
       for (let i = 0; i < SAMPLE_COUNT * VISIBLE_CLICKS; i++) stepwise.advance()
-      stepwise.advance() // мост с экрана эпохи → эпоха 2 пример 1 позиция 1
+      // мост с экрана эпохи → эпоха 2 пример 1 позиция 1
+      stepwise.advance()
 
       expect(jumped.screen).toBe('walkthrough')
       expect(stepwise.screen).toBe('walkthrough')
