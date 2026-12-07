@@ -33,9 +33,11 @@ function snapOp(sym: string, values: number[] | number[][]): { op: Operand; read
 
 /**
  * Живой движок спирали: операции 0..opCount-1 сэмпла 1 (курсор с записью, как
- * в UI). Walk 3K+2+2K+1 при K = 3 (18 оп): matvec/add/tanh × слой (0–8),
- * bce (9), bce-grad (10), sigmoid-grad (11), matvec-grad L3 (12), tanh-grad
- * L2 (13), matvec-grad L2 (14), tanh-grad L1 (15), matvec-grad L1 (16), sgd.
+ * в UI). Walk 6K+3 при K = 3 (21 оп, backward-опа слоя расщеплена — UAT
+ * 2026-12-03 №8): matvec/add/tanh × слой (0–8), bce (9), bce-grad (10),
+ * sigmoid-grad L3 (11), add-grad L3 (12), matvec-grad L3 (13), tanh-grad L2
+ * (14), add-grad L2 (15), matvec-grad L2 (16), tanh-grad L1 (17), add-grad
+ * L1 (18), matvec-grad L1 (19), sgd (20).
  */
 function engineTo(opCount: number): { model: ScenarioNet; cursor: SampleCursor } {
   const model = buildModel(SPIRAL_SCENARIO)
@@ -180,9 +182,9 @@ describe('инвариант «drill-down = движок» per-op (урок 1: i
     expectClose(exp.value, cursor.tensors.zPost[0]!.grad![0]!, 'dz')
   })
 
-  it('affine-градиенты и sgd урока 1: ∂L/∂W, ∂L/∂b и обновление W', () => {
-    // 4.1 (D-64 п.4): walk урока 1 = 6 оп — affine-grad 5-я, sgd следующим шагом
-    const { model, cursor } = lesson1To(5)
+  it('градиенты урока 1 по шагам: ∂L/∂b (add-grad), затем ∂L/∂W и обновление W (matvec-grad, sgd)', () => {
+    // 4.1 (UAT 2026-12-03 №8): walk урока 1 = 7 оп — вес-градиент matvec-grad 6-й, sgd 7-й
+    const { model, cursor } = lesson1To(6)
     const gOut = snapOp('∂L/∂z', Array.from(cursor.tensors.zPost[0]!.grad!))
     const x = snapOp('x', Array.from(cursor.x.data))
     const dW = expandScalar({ kind: 'matvec-grad-w', gOut: gOut.op, x: x.op, row: 0, col: 0 })
@@ -215,7 +217,7 @@ describe('инвариант «drill-down = движок» per-op (спирал�
   })
 
   it('matvec-grad (слой 3): ∂L/∂W3[0,i] = ∂L/∂z3·a2[i] — все 3 веса; add-grad: ∂L/∂b3', () => {
-    const { model, cursor } = engineTo(13)
+    const { model, cursor } = engineTo(14)
     const gOut = snapOp('∂L/∂z3', Array.from(cursor.tensors.zPost[2]!.grad!))
     const a2 = snapOp('a2', Array.from(cursor.tensors.h[1]!.data))
     for (let i = 0; i < 3; i++) {
@@ -227,7 +229,7 @@ describe('инвариант «drill-down = движок» per-op (спирал�
   })
 
   it('matvec-grad-x (слой 3): ∂L/∂a2[i] = Σ_j W3[j,i]·∂L/∂z3[j]', () => {
-    const { model, cursor } = engineTo(13)
+    const { model, cursor } = engineTo(14)
     const w = snapOp('W3', tensorValuesOf(model.weights[2]!) as number[][])
     const gOut = snapOp('∂L/∂z3', Array.from(cursor.tensors.zPost[2]!.grad!))
     for (let i = 0; i < 3; i++) {
@@ -237,7 +239,7 @@ describe('инвариант «drill-down = движок» per-op (спирал�
   })
 
   it('tanh-grad (слой 2): ∂L/∂z2[i] = ∂L/∂a2[i]·(1−a2[i]²)', () => {
-    const { cursor } = engineTo(14)
+    const { cursor } = engineTo(15)
     const a = snapOp('a2', Array.from(cursor.tensors.h[1]!.data))
     const gOut = snapOp('∂L/∂a2', Array.from(cursor.tensors.h[1]!.grad!))
     for (let i = 0; i < 3; i++) {
@@ -247,7 +249,7 @@ describe('инвариант «drill-down = движок» per-op (спирал�
   })
 
   it('matvec-grad (слой 2): ∂L/∂W2 — все 9 весов; ∂L/∂b2', () => {
-    const { model, cursor } = engineTo(15)
+    const { model, cursor } = engineTo(17)
     const gOut = snapOp('∂L/∂z2', Array.from(cursor.tensors.zPost[1]!.grad!))
     const a1 = snapOp('a1', Array.from(cursor.tensors.h[0]!.data))
     for (let j = 0; j < 3; j++) {
@@ -261,7 +263,7 @@ describe('инвариант «drill-down = движок» per-op (спирал�
   })
 
   it('matvec-grad-x (слой 2): ∂L/∂a1[i] = Σ_j W2[j,i]·∂L/∂z2[j]', () => {
-    const { model, cursor } = engineTo(15)
+    const { model, cursor } = engineTo(17)
     const w = snapOp('W2', tensorValuesOf(model.weights[1]!) as number[][])
     const gOut = snapOp('∂L/∂z2', Array.from(cursor.tensors.zPost[1]!.grad!))
     for (let i = 0; i < 3; i++) {
@@ -271,7 +273,7 @@ describe('инвариант «drill-down = движок» per-op (спирал�
   })
 
   it('tanh-grad (слой 1): ∂L/∂z1[i] = ∂L/∂a1[i]·(1−a1[i]²)', () => {
-    const { cursor } = engineTo(16)
+    const { cursor } = engineTo(18)
     const a = snapOp('a1', Array.from(cursor.tensors.h[0]!.data))
     const gOut = snapOp('∂L/∂a1', Array.from(cursor.tensors.h[0]!.grad!))
     for (let i = 0; i < 3; i++) {
@@ -281,7 +283,7 @@ describe('инвариант «drill-down = движок» per-op (спирал�
   })
 
   it('matvec-grad (слой 1): ∂L/∂W1 — все 6 весов; ∂L/∂b1', () => {
-    const { model, cursor } = engineTo(17)
+    const { model, cursor } = engineTo(20)
     const gOut = snapOp('∂L/∂z1', Array.from(cursor.tensors.zPost[0]!.grad!))
     const x = snapOp('x', Array.from(cursor.x.data))
     for (let j = 0; j < 3; j++) {
@@ -295,7 +297,7 @@ describe('инвариант «drill-down = движок» per-op (спирал�
   })
 
   it('matvec-grad-x (слой 1): ∂L/∂x[i] = Σ_j W1[j,i]·∂L/∂z1[j]', () => {
-    const { model, cursor } = engineTo(17)
+    const { model, cursor } = engineTo(20)
     const w = snapOp('W1', tensorValuesOf(model.weights[0]!) as number[][])
     const gOut = snapOp('∂L/∂z1', Array.from(cursor.tensors.zPost[0]!.grad!))
     for (let i = 0; i < 2; i++) {
@@ -306,11 +308,11 @@ describe('инвариант «drill-down = движок» per-op (спирал�
 
   it('sgd: W3[i] после = W3[i] − η·∂L/∂W3[i] (снапшоты «до» + градиенты)', () => {
     // sgd ещё не исполнена
-    const { model, cursor } = engineTo(17)
+    const { model, cursor } = engineTo(20)
     const wBefore = snapOp('W3', tensorValuesOf(model.weights[2]!) as number[][])
     const g = snapOp('∂L/∂W3', Array.from(model.weights[2]!.grad!))
     const wBeforeValues = Array.from(model.weights[2]!.data)
-    // оп 17: sgd мутирует веса
+    // оп 20: sgd мутирует веса
     cursor.advance()
     expect(cursor.done, 'sgd — последняя операция сэмпла').toBe(true)
     for (let i = 0; i < 3; i++) {
@@ -352,7 +354,7 @@ describe('формулы с подстановкой чисел (данные т
   })
 
   it('градиент matvec: цепочка «∂L/∂W1[j,i] = ∂L/∂z1[j] · x[i]» с числами', () => {
-    const { cursor } = engineTo(17)
+    const { cursor } = engineTo(20)
     const gOut = snapOp('∂L/∂z1', Array.from(cursor.tensors.zPost[0]!.grad!))
     const x = snapOp('x', Array.from(cursor.x.data))
     const exp = expandScalar({ kind: 'matvec-grad-w', gOut: gOut.op, x: x.op, row: 0, col: 0 })
@@ -360,7 +362,7 @@ describe('формулы с подстановкой чисел (данные т
   })
 
   it('sgd: W = W − η·∂L/∂W с числами (η = 0.3)', () => {
-    const { model } = engineTo(17)
+    const { model } = engineTo(20)
     const w = snapOp('W3', tensorValuesOf(model.weights[2]!) as number[][])
     const g = snapOp('∂L/∂W3', Array.from(model.weights[2]!.grad!))
     const exp = expandScalar({ kind: 'sgd', w: w.op, g: g.op, lr: SPIRAL_SCENARIO.lr, index: 0 })

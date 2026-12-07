@@ -11,10 +11,12 @@ import { flattenTensorValues } from './resolve'
 /**
  * Тултипы tier 1 — формула подстановки ВЫХОДА операции (WINDOWS #6, 04-08).
  * До плана раскрытие выхода не знало kinds identity / mse / mse-grad /
- * identity-grad / affine-grad: на линейных уроках (identity + MSE, D-51)
- * выход 5 операций из 8 оставался без формулы. Числа формул — снапшоты
- * записи шага, сами раскрытия — экспандеры src/tensor (инвариант
- * «drill-down = движок» — expanders.test.ts).
+ * identity-grad / add-grad / matvec-grad: на линейных уроках (identity + MSE,
+ * D-51) выход оставался без формулы. С плана 4.1-11 (UAT 2026-12-03 №8)
+ * backward-опа слоя расщеплена: add-grad — лист-раскрытие от восходящего
+ * градиента (∂L/∂b = ∂L/∂z), matvec-grad — прежнее раскрытие matvec-grad-w.
+ * Числа формул — снапшоты записи шага, сами раскрытия — экспандеры src/tensor
+ * (инвариант «drill-down = движок» — expanders.test.ts).
  *
  * Прогон гоняется через фасад run (синглтон): тултип читает символы слоёв и
  * живые тензоры именно текущего прогона. Числа формул — в формате экспандера
@@ -23,9 +25,8 @@ import { flattenTensorValues } from './resolve'
  * явными ассертами выше.
  */
 
-/** Записи сэмпла 1 урока — по одной на walked-опу (6 у линейных уроков;
- *  кликов «Шаг» — 5: скрытая loss-опа исполняется движком, D-64 п.5 —
- *  поэтому записи снимаются с курсора прогона, а не по числу кликов). */
+/** Записи сэмпла 1 урока — по одной на walked-опу (7 у линейных уроков;
+ *  21 у спирали; каждая walked-опа — один клик «Шаг», план 4.1-10). */
 function sampleRecords(spec: ScenarioModel): StepRecord[] {
   swapLesson(spec.id)
   const out: StepRecord[] = []
@@ -55,7 +56,7 @@ function formulaResult(formula: string): number {
 }
 
 describe('тултип выхода операции — формула подстановки (WINDOWS #6)', () => {
-  it('урок 1: все 6 шагов дают формулу, которая приводит к числу выхода записи', () => {
+  it('урок 1: все 7 шагов дают формулу, которая приводит к числу выхода записи', () => {
     const records = sampleRecords(LESSON1_SCENARIO)
     expect(records.map((r) => r.op)).toEqual(ETALON_LESSON1_SAMPLE_1.map((s) => s.op))
     for (const [i, record] of records.entries()) {
@@ -67,31 +68,33 @@ describe('тултип выхода операции — формула подс
     }
   })
 
-  it('урок 1, сэмпл 1: формулы подстановка чисел эталона NFR-02 (identity-записей в сэмпле больше нет)', () => {
+  it('урок 1, сэмпл 1: формулы подстановка чисел эталона NFR-02 (backward-опы — add-grad и matvec-grad)', () => {
     const records = sampleRecords(LESSON1_SCENARIO)
-    expect(records).toHaveLength(6)
+    expect(records).toHaveLength(7)
     // привязка литералов ниже к эталон-константам сэмпла 1 (x = −4 → y = 2)
     const out = (op: number): number => (ETALON_LESSON1_SAMPLE_1[op]!.outputs as number[])[0]!
-    const dW = (ETALON_LESSON1_SAMPLE_1[4]!.outputs as number[][])[0]![0]!
+    const dW = (ETALON_LESSON1_SAMPLE_1[5]!.outputs as number[][])[0]![0]!
     expect([out(1), LESSON1_SCENARIO.samples[0]!.y, out(2), out(3), LESSON1_SCENARIO.samples[0]!.x[0], dW]).toEqual([
       1, 2, 1, -2, -4, 8,
     ])
-    // порядок в массиве — шаги 3–6 сэмпла: mse (скрытая), mse-grad, affine-grad, sgd
+    // порядок в массиве — шаги 3–7 сэмпла: mse, mse-grad, add-grad, matvec-grad, sgd
     expect([
       outputFormula(records[2]!),
       outputFormula(records[3]!),
       outputFormula(records[4]!),
+      outputFormula(records[5]!),
     ]).toEqual([
       '(ŷ[0] − y[0])·(ŷ[0] − y[0]) = (1 − 2)·(1 − 2) = 1',
       '2·(ŷ[0] − y[0]) = 2·(1 − 2) = −2',
+      '∂L/∂b[0] = ∂L/∂z[0] = −2',
       '∂L/∂z[0]·x[0] = −2·−4 = 8',
     ])
   })
 
-  it('урок 2: affine-градиент — плоский индекс выхода выбирает столбец входа (x[0], x[1])', () => {
+  it('урок 2: matvec-grad — плоский индекс выхода выбирает столбец входа (x[0], x[1])', () => {
     const records = sampleRecords(LESSON2_SCENARIO)
-    const record = records[4]!
-    expect(record.op).toBe('affine-grad')
+    const record = records[5]!
+    expect(record.op).toBe('matvec-grad')
     // входы записи: восходящий градиент ∂L/∂z, затем вход слоя x (2 входа)
     const dz = flattenTensorValues(record.inputs[0]!.values)
     const x = flattenTensorValues(record.inputs[1]!.values)
@@ -105,7 +108,7 @@ describe('тултип выхода операции — формула подс
   it('уроки 1 и 2 (без активации + MSE): каждая операция даёт формулу подстановки', () => {
     for (const spec of [LESSON1_SCENARIO, LESSON2_SCENARIO]) {
       const records = sampleRecords(spec)
-      expect(records.length).toBe(6)
+      expect(records.length).toBe(7)
       for (const [i, record] of records.entries()) {
         expect(outputFormula(record), `${spec.id}, шаг ${String(i + 1)} (${record.op})`).toEqual(expect.any(String))
       }
@@ -126,19 +129,22 @@ describe('тултип выхода операции — формула подс
         expect(formula, `lesson-3-spiral, шаг ${step}`).toEqual(expect.any(String))
       }
     }
-    expect(gaps).toEqual(['12 (sigmoid-grad)', '14 (tanh-grad)', '16 (tanh-grad)'])
+    expect(gaps).toEqual(['12 (sigmoid-grad)', '15 (tanh-grad)', '18 (tanh-grad)'])
   })
 
-  it('числа-не-выходы (входы, ряды градиентов) формула не приписывается — контракт прежний', () => {
+  it('числа-не-выходы (входы, ряды градиентов) формула не приписывается; ∂L/∂b — выход add-grad (формула есть)', () => {
     const records = sampleRecords(LESSON1_SCENARIO)
     // вход x на шаге matvec: значение есть, формулы нет
     const input = buildHintData(records[0]!, 'x[0]')
     expect(input?.value).toBe(-4)
     expect(input?.formula).toBeNull()
-    // градиент биаса на affine-grad — ряд градиента, не выход операции:
-    // значение есть, формулы нет
-    const bias = buildHintData(records[4]!, '∂L/∂b[0]')
-    expect(bias?.value).toBe(-2)
-    expect(bias?.formula).toBeNull()
+    // ∂L/∂b — ВЫХОД add-grad записи (UAT 2026-12-03 №8): формула-лист появилась
+    const biasOut = buildHintData(records[4]!, '∂L/∂b[0]')
+    expect(biasOut?.value).toBe(-2)
+    expect(biasOut?.formula, 'выход add-grad — формула называет восходящий градиент').toBe('∂L/∂b[0] = ∂L/∂z[0] = −2')
+    // восходящий градиент ∂L/∂z — вход add-grad записи, не выход: формулы нет
+    const dzIn = buildHintData(records[4]!, '∂L/∂z[0]')
+    expect(dzIn?.value).toBe(-2)
+    expect(dzIn?.formula).toBeNull()
   })
 })

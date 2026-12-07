@@ -29,14 +29,15 @@ describe('LESSON1_SCENARIO: состав (D-51/D-53, константы план
     }
   })
 
-  it('6 операций walkthrough: matvec/add/mse/mse-grad/affine-grad/sgd — identity/identity-grad удалены из walk (D-64 п.4); формулы/нарративы RU непустые', () => {
-    expect(LESSON1_SCENARIO.ops).toHaveLength(6)
+  it('7 операций walkthrough: matvec/add/mse/mse-grad/add-grad/matvec-grad/sgd — identity/identity-grad удалены из walk (D-64 п.4), backward-опа слоя расщеплена (UAT 2026-12-03 №8); формулы/нарративы RU непустые', () => {
+    expect(LESSON1_SCENARIO.ops).toHaveLength(7)
     expect(LESSON1_SCENARIO.ops.map((o) => o.op)).toEqual([
       'matvec',
       'add',
       'mse',
       'mse-grad',
-      'affine-grad',
+      'add-grad',
+      'matvec-grad',
       'sgd',
     ])
     for (const o of LESSON1_SCENARIO.ops) {
@@ -63,15 +64,16 @@ describe('LESSON1_SCENARIO: форма walk и правило первого ш�
     return { model: fresh, cursor }
   }
 
-  it('walk = 6 оп (matvec, add, loss, loss-grad, affine-grad, sgd); activate/activate-grad для identity-слоя не эмитятся', () => {
+  it('walk = 7 оп (matvec, add, loss, loss-grad, add-grad, matvec-grad, sgd); activate/activate-grad для identity-слоя не эмитятся', () => {
     const { cursor } = lesson1Cursor(0)
-    expect(cursor.walk).toHaveLength(6)
+    expect(cursor.walk).toHaveLength(7)
     expect(cursor.walk.map((w) => w.kind)).toEqual([
       'matvec',
       'add',
       'loss',
       'loss-grad',
-      'affine-grad',
+      'add-grad',
+      'matvec-grad',
       'sgd',
     ])
     for (const w of cursor.walk) {
@@ -95,8 +97,8 @@ describe('LESSON1_SCENARIO: форма walk и правило первого ш�
     const { cursor } = lesson1Cursor(4)
     expect(cursor.tensors.h[0]!.grad, '∂L/∂ŷ посчитан на 4-м клике (mse-grad — 4-я опа walk)').not.toBeNull()
     expect(cursor.tensors.h[0]!.grad![0]!, '∂L/∂ŷ = 2(ŷ−y)').toBe(-2)
-    const done = lesson1Cursor(6)
-    expect(done.model.weights[0]!.grad, '∂L/∂W посчитан (affine-grad — 5-я опа walk)').not.toBeNull()
+    const done = lesson1Cursor(7)
+    expect(done.model.weights[0]!.grad, '∂L/∂W посчитан (matvec-grad — 6-я опа walk)').not.toBeNull()
     expect(done.model.weights[0]!.grad![0]!, '∂L/∂W = ∂L/∂z · x = −2·(−4)').toBe(8)
     expect(done.model.biases[0]!.grad![0]!, '∂L/∂b = ∂L/∂z').toBe(-2)
   })
@@ -143,14 +145,15 @@ describe('LESSON2_SCENARIO: состав (D-51/D-53, константы апру
     }
   })
 
-  it('6 операций walkthrough: matvec/add/mse/mse-grad/affine-grad/sgd — identity/identity-grad удалены из walk (D-64 п.4); формулы/нарративы RU непустые', () => {
-    expect(LESSON2_SCENARIO.ops).toHaveLength(6)
+  it('7 операций walkthrough: matvec/add/mse/mse-grad/add-grad/matvec-grad/sgd — identity/identity-grad удалены из walk (D-64 п.4), backward-опа расщеплена (UAT 2026-12-03 №8); формулы/нарративы RU непустые', () => {
+    expect(LESSON2_SCENARIO.ops).toHaveLength(7)
     expect(LESSON2_SCENARIO.ops.map((o) => o.op)).toEqual([
       'matvec',
       'add',
       'mse',
       'mse-grad',
-      'affine-grad',
+      'add-grad',
+      'matvec-grad',
       'sgd',
     ])
     for (const o of LESSON2_SCENARIO.ops) {
@@ -177,9 +180,9 @@ describe('LESSON2_SCENARIO: форма walk, правило первого ша�
     return { model: fresh, cursor }
   }
 
-  it('walk = 6 оп; activate/activate-grad для identity-слоя не эмитятся', () => {
+  it('walk = 7 оп; activate/activate-grad для identity-слоя не эмитятся', () => {
     const { cursor } = lesson2Cursor(0)
-    expect(cursor.walk).toHaveLength(6)
+    expect(cursor.walk).toHaveLength(7)
     for (const w of cursor.walk) {
       expect(w.kind === 'activate' || w.kind === 'activate-grad', `${w.kind} — не activate-шаг у identity-урока`).toBe(false)
     }
@@ -200,8 +203,8 @@ describe('LESSON2_SCENARIO: форма walk, правило первого ша�
     const { cursor } = lesson2Cursor(4)
     expect(cursor.tensors.h[0]!.grad, '∂L/∂ŷ посчитан на 4-м клике').not.toBeNull()
     expect(cursor.tensors.h[0]!.grad![0]!, '∂L/∂ŷ = 2(ŷ−y)').toBe(16)
-    const done = lesson2Cursor(6)
-    expect(done.model.weights[0]!.grad, '∂L/∂W посчитан (affine-grad — 5-я опа walk)').not.toBeNull()
+    const done = lesson2Cursor(7)
+    expect(done.model.weights[0]!.grad, '∂L/∂W посчитан (matvec-grad — 6-я опа walk)').not.toBeNull()
     expect(done.model.weights[0]!.grad![0]!, '∂L/∂w₁ = 16·(−1)').toBe(-16)
     expect(done.model.weights[0]!.grad![1]!, '∂L/∂w₂ = 16·(−1)').toBe(-16)
     expect(done.model.biases[0]!.grad![0]!, '∂L/∂b = 16').toBe(16)
@@ -214,8 +217,8 @@ describe('LESSON2_SCENARIO: форма walk, правило первого ша�
     while (!c1.done) c1.advance() // сэмпл 1 завершён (веса обновлены)
     const zero = LESSON2_SCENARIO.samples[1]! // (0, 0) — второй сэмпл эпохи
     const c2 = new SampleCursor(lesson2Model, zero.x, zero.y, LESSON2_SCENARIO.lr)
-    for (let k = 0; k <= 4; k++) c2.advance() // …affine-grad (5-я опа walk)
-    expect(lesson2Model.weights[0]!.grad, '∂L/∂W посчитан на affine-grad').not.toBeNull()
+    for (let k = 0; k <= 5; k++) c2.advance() // …matvec-grad (6-я опа walk)
+    expect(lesson2Model.weights[0]!.grad, '∂L/∂W посчитан на matvec-grad').not.toBeNull()
     expect(Math.abs(lesson2Model.weights[0]!.grad![0]!), '∂L/∂w₁ = ∂L/∂z · x₁ = ∂L/∂z · 0').toBe(0)
     expect(Math.abs(lesson2Model.weights[0]!.grad![1]!), '∂L/∂w₂ = ∂L/∂z · x₂ = ∂L/∂z · 0').toBe(0)
     expect(lesson2Model.biases[0]!.grad![0]!, 'биас всё же шагает').not.toBe(0)
@@ -290,9 +293,9 @@ describe('SPIRAL_SCENARIO: состав (D-52/D-53, константы апру�
     expect(w.b3[0]!).toBe(-0.1136903433362022)
   })
 
-  it('18 операций walkthrough (tanh/sigmoid шаги на месте); формулы/нарративы RU непустые', () => {
+  it('21 операция walkthrough (tanh/sigmoid шаги на месте, backward-опа слоя расщеплена — UAT 2026-12-03 №8); формулы/нарративы RU непустые', () => {
     const spec = SPIRAL_SCENARIO
-    expect(spec.ops).toHaveLength(18)
+    expect(spec.ops).toHaveLength(21)
     expect(spec.ops.map((o) => o.op)).toEqual([
       'matvec',
       'add',
@@ -306,10 +309,13 @@ describe('SPIRAL_SCENARIO: состав (D-52/D-53, константы апру�
       'bce',
       'bce-grad',
       'sigmoid-grad',
+      'add-grad',
       'matvec-grad',
       'tanh-grad',
+      'add-grad',
       'matvec-grad',
       'tanh-grad',
+      'add-grad',
       'matvec-grad',
       'sgd',
     ])
@@ -319,17 +325,19 @@ describe('SPIRAL_SCENARIO: состав (D-52/D-53, константы апру�
     }
   })
 
-  it('walk = 18 оп на живом движке (tanh/sigmoid шаги не тронуты); лосс-шаг bce — полноценный шаг ленты (UAT 2026-12-03 №7, план 4.1-10)', () => {
+  it('walk = 21 оп на живом движке (tanh/sigmoid шаги не тронуты, backward по слоям — пара add-grad/matvec-grad); лосс-шаг bce — полноценный шаг ленты (UAT 2026-12-03 №7, план 4.1-10)', () => {
     const spec = SPIRAL_SCENARIO
     const bce = spec.ops.find((o) => o.phase === 'loss')
     expect(bce?.op, 'лосс-опа спирали — bce').toBe('bce')
     const spiralModel = buildModel(spec)
     const s = spec.samples[0]!
     const cursor = new SampleCursor(spiralModel, s.x, s.y, spec.lr)
-    expect(cursor.walk).toHaveLength(18)
+    expect(cursor.walk).toHaveLength(21)
     const kinds = cursor.walk.map((w) => w.kind)
     expect(kinds.filter((k) => k === 'activate'), '3 activate-шага (tanh×2, sigmoid)').toHaveLength(3)
     expect(kinds.filter((k) => k === 'activate-grad'), '3 activate-grad-шага').toHaveLength(3)
+    expect(kinds.filter((k) => k === 'add-grad'), '3 add-grad-шага — по одному на слой').toHaveLength(3)
+    expect(kinds.filter((k) => k === 'matvec-grad'), '3 matvec-grad-шага — по одному на слой').toHaveLength(3)
     for (const o of spec.ops) {
       expect('hidden' in o, `${o.op}: поля скрытия нет — механизм удалён (план 4.1-10)`).toBe(false)
     }
@@ -430,7 +438,7 @@ describe('SPIRAL_SCENARIO: детерминизм и сходимость (эм�
     expect(first.weights, 'веса бит-идентичны').toEqual(second.weights)
   })
 
-  it('NFR-01: FF-эпоха (50 сэмплов × 18 оп = 900 шагов) исполняется < 100 мс с запасом', () => {
+  it('NFR-01: FF-эпоха (50 сэмплов × 21 опа = 1050 шагов) исполняется < 100 мс с запасом', () => {
     const spec = SPIRAL_SCENARIO
     const spiralModel = buildModel(spec)
     const t0 = performance.now()

@@ -168,9 +168,9 @@ describe('compGraph: инвентарь звеньев спирали 2-(3-3)-1 
     expect(inv.nodes).toHaveLength(70)
   })
 
-  it('18 групп шагов ленты; 18-я (sgd) — только параметры, update-узла нет', () => {
-    expect(inv.stepGroups).toHaveLength(18)
-    const g = inv.stepGroups[17]!
+  it('21 группа шагов ленты; 21-я (sgd) — только параметры, update-узла нет', () => {
+    expect(inv.stepGroups).toHaveLength(21)
+    const g = inv.stepGroups[20]!
     expect(g.nodes.has('op:update')).toBe(false)
     expect([...g.nodes].filter((id) => id.startsWith('W') || id.startsWith('b'))).toHaveLength(25)
   })
@@ -187,10 +187,12 @@ describe('compGraph: инвентарь звеньев урока 1 «Пряма
     expect(ids(inv.nodes.filter((n) => n.role === 'computed')).sort()).toEqual(['z', 'ŷ'])
   })
 
-  it('6 групп шагов; лосс-группа (№3) = станции вычисления (UAT 2026-12-03 №7 — шаг больше не пуст); 6-я (sgd) — только параметры', () => {
-    expect(inv.stepGroups).toHaveLength(6)
+  it('7 групп шагов; лосс-группа (№3) = станции вычисления (UAT 2026-12-03 №7 — шаг больше не пуст); backward-группы одностанционные (UAT 2026-12-03 №8); 7-я (sgd) — только параметры', () => {
+    expect(inv.stepGroups).toHaveLength(7)
     expect([...inv.stepGroups[2]!.nodes], 'лосс-шаг — станции «−» и «²»').toEqual(['op:loss-sub', 'op:loss-sq'])
-    const g = inv.stepGroups[5]!
+    expect([...inv.stepGroups[4]!.nodes], 'add-grad — одна станция «+»').toEqual(['op:add'])
+    expect([...inv.stepGroups[5]!.nodes], 'matvec-grad — одна станция «·»').toEqual(['op:matvec'])
+    const g = inv.stepGroups[6]!
     expect(g.nodes.has('op:update')).toBe(false)
     expect([...g.nodes].filter((id) => id === 'W[0]' || id === 'b[0]')).toHaveLength(2)
   })
@@ -207,10 +209,12 @@ describe('compGraph: инвентарь звеньев урока 2 «Плоск
     expect(ids(inv.nodes.filter((n) => n.role === 'computed')).sort()).toEqual(['z', 'ŷ'])
   })
 
-  it('6 групп шагов; лосс-группа (№3) = станции; 6-я (sgd) — только параметры', () => {
-    expect(inv.stepGroups).toHaveLength(6)
+  it('7 групп шагов; лосс-группа (№3) = станции; backward-группы одностанционные (UAT 2026-12-03 №8); 7-я (sgd) — только параметры', () => {
+    expect(inv.stepGroups).toHaveLength(7)
     expect([...inv.stepGroups[2]!.nodes]).toEqual(['op:loss-sub', 'op:loss-sq'])
-    const g = inv.stepGroups[5]!
+    expect([...inv.stepGroups[4]!.nodes], 'add-grad — одна станция «+»').toEqual(['op:add'])
+    expect([...inv.stepGroups[5]!.nodes], 'matvec-grad — одна станция «·»').toEqual(['op:matvec'])
+    const g = inv.stepGroups[6]!
     expect(g.nodes.has('op:update')).toBe(false)
     expect([...g.nodes].filter((id) => id === 'W[0]' || id === 'W[1]' || id === 'b[0]')).toHaveLength(3)
   })
@@ -243,8 +247,8 @@ describe('compGraph: фазные группы шага и значения на
     expect(groupEdges).toEqual(expect.arrayContaining(['ŷ->op:mse-grad', 'y->op:mse-grad']))
   })
 
-  it('backward-группа affine-grad (шаг 5): edges = конус цепи от операндов/параметров до результата ŷ', () => {
-    expect([...inv.stepGroups[4]!.nodes].sort()).toEqual(['op:add', 'op:matvec'])
+  it('backward-группа add-grad (шаг 5, UAT 2026-12-03 №8): узел — одна станция «+»; edges = конус цепи от операндов/параметров до результата ŷ', () => {
+    expect([...inv.stepGroups[4]!.nodes].sort()).toEqual(['op:add'])
     const groupEdges = [...inv.stepGroups[4]!.edges]
     expect(groupEdges, 'цепь x/W/b → «·» → «+» → z → ŷ').toHaveLength(6)
     expect(groupEdges).toEqual(
@@ -259,6 +263,13 @@ describe('compGraph: фазные группы шага и значения на
     )
   })
 
+  it('backward-группа matvec-grad (шаг 6, UAT 2026-12-03 №8): узел — одна станция «·»; edges = конус от операндов', () => {
+    expect([...inv.stepGroups[5]!.nodes]).toEqual(['op:matvec'])
+    const groupEdges = [...inv.stepGroups[5]!.edges]
+    expect(groupEdges, 'конус «·»: x и W — входящие').toHaveLength(2)
+    expect(groupEdges).toEqual(expect.arrayContaining(['x[0]->op:matvec', 'W[0]->op:matvec']))
+  })
+
   it('loss-группа (шаг 3): edges = ВХОДЯЩИЕ рёбра станций — forward-поток от ŷ/y до L (UAT 2026-12-03 №7)', () => {
     expect([...inv.stepGroups[2]!.nodes]).toEqual(['op:loss-sub', 'op:loss-sq'])
     const groupEdges = [...inv.stepGroups[2]!.edges]
@@ -268,9 +279,9 @@ describe('compGraph: фазные группы шага и значения на
     )
   })
 
-  it('update-группа: edges пусты (без анимации), nodes = параметры', () => {
-    expect([...inv.stepGroups[5]!.nodes].sort()).toEqual(['W[0]', 'b[0]'])
-    expect(inv.stepGroups[5]!.edges.size, 'update — подсветка параметров без рёбер').toBe(0)
+  it('update-группа (шаг 7): edges пусты (без анимации), nodes = параметры', () => {
+    expect([...inv.stepGroups[6]!.nodes].sort()).toEqual(['W[0]', 'b[0]'])
+    expect(inv.stepGroups[6]!.edges.size, 'update — подсветка параметров без рёбер').toBe(0)
   })
 
   it('инвентарь уроков 1–2: узлы y (value) и op:mse-grad (op, «∂») присутствуют; связность держат общие гейты инвентаря', () => {
