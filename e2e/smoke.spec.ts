@@ -68,7 +68,7 @@ import { LESSON1_SCENARIO, LESSON2_SCENARIO, LESSON_CATALOG, SPIRAL_SCENARIO, ty
  * (29) учебный момент нулевого входа: на (0, 0) веса не двигаются
  *     (∂L/∂W = 0 — тултипы символов формулы).
  *
- * УРОК 3 «Спираль: два класса» (goto('/lesson-3-spiral'); 50 сэмплов × 18 оп,
+ * УРОК 3 «Спираль: два класса» (goto('/lesson-3-spiral'); 50 сэмплов × 21 оп,
  * 2-(3-3)-1 tanh/tanh/sigmoid + BCE) — рамки-нейроны и тихие прыжки:
  * (16) восемь рамок — 7 нейронов (D-36) + «Лосс» (UAT 2026-12-03 №10):
  *     члены нейронов — веса и «·»/«+», лосс-рамки — станции BCE-цепи;
@@ -153,10 +153,11 @@ import { LESSON1_SCENARIO, LESSON2_SCENARIO, LESSON_CATALOG, SPIRAL_SCENARIO, ty
  *     E — следующая эпоха, R — сброс, L — лекционный режим (те же методы
  *     фасада, что клики); Ctrl/Cmd-комбо прогона не двигают (T-4.1-03).
  *
- * Скриншот-self-check (baseline 11): перед записью директория очищается
- * rmSync-блоком; op-кадры сэмплов 1 линейных уроков (7 кликов = 7 walked-оп;
- * лосс-шаг «до L» — полноценный шаг, UAT 2026-12-03 №7) + экран эпохи = 8 кадров
- * на сэмпл, кадры scatter с плоскостью (урок 2 / спираль), шаг 1 спирали
+ * Скриншот-self-check (baseline 13): перед записью директория очищается
+ * rmSync-блоком; op-кадры сэмпла 1 урока 1 (7 кадров = 7 walked-оп;
+ * лосс-шаг «до L» — полноценный шаг, UAT 2026-12-03 №7; backward расщеплён —
+ * №8) и экран завершения эпохи, кадры scatter с плоскостью (урок 2 / спираль),
+ * шаг 1 спирали
  * (граф 70 узлов / 8 рамок — детерминизм растеризации плотной сети) и
  * лекционный набор (walkthrough + экран эпохи в лекционном режиме — план
  * 4.1-07). Эталон-значения — импортом констант из src/run/etalon-constants.ts
@@ -199,14 +200,15 @@ const L1_GRAD_NODES = L1.render.nodes.filter((n) => n.grad !== undefined).length
 const L1_FRAMES = L1.render.frames.length
 const L3_NODES = L3.render.nodes.length
 
-/** Урок 3: 18 оп/сэмпл (17 видимых — кликов «Шаг»), 50 примеров в эпохе,
- *  7 рамок-нейронов (спек). */
+/** Урок 3: 21 оп/сэмпл (лосс-шаг — полноценный шаг, UAT 2026-12-03 №7;
+ *  backward расщеплён — №8), 50 примеров в эпохе, 8 рамок (7 нейронов +
+ *  «Лосс» — UAT 2026-12-03 №10) — спек. */
 const L3_OPS = L3.ops.length
 const L3_CLICKS = L3.ops.length
 const L3_SAMPLES = L3.samples.length
 const L3_FRAMES = L3.render.frames.length
 
-// Baseline скриншотов регенерируем: pnpm e2e пересоздаёт весь набор (11)
+// Baseline скриншотов регенерируем: pnpm e2e пересоздаёт весь набор (13)
 rmSync('e2e/screenshots', { recursive: true, force: true })
 mkdirSync('e2e/screenshots', { recursive: true })
 
@@ -834,7 +836,7 @@ test('16) рамки спирали: 7 нейронов + «Лосс» (D-36, UA
   const svg = page.getByTestId('architecture-diagram')
   await expect(svg.locator('g[data-frame]'), 'рамок восемь — 7 нейронов + «Лосс» (UAT 2026-12-03 №10)').toHaveCount(L3_FRAMES)
   // лента спирали — все 18 оп (лосс-шаг bce — полноценный шаг, UAT №7)
-  await expect(page.getByTestId('step-band').locator('.step-pill'), 'пилюль = все 18 оп').toHaveCount(L3_OPS)
+  await expect(page.getByTestId('step-band').locator('.step-pill'), 'пилюль = все опы спека').toHaveCount(L3_OPS)
   const frame = svg.locator('g[data-frame="n1"]')
   await expect(frame).not.toHaveAttribute('data-collapsed')
   await expect(frame.locator('.g-frame-title'), 'заголовок первой рамки').toHaveText('Нейрон 1')
