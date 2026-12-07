@@ -13,6 +13,14 @@
 - **Fast-forward:** `runEpoch()` исполняет остаток эпохи пакетно тем же кодом
   исполнения (`cursor.advance()`), что и пошаговый режим, — инвариант
   «пошагово = fast-forward» (бит-идентичность) держится тестами.
+- **Лосс-шаг — полноценный шаг walkthrough (D-65, UAT 2026-12-03 №7):**
+  механизм скрытых шагов удалён (флага hidden нет); walk уроков —
+  7/7/21 операций (backward-опа слоя = пара add-grad → matvec-grad,
+  4.1-11), один клик «Шаг» = одна операция движка.
+- **Границы прогона продолжают прогон (UAT 2026-12-03 №9):** «Следующий
+  пример» на последнем сэмпле и «Шаг»/«Следующая эпоха» на экране эпохи
+  тихо добивают остаток и открывают эпоху N+1 — ровно одна сводка,
+  история лосса непрерывна.
 - **reset = перезапуск прогона (D-26):** позиция/модель/текущая эпоха — с
   чистого листа, но история сессии (`sampleHistory`, `completedEpochs`) живёт
   до reload; прогоны разделяются `runId`.
@@ -27,7 +35,7 @@
 |---|---|---|
 | `run.ts` | `run`, `getRun`, `swapLesson`, `subscribeRun` | модульный держатель прогона (реактивный корень R4): стабильный фасад делегирует текущему TrainingRun; смена урока = честный сброс (D-59) |
 | `useRunSlice.ts` | `useRunSlice` | селекторный хук поверх `useSyncExternalStore` |
-| `trainingRun.ts` | `TrainingRun` | класс прогона (эпохи, тихие прыжки `nextSampleStart`/`nextEpochStart`, reset, история; Set-listeners) |
+| `trainingRun.ts` | `TrainingRun` | класс прогона (эпохи, тихие прыжки `nextSampleStart`/`nextEpochStart` — границы продолжают прогон, reset, история; Set-listeners) |
 | `stepRecords.ts` | `buildStepRecord`, `currentPhase`, `firstOpValue`, `flatWeights` | снимки операций в StepRecord (связная группа) |
 | `types.ts` | `Mode`, `RunScreen`, `EpochSummaryData`, `Drill`, `SampleRecord`, `StartRecord`, `HistoryRecord`, `isSampleRecord` | типы и guard'ы истории сессии |
 | `url.ts` | путь-парсер | `LESSON_SLUGS`/`DEFAULT_LESSON`/`parsePath`/`toPath`/`canonicalRedirect`/`isLegacyHash`: путь `/lesson-N-slug` несёт только урок, невалидное клампится (D-55); дефолт — урок 1 (корень → `/lesson-1-line`); `canonicalRedirect(pathname, search, hash)` — решение канонизации адреса ДО первого рендера (04-08): корень, невалидное, любой query или хэш → канонический путь урока, в замену попадает только путь белого списка |
@@ -57,7 +65,7 @@
 
 ```js
 const { getRun } = await import('/src/run/run.ts')
-getRun().stepInSample // 1..6 урока 1 (видимые шаги; скрытая loss-опа проскакивает)
+getRun().stepInSample // 1..7 урока 1 (7 оп/сэмпл — лосс-шаг полноценный шаг)
 getRun().model.weights[0].data // Float64Array живых весов
 ```
 
