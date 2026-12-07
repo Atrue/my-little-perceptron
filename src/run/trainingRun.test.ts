@@ -33,10 +33,9 @@ const OPS = SPEC.ops.length
 const SAMPLE_COUNT = SPEC.samples.length
 /** Лосс первого сэмпла на стартовых весах: (ŷ − y)² = (−3 − (−11))² = 64. */
 const FIRST_LOSS = 64
-/** Видимых (не скрытых) оп сэмпла = кликов «Шаг» на сэмпл (D-64 п.5: loss-опа
- *  исполняется движком, но клика не требует — один клик исполняет loss тихо
- *  и предъявляет mse-grad). Для линейных уроков = 5 из 6. */
-const VISIBLE_CLICKS = SPEC.ops.filter((o) => o.hidden !== true).length
+/** Кликов «Шаг» на сэмпл = длина spec.ops (план 4.1-10, UAT 2026-12-03 №7:
+ *  каждая walked-опа — один клик «Шаг», включая лосс-шаг «до L»). */
+const VISIBLE_CLICKS = OPS
 
 /** Плоская строка W1 спека (матрица [[w₁, w₂]] → [w₁, w₂]). */
 const START_W1 = [...(SPEC.startWeights.w1 as number[]).flat()]
@@ -76,19 +75,19 @@ describe('TrainingRun: курсор прогона', () => {
     expect(run.currentRecord).toBeNull()
   })
 
-  it('advance() исполняет операцию движка и двигает шаг к следующей видимой опе', () => {
+  it('advance() исполняет операцию движка и двигает шаг на 1 (каждая walked-опа — один клик, план 4.1-10)', () => {
     run.advance()
     expect(run.stepInSample).toBe(2)
     expect(run.currentRecord?.op).toBe('matvec')
     // z = W·x = 2·(−1) + 1·(−1) = −3
     expect(run.currentRecord?.outputs.values).toEqual([-3])
     run.advance()
-    // индикатор = номер следующей ВИДИМОЙ опы: скрытая 3-я (mse) проскакивается (D-64 п.5)
-    expect(run.stepInSample).toBe(4)
+    // индикатор = номер следующей опы: лосс-шаг (3-я) — полноценный шаг (UAT 2026-12-03 №7)
+    expect(run.stepInSample).toBe(3)
     expect(run.currentRecord?.op).toBe('add')
   })
 
-  it('пересекает границу сэмпла: 5 кликов (видимые опы) → пример 2, шаг 1', () => {
+  it('пересекает границу сэмпла: 6 кликов (все опы сэмпла) → пример 2, шаг 1', () => {
     for (let i = 0; i < VISIBLE_CLICKS; i++) run.advance()
     expect(run.epoch).toBe(1)
     expect(run.sampleIndex).toBe(1)
@@ -116,14 +115,15 @@ describe('TrainingRun: курсор прогона', () => {
     expect(run.drill).toBeNull()
   })
 
-  it('лосс-точка пишется на скрытой mse-опе: 3-й клик исполняет loss тихо и предъявляет mse-grad (D-64 п.5)', () => {
+  it('лосс-шаг — полноценный шаг: клик 3 исполняет mse движка и предъявляет его (UAT 2026-12-03 №7)', () => {
     for (let i = 0; i < 2; i++) run.advance()
     expect(run.epochLossPoints).toHaveLength(0)
-    // клик 3: loss (скрыто) + mse-grad
+    // клик 3: лосс-опа mse — шаг «до L»
     run.advance()
     expect(run.epochLossPoints).toHaveLength(1)
     expect(run.epochLossPoints[0]).toBe(FIRST_LOSS)
-    expect(run.currentRecord?.op, 'предъявлена backward-опа, а не скрытая loss').toBe('mse-grad')
+    expect(run.currentRecord?.op, 'предъявлена лосс-опа mse (шаг «до L»)').toBe('mse')
+    expect(run.stepInSample, 'после лосс-шага индикатор на 4-й опе (mse-grad)').toBe(4)
   })
 
   it('подписка: advance() будит слушателей, отписка снимает', () => {
@@ -223,24 +223,26 @@ describe('TrainingRun: эпохи и fast-forward (R3)', () => {
     expect(flatModelWeights()).toEqual(stepwiseWeights)
   })
 
-  describe('TrainingRun: stepInSample по видимой опе (D-64 п.5 — скрытая loss-опа проскакивается)', () => {
-    it('последовательность видимых позиций 1 → 2 → 4 → 5 → 6; кликов «Шаг» на сэмпл = 5', () => {
+  describe('TrainingRun: stepInSample — каждая walked-опа один клик (план 4.1-10, UAT 2026-12-03 №7)', () => {
+    it('последовательность позиций 1 → 2 → 3 → 4 → 5 → 6; кликов «Шаг» на сэмпл = 6', () => {
       const seq: number[] = []
       for (let i = 0; i < VISIBLE_CLICKS; i++) {
         seq.push(run.stepInSample)
         run.advance()
       }
-      expect(seq, 'индикатор = номер следующей видимой опы (скрытая 3-я пропущена)').toEqual([1, 2, 4, 5, 6])
-      expect(run.sampleIndex, '5 кликов = весь сэмпл — курсор на примере 2').toBe(1)
+      expect(seq, 'индикатор = номер следующей опы (лосс-шаг 3-й — полноценный шаг)').toEqual([1, 2, 3, 4, 5, 6])
+      expect(run.sampleIndex, '6 кликов = весь сэмпл — курсор на примере 2').toBe(1)
       expect(run.stepInSample).toBe(1)
     })
 
-    it('после 2 кликов (add) индикатор = 4: скрытая 3-я (mse) проскочена; клик 3 исполняет loss тихо и предъявляет mse-grad', () => {
+    it('после 2 кликов (add) индикатор = 3 (лосс-шаг следующий); клик 3 исполняет mse, клик 4 — mse-grad', () => {
       run.advance()
       run.advance()
-      expect(run.stepInSample, 'после add — 4 (скрытая mse проскочена)').toBe(4)
+      expect(run.stepInSample, 'после add — 3 (лосс-шаг «до L» — UAT №7)').toBe(3)
       run.advance()
-      expect(run.currentRecord?.op, 'клик 3 предъявляет mse-grad (loss исполнена скрыто)').toBe('mse-grad')
+      expect(run.currentRecord?.op, 'клик 3 — лосс-опа mse').toBe('mse')
+      run.advance()
+      expect(run.currentRecord?.op, 'клик 4 предъявляет mse-grad').toBe('mse-grad')
       expect(run.stepInSample).toBe(5)
     })
 
