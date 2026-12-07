@@ -9,14 +9,15 @@
  * приложение (WINDOWS #7).
  *
  * Фазные группы шага (D-64 п.3, план 4.1-03; план 4.1-10 — решение по
- * замечанию №7 UAT 2026-12-03) — подсветка шага совпадает с исполняемой
+ * замечанию №7 UAT 2026-12-03; план 4.1-11 — однохопное правило по
+ * замечанию №8 UAT 2026-12-03) — подсветка шага совпадает с исполняемой
  * операцией: forward и loss — ВХОДЯЩИЕ рёбра оп-станций группы (операнды →
  * оп; лосс-шаг — поток «от ŷ/y вперёд до L» по станциям рамки «Лосс»);
- * backward — рёбра предкового конуса оп-станций (цепь от операндов/параметров
- * до результата группы) + цепь результата вниз через value-узлы (до следующей
- * op-станции; рёбра В op-станции — цепь следующего шага); update — рёбер НЕТ
- * (подсветка параметров без анимации). Фаза — spec.ops[i].phase (i = индекс
- * группы).
+ * backward — ВСЕ рёбра, касающиеся станций группы: оп-станция шага + рёбра
+ * одного хопа до соседних узлов (входящие + исходящие) — без рекурсивного
+ * конуса и без цепи результата, как forward: значение от операции — только
+ * до соседних нод; update — рёбер НЕТ (подсветка параметров без анимации).
+ * Фаза — spec.ops[i].phase (i = индекс группы).
  */
 
 import type { ScenarioModel } from '../../run/scenario'
@@ -59,46 +60,21 @@ export function buildInventory(spec: ScenarioModel): GraphInventory {
     incoming.set(e.to, toList)
     outgoing.set(e.from, fromList)
   }
-  /** Рёбра предкового конуса группы: входящие рёбра узлов, рекурсивно вверх
-   *  через op-станции (value-узлы — терминалы конуса: операнды/параметры). */
-  const coneEdges = (group: ReadonlySet<string>): string[] => {
-    const acc = new Set<string>()
-    const walk = (id: string): void => {
-      for (const e of incoming.get(id) ?? []) {
-        if (acc.has(e.id)) continue
-        acc.add(e.id)
-        if (byId.get(e.from)?.kind === 'op') walk(e.from)
-      }
-    }
-    for (const id of group) walk(id)
-    return [...acc]
-  }
-  /** Цепь результата группы: рёбра вниз по потоку через value-узлы до
-   *  следующей op-станции; рёбра В op-станции не включаются — их подсветит
-   *  шаг той станции (например, mse-grad). */
-  const resultEdges = (group: ReadonlySet<string>): string[] => {
-    const acc = new Set<string>()
-    const walk = (id: string): void => {
-      for (const e of outgoing.get(id) ?? []) {
-        if (byId.get(e.to)?.kind !== 'value') continue
-        if (acc.has(e.id)) continue
-        acc.add(e.id)
-        walk(e.to)
-      }
-    }
-    for (const id of group) walk(id)
-    return [...acc]
-  }
   // Шаг ленты — подсветка = исполняемая операция (D-64 п.3; лосс-шаг —
   // UAT 2026-12-03 №7: forward-правило рёбер, поток «от ŷ/y до L»);
-  // update — без рёбер (подсветка параметров, анимации нет).
+  // backward — однохопное правило (UAT 2026-12-03 №8): рёбра станции +
+  // один хоп до соседних узлов; update — без рёбер (подсветка параметров).
   const stepGroup = (nodeIds: readonly string[], phase: Phase): NodeGroup => {
     const set = new Set(nodeIds)
     let groupEdges: string[] = []
     if (phase === 'forward' || phase === 'loss') {
       groupEdges = nodeIds.flatMap((id) => (incoming.get(id) ?? []).map((e) => e.id))
     } else if (phase === 'backward') {
-      groupEdges = [...coneEdges(set), ...resultEdges(set)]
+      groupEdges = [
+        ...new Set(
+          nodeIds.flatMap((id) => [...(incoming.get(id) ?? []), ...(outgoing.get(id) ?? [])].map((e) => e.id)),
+        ),
+      ]
     }
     return { nodes: set, edges: new Set(groupEdges) }
   }
@@ -110,3 +86,4 @@ export function buildInventory(spec: ScenarioModel): GraphInventory {
     stepGroups: spec.render.stepGroups.map((ids, i) => stepGroup(ids, spec.ops[i]?.phase ?? 'forward')),
   }
 }
+

@@ -221,14 +221,15 @@ describe('compGraph: инвентарь звеньев урока 2 «Плоск
 })
 
 /**
- * Гейты плана 4.1-03 (D-64 п.2/3/5/9) + план 4.1-10 (UAT 2026-12-03 №7):
+ * Гейты плана 4.1-03 (D-64 п.2/3/5/9) + план 4.1-10 (UAT 2026-12-03 №7) +
+ * план 4.1-11 (однохопное backward-правило — UAT 2026-12-03 №8):
  * фазные группы шага — подсветка шага совпадает с исполняемой операцией.
  * forward и loss — ВХОДЯЩИЕ рёбра оп-группы (операнды → оп; лосс-шаг — поток
- * «от ŷ/y вперёд до L»); backward — рёбра предкового конуса до результата
- * группы (mse-grad — входы станции ∂; affine — цепь от операндов/параметров
- * до ŷ); update — рёбер НЕТ (подсветка параметров без анимации). Значения
- * над узлами — чистая функция позиции valueOverY (оп-круг y−r−8, квадрат
- * y−NODE_H/2−8; «н/д» — та же позиция, п.9).
+ * «от ŷ/y вперёд до L»); backward — ВСЕ рёбра, касающиеся станций группы
+ * (входящие + исходящие, один хоп): mse-grad — входы станции ∂; «+» —
+ * {·→+, b→+, +→z}; «·» — {x→·, W→·, ·→+}; update — рёбер НЕТ (подсветка
+ * параметров без анимации). Значения над узлами — чистая функция позиции
+ * valueOverY (оп-круг y−r−8, квадрат y−NODE_H/2−8; «н/д» — та же позиция, п.9).
  */
 describe('compGraph: фазные группы шага и значения над узлами (D-64, план 4.1-03)', () => {
   const inv = buildInventory(LESSON1_SCENARIO)
@@ -247,27 +248,18 @@ describe('compGraph: фазные группы шага и значения на
     expect(groupEdges).toEqual(expect.arrayContaining(['ŷ->op:mse-grad', 'y->op:mse-grad']))
   })
 
-  it('backward-группа add-grad (шаг 5, UAT 2026-12-03 №8): узел — одна станция «+»; edges = конус цепи от операндов/параметров до результата ŷ', () => {
+  it('backward-группа add-grad (шаг 5, UAT 2026-12-03 №8): одна станция «+», edges = один хоп (входящие + исходящие)', () => {
     expect([...inv.stepGroups[4]!.nodes].sort()).toEqual(['op:add'])
     const groupEdges = [...inv.stepGroups[4]!.edges]
-    expect(groupEdges, 'цепь x/W/b → «·» → «+» → z → ŷ').toHaveLength(6)
-    expect(groupEdges).toEqual(
-      expect.arrayContaining([
-        'x[0]->op:matvec',
-        'W[0]->op:matvec',
-        'op:matvec->op:add',
-        'b[0]->op:add',
-        'op:add->z',
-        'z->ŷ',
-      ]),
-    )
+    expect(groupEdges, 'однохопный набор «+»: {·→+, b→+, +→z} — без конуса и цепи').toHaveLength(3)
+    expect(groupEdges).toEqual(expect.arrayContaining(['op:matvec->op:add', 'b[0]->op:add', 'op:add->z']))
   })
 
-  it('backward-группа matvec-grad (шаг 6, UAT 2026-12-03 №8): узел — одна станция «·»; edges = конус от операндов', () => {
+  it('backward-группа matvec-grad (шаг 6, UAT 2026-12-03 №8): одна станция «·», edges = один хоп', () => {
     expect([...inv.stepGroups[5]!.nodes]).toEqual(['op:matvec'])
     const groupEdges = [...inv.stepGroups[5]!.edges]
-    expect(groupEdges, 'конус «·»: x и W — входящие').toHaveLength(2)
-    expect(groupEdges).toEqual(expect.arrayContaining(['x[0]->op:matvec', 'W[0]->op:matvec']))
+    expect(groupEdges, 'однохопный набор «·»: {x→·, W→·, ·→+}').toHaveLength(3)
+    expect(groupEdges).toEqual(expect.arrayContaining(['x[0]->op:matvec', 'W[0]->op:matvec', 'op:matvec->op:add']))
   })
 
   it('loss-группа (шаг 3): edges = ВХОДЯЩИЕ рёбра станций — forward-поток от ŷ/y до L (UAT 2026-12-03 №7)', () => {
@@ -282,6 +274,41 @@ describe('compGraph: фазные группы шага и значения на
   it('update-группа (шаг 7): edges пусты (без анимации), nodes = параметры', () => {
     expect([...inv.stepGroups[6]!.nodes].sort()).toEqual(['W[0]', 'b[0]'])
     expect(inv.stepGroups[6]!.edges.size, 'update — подсветка параметров без рёбер').toBe(0)
+  })
+
+  it('спираль: однохопные наборы backward-шагов по слоям (UAT 2026-12-03 №8)', () => {
+    const spiralInv = buildInventory(SPIRAL_SCENARIO)
+    // шаг 12 (add-grad L3): одна станция «+» выхода; {matvec3→+, b3→+, +→z3}
+    expect([...spiralInv.stepGroups[12]!.nodes]).toEqual(['op:add3'])
+    expect([...spiralInv.stepGroups[12]!.edges].sort(), 'однохопный набор «+» выхода').toEqual(
+      ['b3[0]->op:add3', 'op:add3->z3', 'op:matvec3->op:add3'].sort(),
+    )
+    // шаг 13 (matvec-grad L3): станция «·» выхода; входы W3×3 + a2×3, исходящий → «+»
+    expect([...spiralInv.stepGroups[13]!.nodes]).toEqual(['op:matvec3'])
+    expect([...spiralInv.stepGroups[13]!.edges].sort(), 'однохопный набор «·» выхода').toEqual(
+      [
+        'W3[0]->op:matvec3',
+        'W3[1]->op:matvec3',
+        'W3[2]->op:matvec3',
+        'a2[0]->op:matvec3',
+        'a2[1]->op:matvec3',
+        'a2[2]->op:matvec3',
+        'op:matvec3->op:add3',
+      ].sort(),
+    )
+    // скрытые слои: add-grad L2 (шаг 15) — 3 станции × 3 ребра; matvec-grad L2 (шаг 16) — 3 × 5
+    expect([...spiralInv.stepGroups[15]!.nodes].sort()).toEqual(['op:add2[0]', 'op:add2[1]', 'op:add2[2]'])
+    expect([...spiralInv.stepGroups[15]!.edges], '«+» второго слоя: по 3 однохопных ребра на станцию').toHaveLength(9)
+    expect([...spiralInv.stepGroups[16]!.nodes].sort()).toEqual(['op:matvec2[0]', 'op:matvec2[1]', 'op:matvec2[2]'])
+    expect([...spiralInv.stepGroups[16]!.edges], '«·» второго слоя: W2×3 + a1 + → «+» на станцию').toHaveLength(15)
+    // sigmoid-grad (шаг 11): однохоп σ — вход z3, исходящий → ŷ
+    expect([...spiralInv.stepGroups[11]!.edges].sort(), 'однохопный набор σ: {z3→σ, σ→ŷ}').toEqual(
+      ['op:sigmoid->ŷ', 'z3->op:sigmoid'].sort(),
+    )
+    // bce-grad (шаг 10): входы станции ∂ без изменений (исходящих у «∂» нет)
+    expect([...spiralInv.stepGroups[10]!.edges].sort(), 'mse/bce-grad — входы станции ∂').toEqual(
+      ['y->op:bce-grad', 'ŷ->op:bce-grad'].sort(),
+    )
   })
 
   it('инвентарь уроков 1–2: узлы y (value) и op:mse-grad (op, «∂») присутствуют; связность держат общие гейты инвентаря', () => {
