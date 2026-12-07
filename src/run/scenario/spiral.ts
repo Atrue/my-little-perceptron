@@ -274,10 +274,13 @@ const BASE_ROWS = [0, 4, 8] as const
  * лосс-градиента — зеркало MSE-уроков (D-64 п.5, A1): узел-метка y под ŷ и
  * станция «∂» правее; рамка «Лосс» (UAT 2026-12-03 №10) — шесть станций
  * BCE-цепи в строке ŷ, «∂» сдвинута правее лосс-рамки (col 25, ниже потока).
+ * Grad-биндинги — гейт волны ∂ (UAT 2026-12-03 №8) по слоям от выхода:
+ * ŷ/σ 10, z3-семейство 11, b3 12, a2/W3 13, z2-семейство 14, b2 15,
+ * a1/W2 16, z1-семейство 17, b1 18, x/W1 19.
  */
 const SPIRAL_NODES: readonly RenderNode[] = [
-  { id: 'x[0]', kind: 'value', role: 'const', label: 'x1', col: 0, row: 3, value: inB(0), grad: inB(0), click: { drill: 'x[0]' } },
-  { id: 'x[1]', kind: 'value', role: 'const', label: 'x2', col: 0, row: 5, value: inB(1), grad: inB(1), click: { drill: 'x[1]' } },
+  { id: 'x[0]', kind: 'value', role: 'const', label: 'x1', col: 0, row: 3, value: inB(0), grad: inB(0, 19), click: { drill: 'x[0]' } },
+  { id: 'x[1]', kind: 'value', role: 'const', label: 'x2', col: 0, row: 5, value: inB(1), grad: inB(1, 19), click: { drill: 'x[1]' } },
   ...BASE_ROWS.flatMap((base, j): RenderNode[] => [
     {
       id: W1_IDS[j * 2]!,
@@ -287,7 +290,7 @@ const SPIRAL_NODES: readonly RenderNode[] = [
       col: 1,
       row: base,
       value: wB(0, j * 2),
-      grad: wB(0, j * 2),
+      grad: wB(0, j * 2, 19),
       click: { drill: W1_IDS[j * 2]! },
     },
     {
@@ -298,7 +301,7 @@ const SPIRAL_NODES: readonly RenderNode[] = [
       col: 1,
       row: base + 1,
       value: wB(0, j * 2 + 1),
-      grad: wB(0, j * 2 + 1),
+      grad: wB(0, j * 2 + 1, 19),
       click: { drill: W1_IDS[j * 2 + 1]! },
     },
     {
@@ -309,7 +312,7 @@ const SPIRAL_NODES: readonly RenderNode[] = [
       col: 2,
       row: base,
       value: dot(0, j, 0),
-      grad: ten('zPost', 0, j),
+      grad: ten('zPost', 0, j, 17),
     },
     {
       id: B1_IDS[j]!,
@@ -319,7 +322,7 @@ const SPIRAL_NODES: readonly RenderNode[] = [
       col: 2,
       row: base + 1,
       value: bB(0, j),
-      grad: bB(0, j),
+      grad: bB(0, j, 18),
       click: { drill: B1_IDS[j]! },
     },
     {
@@ -330,9 +333,9 @@ const SPIRAL_NODES: readonly RenderNode[] = [
       col: 3,
       row: base,
       value: ten('zPost', 0, j, 1),
-      grad: ten('zPost', 0, j),
+      grad: ten('zPost', 0, j, 17),
     },
-    { id: `z1[${String(j)}]`, kind: 'value', role: 'computed', label: `z1[${String(j)}]`, col: 4, row: base, value: ten('zPost', 0, j, 1), grad: ten('zPost', 0, j) },
+    { id: `z1[${String(j)}]`, kind: 'value', role: 'computed', label: `z1[${String(j)}]`, col: 4, row: base, value: ten('zPost', 0, j, 1), grad: ten('zPost', 0, j, 17) },
     {
       id: `op:tanh1[${String(j)}]`,
       kind: 'op',
@@ -341,9 +344,9 @@ const SPIRAL_NODES: readonly RenderNode[] = [
       col: 5,
       row: base,
       value: ten('h', 0, j, 2),
-      grad: ten('h', 0, j),
+      grad: ten('h', 0, j, 16),
     },
-    { id: `a1[${String(j)}]`, kind: 'value', role: 'computed', label: `a1[${String(j)}]`, col: 6, row: base, value: ten('h', 0, j, 2), grad: ten('h', 0, j), click: { drill: `a1[${String(j)}]` } },
+    { id: `a1[${String(j)}]`, kind: 'value', role: 'computed', label: `a1[${String(j)}]`, col: 6, row: base, value: ten('h', 0, j, 2), grad: ten('h', 0, j, 16), click: { drill: `a1[${String(j)}]` } },
   ]),
   ...BASE_ROWS.flatMap((base, j): RenderNode[] => [
     ...[0, 1, 2].map((m): RenderNode => ({
@@ -354,7 +357,7 @@ const SPIRAL_NODES: readonly RenderNode[] = [
       col: 7,
       row: base + m,
       value: wB(1, j * 3 + m),
-      grad: wB(1, j * 3 + m),
+      grad: wB(1, j * 3 + m, 16),
       click: { drill: W2_IDS[j * 3 + m]! },
     })),
     {
@@ -365,7 +368,7 @@ const SPIRAL_NODES: readonly RenderNode[] = [
       col: 8,
       row: base + 1,
       value: dot(1, j, 3),
-      grad: ten('zPost', 1, j),
+      grad: ten('zPost', 1, j, 14),
     },
     {
       id: B2_IDS[j]!,
@@ -375,7 +378,7 @@ const SPIRAL_NODES: readonly RenderNode[] = [
       col: 8,
       row: base + 2,
       value: bB(1, j),
-      grad: bB(1, j),
+      grad: bB(1, j, 15),
       click: { drill: B2_IDS[j]! },
     },
     {
@@ -386,9 +389,9 @@ const SPIRAL_NODES: readonly RenderNode[] = [
       col: 9,
       row: base + 1,
       value: ten('zPost', 1, j, 4),
-      grad: ten('zPost', 1, j),
+      grad: ten('zPost', 1, j, 14),
     },
-    { id: `z2[${String(j)}]`, kind: 'value', role: 'computed', label: `z2[${String(j)}]`, col: 10, row: base + 1, value: ten('zPost', 1, j, 4), grad: ten('zPost', 1, j) },
+    { id: `z2[${String(j)}]`, kind: 'value', role: 'computed', label: `z2[${String(j)}]`, col: 10, row: base + 1, value: ten('zPost', 1, j, 4), grad: ten('zPost', 1, j, 14) },
     {
       id: `op:tanh2[${String(j)}]`,
       kind: 'op',
@@ -397,9 +400,9 @@ const SPIRAL_NODES: readonly RenderNode[] = [
       col: 11,
       row: base + 1,
       value: ten('h', 1, j, 5),
-      grad: ten('h', 1, j),
+      grad: ten('h', 1, j, 13),
     },
-    { id: `a2[${String(j)}]`, kind: 'value', role: 'computed', label: `a2[${String(j)}]`, col: 12, row: base + 1, value: ten('h', 1, j, 5), grad: ten('h', 1, j), click: { drill: `a2[${String(j)}]` } },
+    { id: `a2[${String(j)}]`, kind: 'value', role: 'computed', label: `a2[${String(j)}]`, col: 12, row: base + 1, value: ten('h', 1, j, 5), grad: ten('h', 1, j, 13), click: { drill: `a2[${String(j)}]` } },
   ]),
   ...W3_IDS.map((id, m): RenderNode => ({
     id,
@@ -409,15 +412,15 @@ const SPIRAL_NODES: readonly RenderNode[] = [
     col: 13,
     row: m === 0 ? 3 : m === 1 ? 4 : 6,
     value: wB(2, m),
-    grad: wB(2, m),
+    grad: wB(2, m, 13),
     click: { drill: id },
   })),
-  { id: 'op:matvec3', kind: 'op', role: 'op', label: '·', col: 14, row: 5, value: dot(2, 0, 6), grad: ten('zPost', 2, 0) },
-  { id: 'b3[0]', kind: 'value', role: 'param', label: 'b3[0]', col: 14, row: 7, value: bB(2, 0), grad: bB(2, 0), click: { drill: 'b3[0]' } },
-  { id: 'op:add3', kind: 'op', role: 'op', label: '+', col: 15, row: 5, value: ten('zPost', 2, 0, 7), grad: ten('zPost', 2, 0) },
-  { id: 'z3', kind: 'value', role: 'computed', label: 'z3', col: 16, row: 5, value: ten('zPost', 2, 0, 7), grad: ten('zPost', 2, 0) },
-  { id: 'op:sigmoid', kind: 'op', role: 'op', label: 'σ', col: 17, row: 5, value: ten('h', 2, 0, 8), grad: ten('h', 2, 0) },
-  { id: 'ŷ', kind: 'value', role: 'computed', label: 'ŷ', col: 18, row: 5, value: ten('h', 2, 0, 8), grad: ten('h', 2, 0), click: { drill: 'ŷ' } },
+  { id: 'op:matvec3', kind: 'op', role: 'op', label: '·', col: 14, row: 5, value: dot(2, 0, 6), grad: ten('zPost', 2, 0, 11) },
+  { id: 'b3[0]', kind: 'value', role: 'param', label: 'b3[0]', col: 14, row: 7, value: bB(2, 0), grad: bB(2, 0, 12), click: { drill: 'b3[0]' } },
+  { id: 'op:add3', kind: 'op', role: 'op', label: '+', col: 15, row: 5, value: ten('zPost', 2, 0, 7), grad: ten('zPost', 2, 0, 11) },
+  { id: 'z3', kind: 'value', role: 'computed', label: 'z3', col: 16, row: 5, value: ten('zPost', 2, 0, 7), grad: ten('zPost', 2, 0, 11) },
+  { id: 'op:sigmoid', kind: 'op', role: 'op', label: 'σ', col: 17, row: 5, value: ten('h', 2, 0, 8), grad: ten('h', 2, 0, 10) },
+  { id: 'ŷ', kind: 'value', role: 'computed', label: 'ŷ', col: 18, row: 5, value: ten('h', 2, 0, 8), grad: ten('h', 2, 0, 10), click: { drill: 'ŷ' } },
   { id: 'y', kind: 'value', role: 'const', label: 'y', col: 18, row: 7, value: { kind: 'target' }, click: { drill: 'y' } },
   // рамка «Лосс» (UAT 2026-12-03 №10): шесть станций BCE-цепи в порядке
   // expander-списка ln/·/ln/·/+/− (lossChain 0..4, шаг лосс-опы 9) + итог на

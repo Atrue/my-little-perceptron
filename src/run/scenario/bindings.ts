@@ -7,9 +7,14 @@
 import type { NodeBinding, RenderEdge } from './types'
 
 // ---- фабрики живых чисел узлов (короткие конструкторы биндингов) ----
-export const inB = (index: number): NodeBinding => ({ kind: 'input', index })
-export const wB = (layer: number, index: number): NodeBinding => ({ kind: 'weight', layer, index })
-export const bB = (layer: number, index: number): NodeBinding => ({ kind: 'bias', layer, index })
+// step на input/weight/bias — гейт видимости ГРАДИЕНТА (UAT 2026-12-03 №8):
+// ∂ под узлом появляется шагом своей backward-опы волны, до хопа — «н/д»
+export const inB = (index: number, step?: number): NodeBinding =>
+  step === undefined ? { kind: 'input', index } : { kind: 'input', index, step }
+export const wB = (layer: number, index: number, step?: number): NodeBinding =>
+  step === undefined ? { kind: 'weight', layer, index } : { kind: 'weight', layer, index, step }
+export const bB = (layer: number, index: number, step?: number): NodeBinding =>
+  step === undefined ? { kind: 'bias', layer, index } : { kind: 'bias', layer, index, step }
 export const ten = (slot: 'zPre' | 'zPost' | 'h' | 'L', layer: number, index: number, step?: number): NodeBinding =>
   step === undefined ? { kind: 'tensor', slot, layer, index } : { kind: 'tensor', slot, layer, index, step }
 /** Значение узла = градиент тензора слота (∂L/∂·; станция «∂» — D-64 п.5). */

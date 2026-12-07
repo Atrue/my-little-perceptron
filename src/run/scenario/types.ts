@@ -36,10 +36,10 @@ export interface LayerSymbols {
 
 /** Живое число узла графа: откуда рендер берёт значение/градиент (D-30). */
 export type NodeBinding =
-  | { kind: 'input'; index: number }
+  | { kind: 'input'; index: number; step?: number }
   | { kind: 'target' }
-  | { kind: 'weight'; layer: number; index: number }
-  | { kind: 'bias'; layer: number; index: number }
+  | { kind: 'weight'; layer: number; index: number; step?: number }
+  | { kind: 'bias'; layer: number; index: number; step?: number }
   /** Слот тензора сэмпла; step — гейт видимости (число доступно, когда
    *  операция шага исполнена в текущем сэмпле). */
   | { kind: 'tensor'; slot: 'zPre' | 'zPost' | 'h' | 'L'; layer: number; index: number; step?: number }

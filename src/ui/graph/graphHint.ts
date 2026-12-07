@@ -6,6 +6,8 @@
  * (инвариант «граф = drill-down = движок»). Lookup render-узлов — ЯВНЫЙ
  * аргумент (ScenarioTables.renderNodeById таблиц урока, 04-08): модульной
  * таблицы урока открытия больше нет — смена урока меняет и биндинги.
+ * ∂ под узлом — с хопа волны, не раньше (UAT 2026-12-03 №8): step биндинга
+ * гейтит видимость градиента шагом исполненной backward-опы.
  */
 
 import { run } from '../../run/run'
@@ -115,26 +117,36 @@ export function bindingValue(b: NodeBinding): number | undefined {
   }
 }
 
-/** Градиент ∂L/∂· по биндингу — после соответствующей backward-опы; иначе undefined. */
+/** Градиент ∂L/∂· по биндингу — после соответствующей backward-опы; иначе
+ *  undefined. Гейт волны (UAT 2026-12-03 №8): для биндингов со step — ранний
+ *  undefined, пока шаг хопа не исполнен в текущем сэмпле (run.sampleOpValues
+ *  — тот же паттерн, что bindingValue): ∂ под узлом появляется ровно шагом
+ *  своей backward-опы, не раньше. */
 export function bindingGrad(b: NodeBinding): number | undefined {
   const cursor = run.activeCursor
+  const gated = (step: number | undefined): boolean => step !== undefined && run.sampleOpValues[step] === undefined
   const g = (t: Tensor | null | undefined, i: number): number | undefined =>
     t === null || t === undefined || t.grad === null ? undefined : t.grad[i]
   switch (b.kind) {
     case 'input':
+      if (gated(b.step)) return undefined
       return g(cursor.x, b.index)
     case 'target':
       return undefined
     case 'weight':
+      if (gated(b.step)) return undefined
       return g(run.model.weights[b.layer]!, b.index)
     case 'bias':
+      if (gated(b.step)) return undefined
       return g(run.model.biases[b.layer]!, b.index)
     case 'tensor':
+      if (gated(b.step)) return undefined
       return g(tensorOf(cursor, b), b.index)
     /** Значение узла «∂» — уже градиент (∂L/∂ŷ); ∂-текста под станцией нет. */
     case 'grad':
       return undefined
     case 'dot':
+      if (gated(b.step)) return undefined
       return g(b.layer === 0 ? cursor.tensors.zPost[0] : cursor.tensors.zPost[b.layer], b.row)
     /** Значение узла lossChain — чистое значение станции из цепи лосса;
      *  ∂-текста под станцией нет (градиент несёт станция «∂»). */
