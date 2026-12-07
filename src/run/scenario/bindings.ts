@@ -16,6 +16,9 @@ export const ten = (slot: 'zPre' | 'zPost' | 'h' | 'L', layer: number, index: nu
 export const gradB = (slot: 'zPre' | 'zPost' | 'h' | 'L', layer: number, index: number, step?: number): NodeBinding =>
   step === undefined ? { kind: 'grad', slot, layer, index } : { kind: 'grad', slot, layer, index, step }
 export const dot = (layer: number, row: number, step: number): NodeBinding => ({ kind: 'dot', layer, row, step })
+/** Значение станции лосса = элемент expander-цепи лосса (рамка «Лосс»,
+ *  UAT 2026-12-03 №10); step = индекс лосс-опы — гейт видимости («н/д» до неё). */
+export const lossChain = (index: number, step: number): NodeBinding => ({ kind: 'lossChain', index, step })
 
 /** Ребро потока: операнд → операция / операция → операция (без пересадок, 2.1-01). */
 export const flow = (from: string, to: string): RenderEdge => ({ from, to })
