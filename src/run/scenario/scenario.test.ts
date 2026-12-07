@@ -338,10 +338,10 @@ describe('SPIRAL_SCENARIO: состав (D-52/D-53, константы апру�
     }
   })
 
-  it('граф циклами по слоям: 64 узла (L3_NODES 62→64, D-64 п.5), 7 рамок-нейронов «Нейрон 1…7»; члены рамок = параметры + «·»/«+» своего нейрона', () => {
+  it('граф циклами по слоям: 70 узлов (64 + 6 станций BCE-цепи, UAT 2026-12-03 №10), 8 рамок «Нейрон 1…7, Лосс»; члены рамок = параметры + «·»/«+» + станции лосс-цепи', () => {
     const spec = SPIRAL_SCENARIO
     const r = spec.render
-    expect(r.nodes).toHaveLength(64)
+    expect(r.nodes).toHaveLength(70)
     expect(r.frames.map((f) => f.title)).toEqual([
       'Нейрон 1',
       'Нейрон 2',
@@ -350,6 +350,7 @@ describe('SPIRAL_SCENARIO: состав (D-52/D-53, константы апру�
       'Нейрон 5',
       'Нейрон 6',
       'Нейрон 7',
+      'Лосс',
     ])
     // каждый узел соединён ребром; рёбра без dangling (T-2-10)
     const known = new Set(r.nodes.map((n) => n.id))
@@ -361,18 +362,20 @@ describe('SPIRAL_SCENARIO: состав (D-52/D-53, константы апру�
       expect(known.has(e.from), `ребро from ${e.from} существует`).toBe(true)
       expect(known.has(e.to), `ребро to ${e.to} существует`).toBe(true)
     }
-    // члены рамок — параметры + «·»/«+»; значения/активации/входы вне (ревью UAT 2.1)
+    // члены рамок — параметры + «·»/«+» нейрона + станции лосс-цепи (рамка
+    // «Лосс» — UAT №10); значения/активации/входы, σ и «∂» — вне рамок
     const members = new Set(r.frames.flatMap((f) => f.nodes))
     for (const n of r.nodes) {
-      const internal = n.role === 'param' || (n.kind === 'op' && (n.label === '·' || n.label === '+'))
+      const internal =
+        n.role === 'param' || (n.kind === 'op' && (n.label === '·' || n.label === '+' || n.id.startsWith('op:loss-')))
       expect(members.has(n.id), `${n.id} ${internal ? '— внутренний — член рамки' : '— последующее вычисление — вне рамки'}`).toBe(internal)
     }
-    // группы шагов без dangling-ссылок; шагов = ops.length; скрытая loss-опа —
-    // пустая группа (D-64 п.5, A1), видимые шаги непусты
+    // группы шагов без dangling-ссылок; шагов = ops.length; лосс-шаг (bce,
+    // №10) — станция цепи BCE в группе, видимые шаги непусты
     expect(r.stepGroups).toHaveLength(spec.ops.length)
     for (const [step, ids] of r.stepGroups.entries()) {
-      if (spec.ops[step]?.hidden === true) {
-        expect(ids.length, `шаг ${String(step)}: группа скрытой опы пуста`).toBe(0)
+      if (spec.ops[step]?.phase === 'loss') {
+        expect(ids.length, `шаг ${String(step)}: лосс-группа = станции BCE-цепи`).toBe(6)
       } else {
         expect(ids.length, `шаг ${String(step)}: группа непуста`).toBeGreaterThan(0)
       }
@@ -545,5 +548,122 @@ describe('Граф: узлы y и «∂» — backward-опа лосс-град�
       index: 0,
       step: 10,
     })
+  })
+})
+
+/**
+ * Гейты рамки «Лосс» (план 4.1-10, UAT 2026-12-03 №7 визуальная часть/№10):
+ * forward-pass получает недостающий шаг «до L» — станции вычисления лосса на
+ * графах всех трёх уроков с биндингами lossChain (значения — из expander-цепи,
+ * гейт hint.test.ts) и слотом L для итога; рамка-нейрон «Лосс» с коллапсом в
+ * блок L (blockLabel); лосс-группа шага = станции (подсветка «от ŷ/y вперёд
+ * до L» — inventory loss→входящие рёбра); «∂» сдвинута правее лосс-рамки.
+ */
+describe('Граф: рамка «Лосс» — станции вычисления лосса (план 4.1-10, UAT 2026-12-03 №7/№10)', () => {
+  it('урок 1: 11 узлов/11 рёбер/2 рамки; «−» (lossChain[0]) и «²» (слот L) на шаге 2; рёбра цепи; лосс-группа = станции; рамка loss {Лосс, blockLabel L, drill L}', () => {
+    const r = LESSON1_SCENARIO.render
+    expect(r.nodes).toHaveLength(11)
+    expect(r.edges).toHaveLength(11)
+    const sub = r.nodes.find((n) => n.id === 'op:loss-sub')
+    expect(sub, 'станция «−» на графе').toBeDefined()
+    expect(sub!.kind).toBe('op')
+    expect(sub!.label).toBe('−')
+    expect(sub!.value, 'значение «−» — lossChain[0] с гейтом лосс-опы (шаг 2)').toEqual({ kind: 'lossChain', index: 0, step: 2 })
+    const sq = r.nodes.find((n) => n.id === 'op:loss-sq')
+    expect(sq, 'станция «²» на графе').toBeDefined()
+    expect(sq!.label).toBe('²')
+    expect(sq!.value, 'итог лосса — слот L с тем же гейтом').toEqual({ kind: 'tensor', slot: 'L', layer: 0, index: 0, step: 2 })
+    // рёбра цепи лосса; backward-рёбра ŷ/y→∂ не тронуты
+    expect(r.edges.some((e) => e.from === 'ŷ' && e.to === 'op:loss-sub'), 'ребро ŷ→«−»').toBe(true)
+    expect(r.edges.some((e) => e.from === 'y' && e.to === 'op:loss-sub'), 'ребро y→«−»').toBe(true)
+    expect(r.edges.some((e) => e.from === 'op:loss-sub' && e.to === 'op:loss-sq'), 'ребро «−»→«²»').toBe(true)
+    expect(r.edges.some((e) => e.from === 'ŷ' && e.to === 'op:mse-grad'), 'ребро ŷ→∂').toBe(true)
+    expect(r.edges.some((e) => e.from === 'y' && e.to === 'op:mse-grad'), 'ребро y→∂').toBe(true)
+    // лосс-группа шага = станции (не пустая — UAT №7)
+    expect([...r.stepGroups[2]!]).toEqual(['op:loss-sub', 'op:loss-sq'])
+    // рамка «Лосс»: члены = станции (y вне рамки — как x вне нейрона)
+    const frame = r.frames.find((f) => f.id === 'loss')
+    expect(frame, 'рамка «Лосс» на графе').toBeDefined()
+    expect(frame!.title).toBe('Лосс')
+    expect([...frame!.nodes]).toEqual(['op:loss-sub', 'op:loss-sq'])
+    expect(frame!.output).toEqual({ kind: 'tensor', slot: 'L', layer: 0, index: 0, step: 2 })
+    expect(frame!.drill, 'клик по коллапс-блоку — drill лосса').toBe('L')
+    expect(frame!.blockLabel, 'метка коллапс-блока — L').toBe('L')
+    expect(r.frames.map((f) => f.id)).toEqual(['n1', 'loss'])
+    for (const f of r.frames) expect(f.nodes.includes('y'), 'y вне рамок').toBe(false)
+    // «∂» сдвинута правее лосс-рамки (правее обеих станций)
+    const dg = r.nodes.find((n) => n.id === 'op:mse-grad')!
+    expect(dg.col, '«∂» правее станции «²»').toBeGreaterThan(sq!.col)
+  })
+
+  it('урок 2: зеркально — 13 узлов/13 рёбер/2 рамки, станции и рамка «Лосс» те же', () => {
+    const r = LESSON2_SCENARIO.render
+    expect(r.nodes).toHaveLength(13)
+    expect(r.edges).toHaveLength(13)
+    const sub = r.nodes.find((n) => n.id === 'op:loss-sub')
+    expect(sub, 'станция «−» на графе').toBeDefined()
+    expect(sub!.value).toEqual({ kind: 'lossChain', index: 0, step: 2 })
+    const sq = r.nodes.find((n) => n.id === 'op:loss-sq')
+    expect(sq!.value).toEqual({ kind: 'tensor', slot: 'L', layer: 0, index: 0, step: 2 })
+    expect(r.edges.some((e) => e.from === 'ŷ' && e.to === 'op:loss-sub'), 'ребро ŷ→«−»').toBe(true)
+    expect(r.edges.some((e) => e.from === 'y' && e.to === 'op:loss-sub'), 'ребро y→«−»').toBe(true)
+    expect(r.edges.some((e) => e.from === 'op:loss-sub' && e.to === 'op:loss-sq'), 'ребро «−»→«²»').toBe(true)
+    expect([...r.stepGroups[2]!]).toEqual(['op:loss-sub', 'op:loss-sq'])
+    const frame = r.frames.find((f) => f.id === 'loss')
+    expect(frame, 'рамка «Лосс» на графе').toBeDefined()
+    expect([...frame!.nodes]).toEqual(['op:loss-sub', 'op:loss-sq'])
+    expect(frame!.blockLabel).toBe('L')
+    expect(r.frames.map((f) => f.id)).toEqual(['n1', 'loss'])
+    const dg = r.nodes.find((n) => n.id === 'op:mse-grad')!
+    expect(dg.col).toBeGreaterThan(sq!.col)
+  })
+
+  it('спираль: 70 узлов/8 рамок; шесть станций BCE-цепи ln/·/ln/·/+/− с lossChain 0..4 и слотом L (шаг 9); лосс-группа = станции; «∂» правее рамки', () => {
+    const r = SPIRAL_SCENARIO.render
+    expect(r.nodes).toHaveLength(70)
+    expect(r.frames).toHaveLength(8)
+    const expected = [
+      { id: 'op:loss-log', label: 'ln', index: 0 },
+      { id: 'op:loss-mul1', label: '·', index: 1 },
+      { id: 'op:loss-log2', label: 'ln', index: 2 },
+      { id: 'op:loss-mul2', label: '·', index: 3 },
+      { id: 'op:loss-add', label: '+', index: 4 },
+    ]
+    for (const e of expected) {
+      const st = r.nodes.find((n) => n.id === e.id)
+      expect(st, `станция ${e.id} на графе`).toBeDefined()
+      expect(st!.label, `глиф станции ${e.id}`).toBe(e.label)
+      expect(st!.value, `биндинг станции ${e.id} — lossChain[${String(e.index)}] с гейтом шага 9`).toEqual({
+        kind: 'lossChain',
+        index: e.index,
+        step: 9,
+      })
+    }
+    const neg = r.nodes.find((n) => n.id === 'op:loss-neg')
+    expect(neg, 'итоговая станция «−» на графе').toBeDefined()
+    expect(neg!.label).toBe('−')
+    expect(neg!.value, 'итог BCE — слот L с гейтом шага 9').toEqual({ kind: 'tensor', slot: 'L', layer: 2, index: 0, step: 9 })
+    // рёбра цепи: ŷ/y → ln, далее по станциям до «−»; backward-рёбра не тронуты
+    expect(r.edges.some((e) => e.from === 'ŷ' && e.to === 'op:loss-log'), 'ребро ŷ→ln').toBe(true)
+    expect(r.edges.some((e) => e.from === 'y' && e.to === 'op:loss-log'), 'ребро y→ln').toBe(true)
+    const chain = ['op:loss-log', 'op:loss-mul1', 'op:loss-log2', 'op:loss-mul2', 'op:loss-add', 'op:loss-neg']
+    for (let i = 0; i < chain.length - 1; i++) {
+      expect(r.edges.some((e) => e.from === chain[i] && e.to === chain[i + 1]!), `ребро цепи ${chain[i]}→${chain[i + 1]}`).toBe(true)
+    }
+    expect(r.edges.some((e) => e.from === 'ŷ' && e.to === 'op:bce-grad'), 'ребро ŷ→∂').toBe(true)
+    // лосс-группа шага (индекс 9) = станции
+    expect([...r.stepGroups[9]!]).toEqual(chain)
+    // рамка «Лосс» — восьмая
+    const frame = r.frames.find((f) => f.id === 'loss')
+    expect(frame, 'рамка «Лосс» на графе спирали').toBeDefined()
+    expect([...frame!.nodes]).toEqual(chain)
+    expect(frame!.output).toEqual({ kind: 'tensor', slot: 'L', layer: 2, index: 0, step: 9 })
+    expect(frame!.drill).toBe('L')
+    expect(frame!.blockLabel).toBe('L')
+    expect(r.frames.map((f) => f.id)).toEqual(['n1', 'n2', 'n3', 'n4', 'n5', 'n6', 'n7', 'loss'])
+    // «∂» сдвинута правее всех станций лосс-рамки
+    const dg = r.nodes.find((n) => n.id === 'op:bce-grad')!
+    const maxStationCol = Math.max(...r.nodes.filter((n) => n.id.startsWith('op:loss-')).map((n) => n.col))
+    expect(dg.col, '«∂» правее лосс-рамки').toBeGreaterThan(maxStationCol)
   })
 })
