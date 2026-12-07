@@ -138,7 +138,12 @@ import { LESSON1_SCENARIO, LESSON2_SCENARIO, LESSON_CATALOG, SPIRAL_SCENARIO, ty
  *     ширину, «Примеры» на вертикали панели; высота граф-карточки стабильна
  *     при появлении чисел (п.9); ∂ под узлом; непрерывность лосс-истории
  *     после тихих прыжков и reset; лекционные кадры baseline (возвращены —
- *     deferred #3).
+ *     deferred #3); габарит футера 48px с двухстрочными кнопками и absence
+ *     бейджа в шапке (план 4.1-09).
+ * (42) клавиши контролов футера (план 4.1-09, №6): N — следующий пример
+ *     (на последнем сэмпле — тихое добивание до эпохи N+1 пример 1),
+ *     E — следующая эпоха, R — сброс, L — лекционный режим (те же методы
+ *     фасада, что клики); Ctrl/Cmd-комбо прогона не двигают (T-4.1-03).
  *
  * Скриншот-self-check (baseline 11): перед записью директория очищается
  * rmSync-блоком; op-кадры сэмплов 1 линейных уроков (5 кликов = 6 walked-оп;
@@ -332,6 +337,12 @@ test('1) первый «Шаг» исполняет matvec движка: инт�
   // Kbd-чипы — НА кнопках (п.7): «Шаг» несёт Space, «← к шагу» — Esc;
   // Esc с открытого drill закрывает (глобальный хендлер футера)
   await expect(page.getByTestId('btn-next'), '«Шаг» несёт Kbd-чип Space').toContainText('Space')
+  // двухстрочная композиция (№6): лейбл — первый узел кнопки, Kbd-чип подписи
+  // — второй (строка ПОД названием)
+  const btnNextNodes = await page
+    .getByTestId('btn-next')
+    .evaluate((el) => [...el.children].map((child) => child.tagName))
+  expect(btnNextNodes, 'лейбл сверху, Kbd-чип — второй узел кнопки (№6)').toEqual(['SPAN', 'KBD'])
   await expect(page.getByTestId('drill-back'), '«← к шагу» несёт Kbd-чип Esc').toContainText('Esc')
   await page.keyboard.press('Escape')
   await expect(page.getByTestId('drill-panel')).toBeHidden()
@@ -373,6 +384,20 @@ test('2) полная эпоха 1 пошагово (10 × 5 кликов): бе
   await page.screenshot({ path: 'e2e/screenshots/epoch-end.png' })
   // lossAfter экрана эпохи — носитель численной эквивалентности (тесты 3/15)
   stepwiseLossAfter = parseKey(((await summary.getByTestId('epoch-loss-after').textContent()) ?? '').replace(/.*=\s*/, ''))
+
+  // №9: «Шаг» присутствует и на экране эпохи — клик запускает следующую
+  // эпоху; «Следующая эпоха» не меняет вариант (quiet), «Шаг» — primary
+  await expect(page.getByTestId('btn-next'), '«Шаг» не пропадает на экране эпохи (№9)').toBeVisible()
+  await expect(page.getByTestId('btn-next'), '«Шаг» — единственный primary на экране эпохи').toHaveAttribute('data-variant', 'default')
+  await expect(
+    page.getByTestId('btn-epoch-next'),
+    '«Следующая эпоха» quiet на экране эпохи (№9 — не меняет цвет)',
+  ).toHaveAttribute('data-variant', 'quiet')
+  await expect(page.getByTestId('btn-sample-next'), '«Следующий пример» не блокируется (№9)').toBeEnabled()
+  await page.getByTestId('btn-next').click()
+  await expect(page.getByTestId('step-indicator'), 'клик «Шага» с экрана эпохи — эпоха 2 пример 1').toHaveText(
+    'Эпоха 2 · пример 1 · шаг 1',
+  )
 })
 
 test('3) эквивалентность: тихий прыжок «Следующая эпоха» даёт те же числа эпохи, что пошаговый проход', async ({ page }) => {
@@ -403,7 +428,7 @@ test('4) «Следующая эпоха» из walkthrough — тихий пр�
   await expect(page.getByTestId('step-indicator')).toHaveText('Эпоха 2 · пример 1 · шаг 2')
 })
 
-test('5) «Следующий пример» — тихий прыжок к первой опе следующего примера; disabled на последнем сэмпле', async ({
+test('5) «Следующий пример» — тихий прыжок к первой опе следующего примера; на последнем сэмпле не блокируется и ведёт в эпоху 2 (№9)', async ({
   page,
 }) => {
   await page.goto('/lesson-1-line')
@@ -416,11 +441,17 @@ test('5) «Следующий пример» — тихий прыжок к пе
   // (история лосса непрерывна — план 01), точек завершённых эпох ещё нет
   await expect(page.getByTestId('loss-line'), 'лосс-точка примера 1 на графике').not.toHaveAttribute('points', '')
   await expect(page.getByTestId('loss-dot')).toHaveCount(0)
-  // до последнего сэмпла кнопка активна; на последнем — disabled
+  // кнопка не блокируется ни на одном сэмпле (№9); на последнем прыжок
+  // продолжает прогон: тихое добивание → эпоха 2 пример 1, без экрана эпохи
   await expect(page.getByTestId('btn-sample-next')).toBeEnabled()
   for (let i = 0; i < L1_SAMPLES - 2; i++) await page.getByTestId('btn-sample-next').click()
   await expect(page.getByTestId('step-indicator')).toHaveText(`Эпоха 1 · пример ${String(L1_SAMPLES)} · шаг 1`)
-  await expect(page.getByTestId('btn-sample-next'), 'последний сэмпл — прыгать некуда').toBeDisabled()
+  await expect(page.getByTestId('btn-sample-next'), 'последний сэмпл — кнопка жива (№9)').toBeEnabled()
+  await page.getByTestId('btn-sample-next').click()
+  await expect(page.getByTestId('step-indicator'), 'последний сэмпл → первый пример эпохи 2 (границы Task 1)').toHaveText(
+    'Эпоха 2 · пример 1 · шаг 1',
+  )
+  await expect(page.getByTestId('epoch-summary'), 'экрана эпохи нет — прыжок тихий').toHaveCount(0)
 })
 
 test('6) честный reload: индикатор на первой операции, те же числа первого шага; корень → канонический путь урока 1', async ({
@@ -716,6 +747,26 @@ test('15) «Результ» нет (п.10): LOSS-метрика шапки «Л
   // футер: слева — индикатор позиции (первый элемент), LR-метрик нет нигде
   await expect(page.locator('footer > *').first()).toHaveAttribute('data-testid', 'step-indicator')
   await expect(page.locator('footer')).not.toContainText('LR')
+  // фазный бейдж (№5) — в футере рядом с «Шагом»; в шапке его больше нет
+  await expect(page.getByTestId('phase-badge'), 'бейдж фазы — в футере').toHaveText('forward')
+  await expect(page.locator('header [data-testid="phase-badge"]'), 'в шапке бейджа нет (№5)').toHaveCount(0)
+  const badgeLayout = await page.evaluate(() => {
+    const box = (el: Element | null | undefined): DOMRect | undefined => el?.getBoundingClientRect()
+    return {
+      badge: box(document.querySelector('[data-testid="phase-badge"]')),
+      step: box(document.querySelector('[data-testid="btn-next"]')),
+    }
+  })
+  expect(badgeLayout.badge && badgeLayout.step, 'бейдж и «Шаг» на экране').toBeTruthy()
+  expect(
+    badgeLayout.badge!.right,
+    'бейдж левее «Шага» (№5 — позиция перед кнопкой «Шага»)',
+  ).toBeLessThanOrEqual(badgeLayout.step!.left + 1)
+  const centerYOf = (box: DOMRect): number => box.top + box.height / 2
+  expect(
+    Math.abs(centerYOf(badgeLayout.badge!) - centerYOf(badgeLayout.step!)),
+    'бейдж в одной строке футера с «Шагом» (центры совпадают)',
+  ).toBeLessThanOrEqual(2)
   // тихий прыжок: число метрики = lossAfter завершённой эпохи (тест 2)
   await page.getByTestId('btn-epoch-next').click()
   expect(stepwiseLossAfter).not.toBeNull()
@@ -1770,6 +1821,11 @@ test('41) сводный гейт каркаса и селекторной ги�
   await expect(page.getByTestId('btn-sample-next')).toBeVisible()
   await expect(page.getByTestId('btn-epoch-next')).toBeVisible()
   await expect(page.getByTestId('toggle-lecture')).toBeVisible()
+  // габарит футера (№6): двухстрочные кнопки (лейбл + Kbd) укладываются в
+  // статус-бар 48px — высота не раздувается; бейдж фазы — только в футере (№5)
+  const footerHeight = await page.locator('footer').evaluate((el) => el.getBoundingClientRect().height)
+  expect(footerHeight, 'высота футера 48px — двухстрочные контролы не раздувают статус-бар').toBeCloseTo(48, 0)
+  await expect(page.locator('header [data-testid="phase-badge"]'), 'бейдж фазы переехал в футер (№5)').toHaveCount(0)
 
   // Каркас (UAT 2026-12-03 №2/№3): плоская сетка main — 12 колонок × 2 трека
   // (grid-template-rows: minmax(0,1fr) auto). (а) граф и панель — ячейки
@@ -1902,4 +1958,38 @@ test('41) сводный гейт каркаса и селекторной ги�
   await step(page, L1_CLICKS)
   await expect(page.getByTestId('epoch-summary')).toBeVisible()
   await page.screenshot({ path: 'e2e/screenshots/epoch-end.lecture.png' })
+})
+
+test('42) клавиши контролов футера (№6): N — следующий пример (на последнем сэмпле → эпоха N+1), E — следующая эпоха, R — сброс, L — лекция; Ctrl/Cmd-комбо прогона не двигают (T-4.1-03)', async ({
+  page,
+}) => {
+  await page.goto('/lesson-1-line')
+  await expect(page.getByTestId('step-indicator')).toHaveText('Эпоха 1 · пример 1 · шаг 1')
+  // модификатор-guard (T-4.1-03): Cmd/Ctrl+N — браузерные шорткаты, прогон не двигается
+  await page.keyboard.press('Control+n')
+  await expect(page.getByTestId('step-indicator'), 'Ctrl+N — не клавиша прогона').toHaveText('Эпоха 1 · пример 1 · шаг 1')
+  await page.keyboard.press('Meta+n')
+  await expect(page.getByTestId('step-indicator'), 'Cmd+N — не клавиша прогона').toHaveText('Эпоха 1 · пример 1 · шаг 1')
+  // N — тот же метод фасада, что клик «Следующий пример»: первая опа примера 2
+  await page.keyboard.press('n')
+  await expect(page.getByTestId('step-indicator'), 'N — тихий прыжок к примеру 2').toHaveText('Эпоха 1 · пример 2 · шаг 1')
+  // E — тихий прыжок «Следующая эпоха»: сразу walkthrough эпохи 2 (экрана нет)
+  await page.keyboard.press('e')
+  await expect(page.getByTestId('step-indicator'), 'E — следующая эпоха').toHaveText('Эпоха 2 · пример 1 · шаг 1')
+  await expect(page.getByTestId('epoch-summary'), 'E — тихий прыжок, экран эпохи не открыт').toHaveCount(0)
+  // N на последнем сэмпле (№9): границы продолжают прогон — эпоха 3 пример 1
+  for (let i = 0; i < L1_SAMPLES - 1; i++) await page.getByTestId('btn-sample-next').click()
+  await expect(page.getByTestId('step-indicator')).toHaveText(`Эпоха 2 · пример ${String(L1_SAMPLES)} · шаг 1`)
+  await page.keyboard.press('n')
+  await expect(page.getByTestId('step-indicator'), 'N на последнем сэмпле → первый пример эпохи 3').toHaveText(
+    'Эпоха 3 · пример 1 · шаг 1',
+  )
+  // R — сброс: перезапуск прогона с чистого листа (позиция шаг 1)
+  await page.keyboard.press('r')
+  await expect(page.getByTestId('step-indicator'), 'R — сброс к шагу 1').toHaveText('Эпоха 1 · пример 1 · шаг 1')
+  // L — лекционный режим: тот же toggle, что клик (aria-pressed)
+  await page.keyboard.press('l')
+  await expect(page.getByTestId('toggle-lecture'), 'L включает лекционный режим').toHaveAttribute('aria-pressed', 'true')
+  await page.keyboard.press('l')
+  await expect(page.getByTestId('toggle-lecture'), 'повторная L выключает').toHaveAttribute('aria-pressed', 'false')
 })

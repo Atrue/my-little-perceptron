@@ -2,7 +2,6 @@ import { run, swapLesson } from '../../run/run'
 import { useRunSlice } from '../../run/useRunSlice'
 import { netShapeOf, type ScenarioModel } from '../../run/scenario'
 import { canonicalRedirect, parsePath } from '../../run/url'
-import type { Phase } from '../../tensor'
 import { formatKey } from '../../format'
 import { useEffect } from 'react'
 import { MotionConfig } from 'motion/react'
@@ -23,8 +22,8 @@ import { ScenarioProvider } from '../scenario/ScenarioProvider'
 /**
  * Воркбенч walkthrough (4.1, D-64 п.7/10; каркас main — ревизия владельца
  * UAT 2026-12-03 №2/№3, суперсеет схему «8+4» из D-64 п.10): шапка = h1 +
- * LessonMenu + бейдж фазы (кнопок прогона в шапке больше нет — все контролы
- * в футере) → горизонтальная лента шагов (первая зона под шапкой) → main —
+ * LessonMenu (бейдж фазы переехал в футер рядом с «Шагом» — UAT
+ * 2026-12-03 №5; контролы прогона в футере с 4.1-05) → горизонтальная лента шагов (первая зона под шапкой) → main —
  * ПЛОСКАЯ сетка xl 12 колонок × 2 трека (grid-template-rows:
  * minmax(0,1fr) auto) без колонки-обёртки: верхний резиновый трек = карточка
  * «Граф вычислений» (xl 8; зум, канва, скролл) + секция «Панель шага»
@@ -68,20 +67,6 @@ import { ScenarioProvider } from '../scenario/ScenarioProvider'
  * как библиотека локации; контракт и кламп — наш модуль url.ts).
  */
 
-const PHASE_LABEL: Record<Phase, string> = {
-  forward: 'forward',
-  loss: 'loss',
-  backward: 'backward',
-  update: 'update',
-}
-
-const PHASE_COLOR_VAR: Record<Phase, string> = {
-  forward: '--color-phase-fwd',
-  loss: '--color-phase-loss',
-  backward: '--color-phase-bwd',
-  update: '--color-phase-upd',
-}
-
 /** Семантика осей scatter-карточки «График» — per-урок из спека (RU-first):
  *  входы по размерности сэмпла, цель — datasetMeta.target (bce — классы). */
 const scatterAxesLabel = (spec: ScenarioModel): string => {
@@ -117,8 +102,6 @@ export function App() {
   const drill = useRunSlice((r) => r.drill)
   const lossPoints = useRunSlice((r) => r.epochLossPoints)
   const summaries = useRunSlice((r) => r.completedEpochs)
-  const phase = record?.phase ?? spec.ops[0]!.phase
-  const phaseVar = PHASE_COLOR_VAR[phase]
   // LOSS-метрика (п.10) — последнее число лосса прогона: текущая эпоха
   // (последняя точка) или конец последней завершённой (после тихого прыжка
   // «Следующая эпоха»/«Следующий пример» и на старте новой эпохи); до
@@ -155,21 +138,13 @@ export function App() {
     <Router>
       <MotionConfig reducedMotion="user">
         <div className={`flex min-h-screen flex-col bg-background font-sans text-on-surface xl:h-screen${mode === 'lecture' ? ' lecture' : ''}`}>
-      {/* Шапка = h1 + LessonMenu + бейдж фазы (D-64 п.7): контролы прогона
-          переехали в футер (FooterControls) */}
+      {/* Шапка = h1 + LessonMenu (UAT 2026-12-03 №5): бейдж фазы переехал
+          в футер рядом с «Шагом» (FooterControls); контролы прогона в футере */}
       <header className="flex shrink-0 flex-wrap items-center gap-x-4 gap-y-2 border-b border-outline-variant px-4 py-2 xl:h-14">
         <div className="mr-auto flex min-w-0 items-center gap-1">
           <h1 className="app-heading min-w-0 shrink truncate">{scenarioTitle}</h1>
           <LessonMenu />
         </div>
-        <span
-          data-testid="phase-badge"
-          className="phase-badge ui-label"
-          style={{ background: `color-mix(in srgb, var(${phaseVar}) 14%, var(--color-surface-container-low))` }}
-        >
-          <span className="phase-dot" style={{ background: `var(${phaseVar})` }} />
-          {PHASE_LABEL[phase]}
-        </span>
       </header>
 
       {/* Поддерево урока — под провайдером таблиц с КЛЮЧОМ УРОКА (04-08):
