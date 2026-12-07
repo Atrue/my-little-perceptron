@@ -12,14 +12,16 @@ import { LESSON1_SCENARIO, LESSON2_SCENARIO, LESSON_CATALOG, SPIRAL_SCENARIO, ty
  * план 4.1-07). Объёмы носителей читаются из спеков (сэмплы/опы/узлы), пины
  * чисел — из эталон-констант (межраннеровый мостик vitest ↔ playwright).
  *
- * УРОК 1 «Прямая: y = 2x + 10» (goto('/lesson-1-line'); 10 сэмплов × 6 оп
- * walk = 6 кликов, без активации + MSE, D-64 п.4; лосс-шаг — полноценный шаг,
- * UAT 2026-12-03 №7 — план 4.1-10) — базовые проверки живого цикла:
+ * УРОК 1 «Прямая: y = 2x + 10» (goto('/lesson-1-line'); 10 сэмплов × 7 оп
+ * walk = 7 кликов, без активации + MSE, D-64 п.4; backward-опа слоя
+ * расщеплена на add-grad/matvec-grad — UAT 2026-12-03 №8; лосс-шаг —
+ * полноценный шаг, UAT 2026-12-03 №7 — план 4.1-10) — базовые проверки
+ * живого цикла:
  * (1) первый «Шаг»: интерактивная формула z = W·x (п.8) символами op-sym,
  *     число движка в тултипе символа — пин ETALON_LESSON1_SAMPLE_1
  *     (сэмпл 1: x = −4 → z = 1·(−4) = −4), индикатор «шаг 2», drill;
  *     Kbd-чипы НА кнопках (Space на «Шаге», Esc на «← к шагу»);
- * (2) полная эпоха 1 пошагово (10 × 6 кликов): DOM без NaN/Infinity/undefined,
+ * (2) полная эпоха 1 пошагово (10 × 7 кликов): DOM без NaN/Infinity/undefined,
  *     клик №3 = лосс-шаг «до L» (forward-подсветка станций рамки «Лосс»),
  *     клик №4 = mse-grad (backward), в конце — экран завершения эпохи;
  * (3) эквивалентность числом: тихий прыжок «Следующая эпоха» НЕ открывает
@@ -149,8 +151,8 @@ import { LESSON1_SCENARIO, LESSON2_SCENARIO, LESSON_CATALOG, SPIRAL_SCENARIO, ty
  *     фасада, что клики); Ctrl/Cmd-комбо прогона не двигают (T-4.1-03).
  *
  * Скриншот-self-check (baseline 11): перед записью директория очищается
- * rmSync-блоком; op-кадры сэмплов 1 линейных уроков (6 кликов = 6 walked-оп;
- * лосс-шаг «до L» — полноценный шаг, UAT 2026-12-03 №7) + экран эпохи = 7 кадров
+ * rmSync-блоком; op-кадры сэмплов 1 линейных уроков (7 кликов = 7 walked-оп;
+ * лосс-шаг «до L» — полноценный шаг, UAT 2026-12-03 №7) + экран эпохи = 8 кадров
  * на сэмпл, кадры scatter с плоскостью (урок 2 / спираль), шаг 1 спирали
  * (граф 70 узлов / 8 рамок — детерминизм растеризации плотной сети) и
  * лекционный набор (walkthrough + экран эпохи в лекционном режиме — план
@@ -174,8 +176,9 @@ const L1: ScenarioModel = LESSON1_SCENARIO
 const L2: ScenarioModel = LESSON2_SCENARIO
 const L3: ScenarioModel = SPIRAL_SCENARIO
 
-/** Урок 1: 6 оп walk = 6 кликов «Шаг» на сэмпл (лосс-шаг — полноценный шаг,
- *  UAT 2026-12-03 №7 — план 4.1-10), 10 примеров в эпохе (спек). */
+/** Урок 1: 7 оп walk = 7 кликов «Шаг» на сэмпл (лосс-шаг — полноценный шаг,
+ *  UAT 2026-12-03 №7 — план 4.1-10; backward-опа расщеплена — UAT
+ *  2026-12-03 №8), 10 примеров в эпохе (спек). */
 const L1_OPS = L1.ops.length
 const L1_SAMPLES = L1.samples.length
 const L1_CLICKS = L1.ops.length
@@ -347,9 +350,9 @@ test('1) первый «Шаг» исполняет matvec движка: инт�
   await expect(page.getByTestId('drill-panel')).toBeHidden()
 })
 
-test('2) полная эпоха 1 пошагово (10 × 6 кликов): без NaN, в конце — экран завершения эпохи', async ({ page }) => {
+test('2) полная эпоха 1 пошагово (10 × 7 кликов): без NaN, в конце — экран завершения эпохи', async ({ page }) => {
   await page.goto('/lesson-1-line')
-  expect([L1_SAMPLES, L1_CLICKS], 'объём эпохи урока 1 из спека: 10 сэмплов × 6 кликов (лосс-шаг — UAT №7)').toEqual([10, 6])
+  expect([L1_SAMPLES, L1_CLICKS], 'объём эпохи урока 1 из спека: 10 сэмплов × 7 кликов (лосс-шаг — UAT №7, backward расщеплён — UAT №8)').toEqual([10, 7])
   for (let i = 1; i <= L1_SAMPLES * L1_CLICKS; i++) {
     await page.getByTestId('btn-next').click()
     if (i === L1_LOSS_CLICK) {
@@ -372,8 +375,8 @@ test('2) полная эпоха 1 пошагово (10 × 6 кликов): бе
       await expect(page.getByTestId('architecture-diagram')).not.toHaveAttribute('data-flow')
     }
     if (i <= L1_CLICKS) {
-      // baseline: 6 op-кадров сэмплов 1 (каждая walked-опа — один клик,
-      // лосс-шаг «до L» — UAT 2026-12-03 №7)
+      // baseline: 7 op-кадров сэмплов 1 (каждая walked-опа — один клик,
+      // лосс-шаг «до L» — UAT 2026-12-03 №7, backward расщеплён — №8)
       await page.screenshot({ path: `e2e/screenshots/op-${String(i).padStart(2, '0')}.png` })
     }
   }

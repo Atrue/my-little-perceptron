@@ -9,7 +9,7 @@ import { LESSON1_SCENARIO, LESSON2_SCENARIO, SPIRAL_SCENARIO } from './scenario'
  * детерминированный reset, сброс drill при смене операции, лосс-точки.
  *
  * Носитель механики прогона — урок 2 «Плоскость» (2 входа, identity + MSE,
- * 9 сэмплов × 6 оп walk / 6 кликов «Шаг»; числа первого сэмпла — из данных
+ * 9 сэмплов × 7 оп walk / 7 кликов «Шаг»; числа первого сэмпла — из данных
  * спека: ŷ = −3, L = 64); bce-путь вердикта — спираль (план 04-06, D-54:
  * библиотека ровно трёх уроков). Спек пинится явно: прогон всегда строится
  * по переданному спеку.
@@ -87,7 +87,7 @@ describe('TrainingRun: курсор прогона', () => {
     expect(run.currentRecord?.op).toBe('add')
   })
 
-  it('пересекает границу сэмпла: 6 кликов (все опы сэмпла) → пример 2, шаг 1', () => {
+  it('пересекает границу сэмпла: 7 кликов (все опы сэмпла) → пример 2, шаг 1', () => {
     for (let i = 0; i < VISIBLE_CLICKS; i++) run.advance()
     expect(run.epoch).toBe(1)
     expect(run.sampleIndex).toBe(1)
@@ -224,14 +224,14 @@ describe('TrainingRun: эпохи и fast-forward (R3)', () => {
   })
 
   describe('TrainingRun: stepInSample — каждая walked-опа один клик (план 4.1-10, UAT 2026-12-03 №7)', () => {
-    it('последовательность позиций 1 → 2 → 3 → 4 → 5 → 6; кликов «Шаг» на сэмпл = 6', () => {
+    it('последовательность позиций 1 → … → 7; кликов «Шаг» на сэмпл = 7', () => {
       const seq: number[] = []
       for (let i = 0; i < VISIBLE_CLICKS; i++) {
         seq.push(run.stepInSample)
         run.advance()
       }
-      expect(seq, 'индикатор = номер следующей опы (лосс-шаг 3-й — полноценный шаг)').toEqual([1, 2, 3, 4, 5, 6])
-      expect(run.sampleIndex, '6 кликов = весь сэмпл — курсор на примере 2').toBe(1)
+      expect(seq, 'индикатор = номер следующей опы (лосс-шаг 3-й — полноценный шаг)').toEqual([1, 2, 3, 4, 5, 6, 7])
+      expect(run.sampleIndex, '7 кликов = весь сэмпл — курсор на примере 2').toBe(1)
       expect(run.stepInSample).toBe(1)
     })
 
@@ -246,7 +246,7 @@ describe('TrainingRun: эпохи и fast-forward (R3)', () => {
       expect(run.stepInSample).toBe(5)
     })
 
-    it('на завершённом сэмпле (экран эпохи) индикатор = opsCount (6)', () => {
+    it('на завершённом сэмпле (экран эпохи) индикатор = opsCount (7)', () => {
       for (let i = 0; i < SAMPLE_COUNT * VISIBLE_CLICKS; i++) run.advance()
       expect(run.screen).toBe('epoch-end')
       expect(run.stepInSample).toBe(OPS)
