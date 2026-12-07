@@ -53,7 +53,7 @@ function FormulaSym({ token, record }: { token: FormulaSymToken; record: StepRec
 }
 
 /** Ключи токенов — из содержимого с счётчиком повторов (данные, не индекс:
- *  «∂L/∂z» трижды в формуле affine-grad — три независимые кнопки). */
+ *  «∂L/∂z» дважды в формуле matvec-grad — две независимые кнопки). */
 function keyedTokens(record: StepRecord): { token: ReturnType<typeof formulaTokens>[number]; key: string }[] {
   const seen = new Map<string, number>()
   return formulaTokens(record, record.formula).map((token) => {
