@@ -60,6 +60,10 @@ export function bindingValue(b: NodeBinding): number | undefined {
       for (let i = 0; i < cols; i++) acc += w.data[b.row * cols + i]! * src.data[i]!
       return acc
     }
+    case 'lossChain':
+      // План 4.1-10 (RED-заглушка): значения станций лосса из expander-цепи —
+      // реализация в GREEN за гейтами hint.test.ts (а)–(д)
+      return undefined
   }
 }
 
@@ -84,6 +88,10 @@ export function bindingGrad(b: NodeBinding): number | undefined {
       return undefined
     case 'dot':
       return g(b.layer === 0 ? cursor.tensors.zPost[0] : cursor.tensors.zPost[b.layer], b.row)
+    /** Значение узла lossChain — чистое значение станции из цепи лосса;
+     *  ∂-текста под станцией нет (градиент несёт станция «∂»). */
+    case 'lossChain':
+      return undefined
   }
 }
 

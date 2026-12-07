@@ -51,6 +51,14 @@ export type NodeBinding =
   | { kind: 'grad'; slot: 'zPre' | 'zPost' | 'h' | 'L'; layer: number; index: number; step?: number }
   /** Скалярное произведение строки живых весов на вход слоя (W·x live-весов). */
   | { kind: 'dot'; layer: number; row: number; step: number }
+  /** Значение узла = элемент expander-цепи лосса активного курсора (рамка
+   *  «Лосс», UAT 2026-12-03 №10): станции вычисления лосса resolve'ятся через
+   *  существующий expander-конвейер движка (тот же путь, что drill-down —
+   *  инвариант «drill-down = движок» распространён на граф; источники — только
+   *  expanders, никакой вью-арифметики). index — позиция в плоском списке цепи
+   *  (mse: [0] ŷ−y, [1] L; bce: ln ŷ, y·ln ŷ, ln(1−ŷ), (1−y)·ln(1−ŷ), сумма, L);
+   *  step — гейт видимости по исполненной лосс-опе (до неё — «н/д»). */
+  | { kind: 'lossChain'; index: number; step: number }
 
 export type RenderNodeKind = 'value' | 'op'
 export type RenderNodeRole = 'const' | 'param' | 'computed' | 'op'
@@ -101,6 +109,9 @@ export interface RenderFrame {
   output: NodeBinding
   /** Drill-реф выходного значения (клик по коллапс-блоку). */
   drill: string
+  /** Метка коллапс-блока рамки («L» у рамки лосса — UAT 2026-12-03 №10);
+   *  нет — прежнее поведение (в блоке — id рамки). */
+  blockLabel?: string
 }
 
 /** Рендер-метки сценария (D-30): «часть полей вычисляется рендером». */
