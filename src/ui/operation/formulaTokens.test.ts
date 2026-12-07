@@ -161,7 +161,7 @@ describe('formulaTokens — интерактивные символы форму
 
   it('sgd спирали: безымянные глифы формулы («W», «∂L/∂W») — алиасы символа записи W3', () => {
     const records = sampleRecords(SPIRAL_SCENARIO)
-    const record = records[17]!
+    const record = records[20]!
     expect(record.op).toBe('sgd')
     const tokens = formulaTokens(record, record.formula)
     expect(tokens.map((t) => (t.kind === 'sym' ? t.sym : t.text))).toEqual([
@@ -178,7 +178,7 @@ describe('formulaTokens — интерактивные символы форму
 
   it('sgd урока 1: символ W — пара «до → после», ref результата несёт значение ПОСЛЕ (число шага ленты)', () => {
     const records = sampleRecords(LESSON1_SCENARIO)
-    const record = records[5]!
+    const record = records[6]!
     expect(record.op).toBe('sgd')
     const syms = formulaTokens(record, record.formula).filter((t) => t.kind === 'sym')
     const w = syms.find((t) => t.sym === 'W')
@@ -186,7 +186,7 @@ describe('formulaTokens — интерактивные символы форму
     // «изменившееся»-акцент: changed-маркер записи sgd — ровно W (η/∂L/∂W без акцента)
     expect(syms.filter((t) => t.changed).map((t) => t.sym)).toEqual(['W', 'W'])
     // число результата = значение после update — пин эталона (пара 1 → 0.84)
-    expect(resolveRef(record, w!.ref)?.value).toBe((ETALON_LESSON1_SAMPLE_1[5]!.outputs as number[])[1]!)
+    expect(resolveRef(record, w!.ref)?.value).toBe((ETALON_LESSON1_SAMPLE_1[6]!.outputs as number[])[1]!)
   })
 
   it('потолок KEY_SYMBOL_CAP: 8-й интерактивный символ формулы — ошибка (гейт будущих уроков)', () => {
