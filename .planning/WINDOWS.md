@@ -1,10 +1,10 @@
 ---
 schema_version: 1
-open_count: 6
+open_count: 9
 waived_count: 1
 fixed_count: 7
-total_count: 14
-last_updated: 2026-12-07T08:56:13.917Z
+total_count: 17
+last_updated: 2026-12-07T09:36:01.242Z
 ---
 
 # Broken Windows Ledger
@@ -29,6 +29,9 @@ last_updated: 2026-12-07T08:56:13.917Z
 | 12 | 4.1 | deviation | src/ui/dataset/ExamplesPanel.tsx |  | 4.1-08 deviation 1: Card className joined the bottom track (file outside Task 1 files list, required by plan's own layout gates) — auto-fixed, committed 9376060 | open |  | 2026-12-03T19:05:06.012Z |  |
 | 13 | 4.1 | deviation | e2e/smoke.spec.ts |  | 4.1-08 deviations 2/3/5: negative grep gate scoped to scenario specs (plan pattern caught unrelated HintData.note), removal-doc comments rephrased under the gate, e2e -g paren escaping — auto-fixed, committed 2096489 | open |  | 2026-12-03T19:05:06.150Z |  |
 | 14 | 4.1 | deviation | e2e/smoke.spec.ts |  | 4.1-09 deviations: plan grep literals -g "4)" are invalid regex (unmatched paren — escaped \\); plan test numbers 4a/16 map to actual spec (4a merged into 4 in 4.1-07; footer asserts live in 15, frames are 16) — asserts applied where they live + new 42; pre-existing test-15 pin on test-2 module var (stepwiseLossAfter) fails under isolated -g "5\\)" — out of scope, full-suite gate green | open |  | 2026-12-07T08:56:13.917Z |  |
+| 15 | 4.1 | deviation | src/ui/graph/frames.test.ts |  | 4.1-10 deviation 1: frames.test.ts added to Task 2 file slice (plan file list not closure-complete — loss-frame spec change broke its frame-count/membership gates); auto-fixed per Rule 3, committed fa495a1 | open |  | 2026-12-07T09:36:01.052Z |  |
+| 16 | 4.1 | deviation | src/run/scenario/types.ts |  | 4.1-10 deviation 2: hidden-flag removal staged to Task 3 (plan Task 2 action said drop the flag from op metas, but Task 2's own verify gate pnpm test would fail — trainingRun.test still filters by the field and the 5-click e2e contract is Task 3's slice); flag removed with the whole mechanism as one atomic slice, committed 5153c49; end state matches must_haves truth #4 | open |  | 2026-12-07T09:36:01.146Z |  |
+| 17 | 4.1 | deviation | src/run/scenario/bindings.ts |  | 4.1-10 deviation 3: bindings.ts added to Task 2 slice (lossChain factory — PATTERNS rule: spec bindings are built only via factories) and compGraph matvec gate narrowed to op:matvec ids (glyph dot no longer identifies matvec — BCE loss stations are also dot); committed fa495a1 | open |  | 2026-12-07T09:36:01.242Z |  |
 
 ````json
 [
@@ -211,6 +214,45 @@ last_updated: 2026-12-07T08:56:13.917Z
     "status": "open",
     "reason": "",
     "recorded_at": "2026-12-07T08:56:13.917Z",
+    "resolved_at": null,
+    "milestone": "v1.3"
+  },
+  {
+    "id": 15,
+    "kind": "deviation",
+    "phase": "4.1",
+    "file": "src/ui/graph/frames.test.ts",
+    "line": null,
+    "description": "4.1-10 deviation 1: frames.test.ts added to Task 2 file slice (plan file list not closure-complete — loss-frame spec change broke its frame-count/membership gates); auto-fixed per Rule 3, committed fa495a1",
+    "status": "open",
+    "reason": "",
+    "recorded_at": "2026-12-07T09:36:01.052Z",
+    "resolved_at": null,
+    "milestone": "v1.3"
+  },
+  {
+    "id": 16,
+    "kind": "deviation",
+    "phase": "4.1",
+    "file": "src/run/scenario/types.ts",
+    "line": null,
+    "description": "4.1-10 deviation 2: hidden-flag removal staged to Task 3 (plan Task 2 action said drop the flag from op metas, but Task 2's own verify gate pnpm test would fail — trainingRun.test still filters by the field and the 5-click e2e contract is Task 3's slice); flag removed with the whole mechanism as one atomic slice, committed 5153c49; end state matches must_haves truth #4",
+    "status": "open",
+    "reason": "",
+    "recorded_at": "2026-12-07T09:36:01.146Z",
+    "resolved_at": null,
+    "milestone": "v1.3"
+  },
+  {
+    "id": 17,
+    "kind": "deviation",
+    "phase": "4.1",
+    "file": "src/run/scenario/bindings.ts",
+    "line": null,
+    "description": "4.1-10 deviation 3: bindings.ts added to Task 2 slice (lossChain factory — PATTERNS rule: spec bindings are built only via factories) and compGraph matvec gate narrowed to op:matvec ids (glyph dot no longer identifies matvec — BCE loss stations are also dot); committed fa495a1",
+    "status": "open",
+    "reason": "",
+    "recorded_at": "2026-12-07T09:36:01.242Z",
     "resolved_at": null,
     "milestone": "v1.3"
   }
