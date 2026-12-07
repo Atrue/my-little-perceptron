@@ -299,6 +299,65 @@ describe('TrainingRun: эпохи и fast-forward (R3)', () => {
       expect(jumped.sampleHistory).toEqual(ff.sampleHistory)
     })
   })
+
+  describe('TrainingRun: границы прогона на пределах эпохи (UAT 2026-12-03 №9 — прыжки продолжают прогон)', () => {
+    it('(а) nextSampleStart на ПОСЛЕДНЕМ сэмпле walkthrough: тихое добивание сэмпла → сводка эпохи ровно +1, walkthrough эпохи 2 пример 1', () => {
+      for (let i = 0; i < (SAMPLE_COUNT - 1) * VISIBLE_CLICKS; i++) run.advance()
+      expect(run.sampleIndex).toBe(SAMPLE_COUNT - 1)
+      expect(run.screen, 'доехали до последнего сэмпла в walkthrough').toBe('walkthrough')
+      const summariesBefore = run.completedEpochs.length
+      run.nextSampleStart()
+      expect(run.screen, 'следующего примера нет — прыжок приводит в walkthrough следующей эпохи').toBe('walkthrough')
+      expect(run.epoch).toBe(2)
+      expect(run.sampleIndex, 'пример 1 эпохи N+1').toBe(0)
+      expect(run.stepInSample, 'курсор на первой опе').toBe(1)
+      expect(run.currentRecord, 'тихий прыжок ничего не предъявляет').toBeNull()
+      expect(run.completedEpochs, 'ровно ОДНА новая сводка завершённой эпохи').toHaveLength(summariesBefore + 1)
+      expect(run.completedEpochs[0]!.epoch).toBe(1)
+      expect(run.epochLossPoints, 'лосс-точки новой эпохи чисты (непрерывность истории — точки эпохи 1 в сводке)').toHaveLength(0)
+      expect(asSample(run.sampleHistory.at(-1)!).sampleIndex, 'последняя запись истории — последний сэмпл эпохи 1').toBe(SAMPLE_COUNT - 1)
+    })
+
+    it('(б) nextSampleStart на экране эпохи: мост к эпохе N+1 — сводка не дублируется', () => {
+      for (let i = 0; i < SAMPLE_COUNT * VISIBLE_CLICKS; i++) run.advance()
+      expect(run.screen).toBe('epoch-end')
+      expect(run.completedEpochs).toHaveLength(1)
+      run.nextSampleStart()
+      expect(run.screen, 'экран эпохи → walkthrough (как мост advance)').toBe('walkthrough')
+      expect(run.epoch).toBe(2)
+      expect(run.sampleIndex).toBe(0)
+      expect(run.stepInSample).toBe(1)
+      expect(run.completedEpochs, 'сводка уже закрыта — дубля нет').toHaveLength(1)
+    })
+
+    it('(в) nextEpochStart на экране эпохи: сводка уже закрыта — ровно одна запись в completedEpochs', () => {
+      for (let i = 0; i < SAMPLE_COUNT * VISIBLE_CLICKS; i++) run.advance()
+      expect(run.screen).toBe('epoch-end')
+      run.nextEpochStart()
+      expect(run.screen).toBe('walkthrough')
+      expect(run.epoch).toBe(2)
+      expect(run.sampleIndex).toBe(0)
+      expect(run.completedEpochs, 'повторный finalize НЕ задваивает сводку').toHaveLength(1)
+    })
+
+    it('(г) бит-эквивалентность на новой границе: тихий прыжок последнего сэмпла == пошаговое добивание эпохи + мост advance', () => {
+      const jumped = new TrainingRun(SPEC)
+      for (let i = 0; i < (SAMPLE_COUNT - 1) * VISIBLE_CLICKS; i++) jumped.advance()
+      jumped.nextSampleStart()
+
+      const stepwise = new TrainingRun(SPEC)
+      for (let i = 0; i < SAMPLE_COUNT * VISIBLE_CLICKS; i++) stepwise.advance()
+      stepwise.advance() // мост с экрана эпохи → эпоха 2 пример 1 позиция 1
+
+      expect(jumped.screen).toBe('walkthrough')
+      expect(stepwise.screen).toBe('walkthrough')
+      expect(jumped.epoch).toBe(stepwise.epoch)
+      expect(jumped.sampleIndex).toBe(stepwise.sampleIndex)
+      expect(flatWeights(jumped.model), 'веса бит-идентичны («пошагово = fast-forward» на границе эпохи)').toEqual(flatWeights(stepwise.model))
+      expect(jumped.completedEpochs, 'сводка эпохи идентична').toEqual(stepwise.completedEpochs)
+      expect(jumped.sampleHistory, 'история сессии идентична').toEqual(stepwise.sampleHistory)
+    })
+  })
 })
 
 describe('TrainingRun: SampleRecord-история сессии (01.2-02)', () => {
