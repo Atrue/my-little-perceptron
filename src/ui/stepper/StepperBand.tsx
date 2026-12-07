@@ -5,13 +5,15 @@ import { SubscriptText } from '../typography/SubscriptText'
 import { useScenario } from '../scenario/ScenarioProvider'
 
 /**
- * Лента шагов (DESIGN.md §4/§9; 01.2-01 пункт 5 ТЗ) — ОДНА горизонтальная
- * строка над сценой: пилюли операций текущего сэмпла (по spec.ops) с
- * mono-значениями, состояния done (opacity-80) / active (container-high + ring-1 primary +
- * оверлей primary/10 pulse 2s) / future (opacity-60). При смене шага active
- * пилюля скроллится в центр (scrollIntoView inline:center; reduced-motion →
- * behavior auto). Пилюли не переносятся — высота полосы фиксирована
- * (.step-band в index.css: grid-auto-flow column, overflow-x auto).
+ * Лента шагов (DESIGN.md §4/§9; 01.2-01 пункт 5 ТЗ; план 4.1-10 — UAT
+ * 2026-12-03 №7) — ОДНА горизонтальная строка над сценой: пилюли ОПЕРАЦИЙ
+ * текущего сэмпла (по всем spec.ops — каждая walked-опа, включая лосс-шаг
+ * «до L», полноценная пилюля) с mono-значениями, состояния done (opacity-80) /
+ * active (container-high + ring-1 primary + оверлей primary/10 pulse 2s) /
+ * future (opacity-60). При смене шага active пилюля скроллится в центр
+ * (scrollIntoView inline:center; reduced-motion → behavior auto). Пилюли не
+ * переносятся — высота полосы фиксирована (.step-band в index.css:
+ * grid-auto-flow column, overflow-x auto).
  *
  * Точка 1 D-47 (фаза 3, движок D-50): акцент активной пилюли «переезжает» —
  * travel-гало .step-halo (единственный оверлей, pointer-events: none):
@@ -51,8 +53,8 @@ export function StepperBand() {
   const epochDone = screen === 'epoch-end'
 
   // автоскролл к активной пилюле (центр полосы); reduced-motion → auto.
-  // Активная пилюля — по walked-ордеру (data-step): скрытые опы ленты
-  // (D-64 п.5) пилюлю не порождают и активными не бывают
+  // Активная пилюля — по walked-ордеру (data-step): каждая опа сэмпла,
+  // включая лосс-шаг, — полноценная пилюля (план 4.1-10, UAT №7)
   useEffect(() => {
     const band = bandRef.current
     if (band === null || epochDone) return
@@ -90,9 +92,8 @@ export function StepperBand() {
     >
       <div ref={haloRef} className="step-halo" aria-hidden="true" />
       {spec.ops.map((meta, i) => {
-        // скрытая loss-опа (D-64 п.5): исполняется движком, пилюли не имеет.
-        // step = walked-ордер — скрытые ордера никогда не активны
-        if (meta.hidden === true) return null
+        // каждая walked-опа — пилюля (план 4.1-10, UAT 2026-12-03 №7):
+        // лосс-шаг «до L» предъявляется, шаг = walked-ордер
         const step = i + 1
         const done = epochDone || step < stepInSample
         const active = !epochDone && step === stepInSample

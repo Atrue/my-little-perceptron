@@ -9,7 +9,7 @@ import { LESSON1_SCENARIO, LESSON2_SCENARIO, SPIRAL_SCENARIO } from './scenario'
  * детерминированный reset, сброс drill при смене операции, лосс-точки.
  *
  * Носитель механики прогона — урок 2 «Плоскость» (2 входа, identity + MSE,
- * 9 сэмплов × 6 оп walk / 5 кликов «Шаг»; числа первого сэмпла — из данных
+ * 9 сэмплов × 6 оп walk / 6 кликов «Шаг»; числа первого сэмпла — из данных
  * спека: ŷ = −3, L = 64); bce-путь вердикта — спираль (план 04-06, D-54:
  * библиотека ровно трёх уроков). Спек пинится явно: прогон всегда строится
  * по переданному спеку.
@@ -19,9 +19,9 @@ import { LESSON1_SCENARIO, LESSON2_SCENARIO, SPIRAL_SCENARIO } from './scenario'
  * операции эпохи (в любом режиме) и продолжается следующей эпохой — бесконечно.
  * Инвариант: advance()×N === runEpoch() (веса и лосс-точки идентичны).
  *
- * 4.1-01 (D-64 п.4/5/7): скрытая loss-опа — клик исполняет её тихо
- * (индикатор = номер следующей видимой опы); stepInSample по видимой опе;
- * nextSampleStart/nextEpochStart — тихие прыжки на базе execOp(false).
+ * 4.1-01 (D-64 п.7) + план 4.1-10 (UAT 2026-12-03 №7): каждая walked-опа —
+ * один клик «Шаг» (лосс-шаг «до L» — полноценный шаг, механизм скрытых шагов
+ * удалён); nextSampleStart/nextEpochStart — тихие прыжки на базе execOp(false).
  *
  * 01.2-02: reset() — перезапуск прогона, а не стирание сессии: sampleHistory
  * и completedEpochs живут до reload. Поэтому каждый тест работает с НОВЫМ
@@ -216,7 +216,7 @@ describe('TrainingRun: эпохи и fast-forward (R3)', () => {
     // смешанный путь: сэмпл 1 полностью + 2 клика сэмпла 2 пошагово, остаток — FF
     run.reset()
     for (let i = 0; i < VISIBLE_CLICKS + 2; i++) run.advance()
-    expect(run.stepInSample).toBe(4)
+    expect(run.stepInSample, 'после 2 кликов сэмпла 2 (matvec, add) — 3-я опа следующая').toBe(3)
     run.runEpoch()
     expect(run.screen).toBe('epoch-end')
     expect(run.epochLossPoints).toHaveLength(SAMPLE_COUNT)
