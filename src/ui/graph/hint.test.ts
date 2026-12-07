@@ -1,8 +1,8 @@
 import { describe, expect, it } from 'vitest'
 import { ETALON_LESSON1_SAMPLE_1 } from '../../run/etalon-constants'
 import { getRun, swapLesson } from '../../run/run'
-import { LESSON1_SCENARIO, LESSON2_SCENARIO, SPIRAL_SCENARIO, type ScenarioModel } from '../../run/scenario'
-import type { NodeBinding, SampleCursor } from '../../tensor'
+import { LESSON1_SCENARIO, LESSON2_SCENARIO, SPIRAL_SCENARIO, type NodeBinding, type ScenarioModel } from '../../run/scenario'
+import type { SampleCursor } from '../../tensor'
 import { bindingGrad, bindingValue } from './graphHint'
 
 /**
@@ -89,7 +89,8 @@ describe('lossChain: значения станций лосса из expander-ц
 
   it('(в) гейт step: до исполненной лосс-опы — undefined («н/д»), после — число', () => {
     const spec = LESSON1_SCENARIO
-    swapLesson(spec.id) // свежий прогон: ни одной исполненной опы
+    // свежий прогон: ни одной исполненной опы
+    swapLesson(spec.id)
     expect(getRun().sampleOpValues[lossIndexOf(spec)], 'лосс-опа ещё не исполнена').toBeUndefined()
     expect(bindingValue(lossChainB(spec, 0)), 'до лосс-опы — «н/д» в стабильном слоте').toBeUndefined()
     cursorAfterLoss(spec)
