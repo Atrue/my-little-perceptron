@@ -1,10 +1,11 @@
 /**
- * Урок 1 «Прямая: y = 2x + 10» (D-51/D-53, фаза 4; 4.1 — D-64 п.4/5):
- * линейная регрессия 1-1-1 — matvec + add (без активации, identity не
- * порождает шагов walk) и MSE. Данные одного субъекта: 6 оп walkthrough
- * (walk 3K+3 при identity: 2K forward + loss + loss-grad + K affine-grad +
- * sgd; K = 1), граф 9 узлов (узла «=» нет — ŷ живёт на ребре z→ŷ; y и
- * станция «∂» ∂L/∂ŷ возвращены на граф — D-64 п.5).
+ * Урок 1 «Прямая: y = 2x + 10» (D-51/D-53, фаза 4; 4.1 — D-64 п.4/5, план
+ * 4.1-10 — UAT 2026-12-03 №7/№10): линейная регрессия 1-1-1 — matvec + add
+ * (без активации, identity не порождает шагов walk) и MSE. Данные одного
+ * субъекта: 6 оп walkthrough (walk 3K+3 при identity: 2K forward + loss +
+ * loss-grad + K affine-grad + sgd; K = 1), граф 11 узлов (узла «=» нет — ŷ
+ * живёт на ребре z→ŷ; y и станция «∂» ∂L/∂ŷ на графе — D-64 п.5; рамка «Лосс»
+ * со станциями «−»/«²» и коллапсом в L — план 4.1-10).
  *
  * Константы утверждены план-ревью 2026-11-20 (Task 1): датасет 10 примеров
  * x ∈ {−4…5}, y = 2x+10 без шума; стартовые веса w1 = [[1.0]], b1 = [5.0]
@@ -13,7 +14,7 @@
  * 9.9987)); предикат ✓ MSE-уроков |ŷ−y| ≤ 0.5 (пункт «ж»).
  */
 
-import { bB, dot, flow, gradB, inB, ten, wB } from './bindings'
+import { bB, dot, flow, gradB, inB, lossChain, ten, wB } from './bindings'
 import type { RenderEdge, RenderFrame, RenderNode, ScenarioModel, ScenarioOpMeta } from './types'
 
 /** Метаданные 6 операций walkthrough урока 1 (формулы/нарративы RU;
@@ -68,10 +69,10 @@ const LESSON1_OPS: readonly ScenarioOpMeta[] = [
 const L1_SYM = { z: 'z', h: 'ŷ', w: 'W', b: 'b' } as const
 
 /**
- * Узлы графа урока 1 (9; лосс вне графа — D-32, супрессия частичная — D-64
- * п.5; узла «=» нет — D-64 п.4: identity-шага в walk больше нет, ŷ читает
- * h = alias zPost): один вход x, веса W/b, операции «·»/«+»; backward-опа
- * лосс-градиента возвращена на граф — узел-метка y и станция «∂» (∂L/∂ŷ).
+ * Узлы графа урока 1 (11; узла «=» нет — D-64 п.4, ŷ читает h = alias zPost):
+ * один вход x, веса W/b, операции «·»/«+»; backward-опа лосс-градиента — узел-метка
+ * y и станция «∂» (∂L/∂ŷ, D-64 п.5); рамка «Лосс» (UAT 2026-12-03 №7/№10) —
+ * станции вычисления лосса «−» (ŷ−y) и «²» (L), «∂» сдвинута правее лосс-рамки.
  */
 const LESSON1_NODES: readonly RenderNode[] = [
   { id: 'x[0]', kind: 'value', role: 'const', label: 'x', col: 0, row: 3, value: inB(0), grad: inB(0), click: { drill: 'x[0]' } },
@@ -82,7 +83,9 @@ const LESSON1_NODES: readonly RenderNode[] = [
   { id: 'z', kind: 'value', role: 'computed', label: 'z', col: 4, row: 4, value: ten('zPost', 0, 0, 1), grad: ten('zPost', 0, 0) },
   { id: 'ŷ', kind: 'value', role: 'computed', label: 'ŷ', col: 6, row: 4, value: ten('h', 0, 0, 1), grad: ten('h', 0, 0), click: { drill: 'ŷ' } },
   { id: 'y', kind: 'value', role: 'const', label: 'y', col: 6, row: 6, value: { kind: 'target' }, click: { drill: 'y' } },
-  { id: 'op:mse-grad', kind: 'op', role: 'op', label: '∂', col: 7, row: 4, value: gradB('h', 0, 0, 3), click: { drill: '∂L/∂ŷ' } },
+  { id: 'op:loss-sub', kind: 'op', role: 'op', label: '−', col: 7, row: 5, value: lossChain(0, 2) },
+  { id: 'op:loss-sq', kind: 'op', role: 'op', label: '²', col: 8, row: 5, value: ten('L', 0, 0, 2) },
+  { id: 'op:mse-grad', kind: 'op', role: 'op', label: '∂', col: 9, row: 7, value: gradB('h', 0, 0, 3), click: { drill: '∂L/∂ŷ' } },
 ]
 
 const LESSON1_EDGES: readonly RenderEdge[] = [
@@ -92,19 +95,23 @@ const LESSON1_EDGES: readonly RenderEdge[] = [
   flow('b[0]', 'op:add'),
   flow('op:add', 'z'),
   flow('z', 'ŷ'),
+  flow('ŷ', 'op:loss-sub'),
+  flow('y', 'op:loss-sub'),
+  flow('op:loss-sub', 'op:loss-sq'),
   flow('ŷ', 'op:mse-grad'),
   flow('y', 'op:mse-grad'),
 ]
 
 /**
  * Группы шагов — только оп-станции + параметры update (D-64 п.3): value-узлы
- * (z, ŷ) из групп исключены; фазная семантика подсветки (forward — входящие
- * рёбра, backward — конус, update — без рёбер) — inventory.stepGroup.
+ * (z, ŷ) из групп исключены; лосс-шаг (№3) = станции вычисления лосса
+ * (UAT 2026-12-03 №7 — шаг предъявляется с forward-подсветкой «от ŷ/y до L»);
+ * фазную семантику рёбер строит inventory.stepGroup.
  */
 const LESSON1_STEP_GROUPS: readonly (readonly string[])[] = [
   ['op:matvec'],
   ['op:add'],
-  [], // loss-опа скрыта из ленты (D-64 п.5): шаг исполняется, подсветки нет
+  ['op:loss-sub', 'op:loss-sq'],
   ['op:mse-grad'],
   ['op:add', 'op:matvec'],
   ['W[0]', 'b[0]'],
@@ -112,8 +119,10 @@ const LESSON1_STEP_GROUPS: readonly (readonly string[])[] = [
 
 /**
  * Рамка-нейрон урока 1 (2.1-03, семантика ревью UAT 2026-11-17): охватывает
- * параметры (W, b) и операции взвешенной суммы («·», «+»); z, «=», ŷ —
- * последующие вычисления — вне рамки. Коллапс-блок несёт живое z.
+ * параметры (W, b) и операции взвешенной суммы («·», «+»); z, ŷ — последующие
+ * вычисления — вне рамки. Коллапс-блок несёт живое z. Рамка «Лосс» (UAT
+ * 2026-12-03 №10): станции вычисления лосса, коллапс в блок L с живым лоссом
+ * (output — слот L с гейтом лосс-шага); y — вне рамки, как x вне нейрона.
  */
 const LESSON1_FRAMES: readonly RenderFrame[] = [
   {
@@ -122,6 +131,14 @@ const LESSON1_FRAMES: readonly RenderFrame[] = [
     nodes: ['W[0]', 'b[0]', 'op:matvec', 'op:add'],
     output: ten('zPost', 0, 0, 1),
     drill: 'z',
+  },
+  {
+    id: 'loss',
+    title: 'Лосс',
+    nodes: ['op:loss-sub', 'op:loss-sq'],
+    output: ten('L', 0, 0, 2),
+    drill: 'L',
+    blockLabel: 'L',
   },
 ]
 

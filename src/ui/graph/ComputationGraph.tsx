@@ -14,10 +14,11 @@ import { useScenario } from '../scenario/ScenarioProvider'
 
 /**
  * Граф вычислений (01.2-06, правила владельца; 2.1-01/D-35): диаграмма =
- * буквальный граф движка — сеть без лосса (D-32) и без update-узла
- * (2.1-01: SGD-шаг живёт в панели операции и drill-down; на графе — только
- * узлы-значения и операции, рёбра «·» → «+» без промежуточных пересадок).
- * Узел-значение — закруглённый квадрат (константа — белая рамка,
+ * буквальный граф движка — сеть без update-узла (2.1-01: SGD-шаг живёт в
+ * панели операции и drill-down; на графе — только узлы-значения и операции,
+ * рёбра «·» → «+» без промежуточных пересадок); лосс — рамка-нейрон «Лосс»
+ * со станциями вычисления и коллапсом в блок L (план 4.1-10, UAT 2026-12-03
+ * №10). Узел-значение — закруглённый квадрат (константа — белая рамка,
  * параметр — зелёная --color-pos, вычисленное — нейтральная), узел-операция —
  * круг (операции по-элементно); текущее живое значение — НАД каждым узлом
  * на стабильной позиции (D-64 п.2/9: «н/д» — тот же слот, позиция не прыгает;
@@ -43,7 +44,7 @@ import { useScenario } from '../scenario/ScenarioProvider'
  * сбрасывается (семантика reload, D-59).
  */
 
-const OP_LABEL_RADIUS: Record<string, number> = { tanh: 17, σ: 15, '∂': 15 }
+const OP_LABEL_RADIUS: Record<string, number> = { tanh: 17, σ: 15, '∂': 15, ln: 15 }
 
 
 /** Индекс шага ленты — index записи (walked-опа спека; для групп шагов инвентаря). */
@@ -461,8 +462,9 @@ export function ComputationGraph({ record }: { record: StepRecord | null }) {
             >
               <rect x={f.cx - NODE_W / 2} y={f.cy - NODE_H / 2} width={NODE_W} height={NODE_H} rx={8} className="g-node-box" />
               {/* тот же слот-контракт, что у обычных квадратов: метка внутри,
-                  значение над блоком (D-64 п.2/9) */}
-              <SvgSubLabel text={f.id} x={f.cx} y={f.cy + 5} className="g-node-label" />
+                  значение над блоком (D-64 п.2/9); метка блока — blockLabel
+                  рамки («L» у рамки лосса — UAT 2026-12-03 №10), нет — id */}
+              <SvgSubLabel text={frame.blockLabel ?? f.id} x={f.cx} y={f.cy + 5} className="g-node-label" />
               <text x={f.cx} y={valueOverY({ kind: 'value', y: f.cy })} textAnchor="middle" data-testid="station-value" className="g-node-value">
                 {value === undefined ? 'н/д' : formatKey(value)}
               </text>

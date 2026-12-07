@@ -97,8 +97,9 @@ function inventoryGates(spec: ScenarioModel, label: string): void {
     for (const n of inv.nodes) {
       expect(n.id.startsWith('W1x') || n.id === 'Wx' || n.id === 'W2a1', `${label}: промежуточный ${n.id} удалён`).toBe(false)
     }
-    // прямое ребро существует для каждой пары «·» → своя «+»
-    const matvecIds = inv.nodes.filter((n) => n.label === '·').map((n) => n.id)
+    // прямое ребро существует для каждой пары «·» → своя «+» (станции лосс-цепи
+    // BCE — тоже «·», но питают «ln»: matvec-опрос — по id, не по глифу)
+    const matvecIds = inv.nodes.filter((n) => n.id.startsWith('op:matvec')).map((n) => n.id)
     expect(matvecIds.length, `${label}: есть matvec-опы`).toBeGreaterThan(0)
     for (const mv of matvecIds) {
       const hasDirect = inv.edges.some((e) => e.from === mv && inv.nodes.find((n) => n.id === e.to)?.label === '+')

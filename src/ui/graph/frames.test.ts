@@ -4,14 +4,15 @@ import { buildGraph, graphBounds, NODE_H, NODE_W } from './geometry'
 import { FRAME_OP_HALF, FRAME_PAD, frameGeometry, frameOfNode } from './frames'
 
 /**
- * Гейты рамок-нейронов (2.1-03, фикс 4; ревизия ревью UAT 2026-11-17):
- * рамка охватывает внутренние веса и вычисления нейрона — параметры (w, b)
- * и операции взвешенной суммы («·», «+») — и НЕ охватывает последующие
- * вычисления (z, a1, ŷ), активации (σ/tanh) и входы. Геометрия — чистая
- * функция структуры (детерминизм), каждый член существует и принадлежит
- * ровно одной рамке, коробка вмещает членов, не-члены вне коробок.
- * Носители — три урока библиотеки (план 04-06, D-54): уроки 1/2 — одна рамка,
- * спираль — семь (3 + 3 скрытых + выходной).
+ * Гейты рамок-нейронов (2.1-03, фикс 4; ревизия ревью UAT 2026-11-17; план
+ * 4.1-10 — UAT 2026-12-03 №10): рамка охватывает внутренние веса и вычисления
+ * нейрона — параметры (w, b) и операции взвешенной суммы («·», «+») — и НЕ
+ * охватывает последующие вычисления (z, a1, ŷ), активации (σ/tanh) и входы;
+ * рамка «Лосс» — станции вычисления лосса (lossChain-цепь), итог на слоте L.
+ * Геометрия — чистая функция структуры (детерминизм), каждый член существует
+ * и принадлежит ровно одной рамке, коробка вмещает членов, не-члены вне
+ * коробок. Носители — три урока библиотеки (план 04-06, D-54): уроки 1/2 —
+ * нейрон + «Лосс», спираль — семь нейронов + «Лосс».
  */
 const LESSONS: readonly (readonly [string, typeof LESSON1_SCENARIO])[] = [
   ['урок 1', LESSON1_SCENARIO],
@@ -19,11 +20,11 @@ const LESSONS: readonly (readonly [string, typeof LESSON1_SCENARIO])[] = [
   ['спираль', SPIRAL_SCENARIO],
 ]
 
-describe('frames: рамки-нейроны трёх уроков (уроки 1/2 — по одной, спираль — семь)', () => {
-  it('урок 1 и урок 2 — ровно 1 рамка «Нейрон 1»; спираль — ровно 7 (скрытые 1–6 + выходной 7)', () => {
-    expect(LESSON1_SCENARIO.render.frames.map((f) => f.title)).toEqual(['Нейрон 1'])
-    expect(LESSON2_SCENARIO.render.frames.map((f) => f.title)).toEqual(['Нейрон 1'])
-    expect(SPIRAL_SCENARIO.render.frames).toHaveLength(7)
+describe('frames: рамки трёх уроков (уроки 1/2 — нейрон + «Лосс»; спираль — 7 нейронов + «Лосс»)', () => {
+  it('урок 1 и урок 2 — рамки «Нейрон 1, Лосс»; спираль — 8 (нейроны 1–7 + «Лосс», UAT 2026-12-03 №10)', () => {
+    expect(LESSON1_SCENARIO.render.frames.map((f) => f.title)).toEqual(['Нейрон 1', 'Лосс'])
+    expect(LESSON2_SCENARIO.render.frames.map((f) => f.title)).toEqual(['Нейрон 1', 'Лосс'])
+    expect(SPIRAL_SCENARIO.render.frames).toHaveLength(8)
     expect(SPIRAL_SCENARIO.render.frames.map((f) => f.title)).toEqual([
       'Нейрон 1',
       'Нейрон 2',
@@ -32,6 +33,7 @@ describe('frames: рамки-нейроны трёх уроков (уроки 1/
       'Нейрон 5',
       'Нейрон 6',
       'Нейрон 7',
+      'Лосс',
     ])
   })
 
@@ -49,10 +51,11 @@ describe('frames: рамки-нейроны трёх уроков (уроки 1/
       }
     })
 
-    it(`${label}: члены — только внутренние веса и вычисления (w, b, «·», «+»); значения/активации/входы — не члены (ревью UAT)`, () => {
+    it(`${label}: члены — только внутренние веса и вычисления (w, b, «·», «+») и станции лосс-цепи; значения/активации/входы — не члены (ревью UAT; «Лосс» — план 4.1-10)`, () => {
       const members = new Set(spec.render.frames.flatMap((f) => f.nodes))
       for (const n of spec.render.nodes) {
-        const internal = n.role === 'param' || (n.kind === 'op' && (n.label === '·' || n.label === '+'))
+        const internal =
+          n.role === 'param' || (n.kind === 'op' && (n.label === '·' || n.label === '+' || n.id.startsWith('op:loss-')))
         if (internal) {
           expect(members.has(n.id), `${n.id} — внутренний вес/вычисление нейрона — член рамки`).toBe(true)
         } else {
@@ -133,14 +136,16 @@ describe('frames: рамки-нейроны трёх уроков (уроки 1/
     expect(NODE_W).toBe(NODE_H) // квадратные блоки (фикс 5)
   })
 
-  it('frameOfNode спирали: каждый нейрон — своя рамка (n1…n7), члены не пересекаются', () => {
+  it('frameOfNode спирали: каждый нейрон — своя рамка (n1…n7), лосс-станции — рамка loss; члены не пересекаются', () => {
     const owner = frameOfNode(SPIRAL_SCENARIO)
-    expect(owner.size, 'членов рамок — параметры + «·»/«+» всех нейронов').toBe(25 + 14)
+    expect(owner.size, 'членов рамок — параметры + «·»/«+» нейронов + станции BCE-цепи').toBe(25 + 14 + 6)
     expect(owner.get('W1[0]')).toBe('n1')
     expect(owner.get('op:add1[1]')).toBe('n2')
     expect(owner.get('W2[8]'), 'третий нейрон второго слоя').toBe('n6')
     expect(owner.get('op:matvec3'), 'выходной нейрон').toBe('n7')
     expect(owner.get('b3[0]')).toBe('n7')
+    expect(owner.get('op:loss-log'), 'рамка «Лосс» (UAT 2026-12-03 №10)').toBe('loss')
+    expect(owner.get('op:loss-neg')).toBe('loss')
     expect(owner.has('op:tanh1[0]'), 'активации вне рамок').toBe(false)
     expect(owner.has('a2[2]'), 'значения активаций вне рамок').toBe(false)
   })
