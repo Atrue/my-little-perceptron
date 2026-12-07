@@ -171,10 +171,19 @@ export class TrainingRun {
 
   /** Тихий прыжок «Следующий пример» (D-64 п.7): FF остатка сэмпла (веса и
    *  лосс-точки — как пошагово) + курсор на первую опу следующего примера,
-   *  ничего не предъявляя. На экране эпохи и на последнем сэмпле — no-op
-   *  (кнопка disable — план 05). */
+   *  ничего не предъявляя. Границы продолжают прогон (UAT 2026-12-03 №9):
+   *  на экране эпохи — мост к эпохе N+1 (тот же код, что advance), на
+   *  последнем сэмпле — следующий пример = первый пример эпохи N+1
+   *  (nextEpochStart: добивание сэмпла пакетно + ровно одна сводка). */
   nextSampleStart(): void {
-    if (this.screen === 'epoch-end' || this.sampleIndex + 1 >= this.sampleCount) return
+    if (this.screen === 'epoch-end') {
+      this.startNextEpoch()
+      return
+    }
+    if (this.sampleIndex + 1 >= this.sampleCount) {
+      this.nextEpochStart()
+      return
+    }
     while (!this.cursor.done) this.execOp(false)
     this.recording = true
     this.sampleIndex += 1
@@ -189,8 +198,14 @@ export class TrainingRun {
   /** Тихий прыжок «Следующая эпоха» (D-64 п.7): FF остатка сэмпла и всех
    *  оставшихся сэмплов (flushRestOfEpoch — тот же код, что runEpoch),
    *  сводка эпохи (finalizeEpoch — лосс-чарт непрерывен), затем тело
-   *  startNextEpoch(): экран walkthrough, эпоха N+1, пример 1, позиция 1. */
+   *  startNextEpoch(): экран walkthrough, эпоха N+1, пример 1, позиция 1.
+   *  На экране эпохи сводка уже закрыта (№9) — сразу старт следующей,
+   *  БЕЗ повторного finalize: повторный вызов задвоил бы запись истории. */
   nextEpochStart(): void {
+    if (this.screen === 'epoch-end') {
+      this.startNextEpoch()
+      return
+    }
     this.flushRestOfEpoch()
     this.finalizeEpoch()
     this.startNextEpoch()
