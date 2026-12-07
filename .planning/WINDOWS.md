@@ -1,10 +1,10 @@
 ---
 schema_version: 1
-open_count: 5
+open_count: 6
 waived_count: 1
 fixed_count: 7
-total_count: 13
-last_updated: 2026-12-03T19:05:06.150Z
+total_count: 14
+last_updated: 2026-12-07T08:56:13.917Z
 ---
 
 # Broken Windows Ledger
@@ -28,6 +28,7 @@ last_updated: 2026-12-03T19:05:06.150Z
 | 11 | 04 | lint-warning | src/ui/scenario/ScenarioProvider.tsx | 29 | Новый warning lint-а (04-08, a2de8cd): react(only-export-components) в src/ui/scenario/ScenarioProvider.tsx — хук useScenario и компонент-провайдер в одном файле (Fast refresh работает только для файлов с одними компонентами); baseline предупреждений 18 → 19. Следствие решения плана 04-08 (маркер SCENARIO-PROVIDER требует createContext и useMemo в этом файле; тот же warning стоит на файлах кита) | open |  | 2026-11-25T07:05:35.086Z |  |
 | 12 | 4.1 | deviation | src/ui/dataset/ExamplesPanel.tsx |  | 4.1-08 deviation 1: Card className joined the bottom track (file outside Task 1 files list, required by plan's own layout gates) — auto-fixed, committed 9376060 | open |  | 2026-12-03T19:05:06.012Z |  |
 | 13 | 4.1 | deviation | e2e/smoke.spec.ts |  | 4.1-08 deviations 2/3/5: negative grep gate scoped to scenario specs (plan pattern caught unrelated HintData.note), removal-doc comments rephrased under the gate, e2e -g paren escaping — auto-fixed, committed 2096489 | open |  | 2026-12-03T19:05:06.150Z |  |
+| 14 | 4.1 | deviation | e2e/smoke.spec.ts |  | 4.1-09 deviations: plan grep literals -g "4)" are invalid regex (unmatched paren — escaped \\); plan test numbers 4a/16 map to actual spec (4a merged into 4 in 4.1-07; footer asserts live in 15, frames are 16) — asserts applied where they live + new 42; pre-existing test-15 pin on test-2 module var (stepwiseLossAfter) fails under isolated -g "5\\)" — out of scope, full-suite gate green | open |  | 2026-12-07T08:56:13.917Z |  |
 
 ````json
 [
@@ -197,6 +198,19 @@ last_updated: 2026-12-03T19:05:06.150Z
     "status": "open",
     "reason": "",
     "recorded_at": "2026-12-03T19:05:06.150Z",
+    "resolved_at": null,
+    "milestone": "v1.3"
+  },
+  {
+    "id": 14,
+    "kind": "deviation",
+    "phase": "4.1",
+    "file": "e2e/smoke.spec.ts",
+    "line": null,
+    "description": "4.1-09 deviations: plan grep literals -g \"4)\" are invalid regex (unmatched paren — escaped \\); plan test numbers 4a/16 map to actual spec (4a merged into 4 in 4.1-07; footer asserts live in 15, frames are 16) — asserts applied where they live + new 42; pre-existing test-15 pin on test-2 module var (stepwiseLossAfter) fails under isolated -g \"5\\)\" — out of scope, full-suite gate green",
+    "status": "open",
+    "reason": "",
+    "recorded_at": "2026-12-07T08:56:13.917Z",
     "resolved_at": null,
     "milestone": "v1.3"
   }

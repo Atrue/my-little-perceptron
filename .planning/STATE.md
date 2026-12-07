@@ -4,16 +4,16 @@ milestone: v1.3
 current_phase: "04.1"
 current_phase_name: Правки UX walkthrough (INSERTED 2026-11-25, D-64)
 status: executing
-stopped_at: Completed 4.1-08-PLAN.md
-last_updated: "2026-12-03T19:03:44.550Z"
+stopped_at: Completed 4.1-09-PLAN.md
+last_updated: "2026-12-07T08:57:45.097Z"
 last_activity: 2026-12-03
 last_activity_desc: Phase 04.1 execution started
-state_head: 20964891f19cb1f0ab680bbaa305d51216f39a5e
+state_head: e68acea6c23f949e7a1e71f137f853dcb31ba9d2
 progress:
   total_phases: 8
   completed_phases: 7
   total_plans: 56
-  completed_plans: 52
+  completed_plans: 53
 ---
 
 # Project State
@@ -28,7 +28,7 @@ See: .planning/PROJECT.md (updated 2026-11-25)
 ## Current Position
 
 Phase: 04.1 (Правки UX walkthrough (INSERTED 2026-11-25, D-64)) — EXECUTING
-Plan: 9 of 12
+Plan: 10 of 12
 Status: Ready to execute
 Last activity: 2026-12-03 — Phase 04.1 execution started
 
@@ -103,6 +103,7 @@ Progress: [███████▌--] 87% (7/8 фаз v1.3+4.1)
 | Phase 04.1 P06 | 18 min | 3 tasks | 4 files |
 | Phase 04.1 P07 | 20 min | 4 tasks | 8 files |
 | Phase 04.1 P08 | 12 min | 3 tasks | 10 files |
+| Phase 04.1 P09 | 14 min | 3 tasks | 7 files |
 
 ## Accumulated Context
 
@@ -229,6 +230,9 @@ Recent decisions affecting current work:
 - [Phase 04.1]: Каркас main — плоская сетка xl 12×2 (minmax(0,1fr) auto): граф и панель выровнены общим grid-треком, ряд-обёртка history-zone удалена с testid, три карточки — прямые ячейки на всю ширину (4.1-08, замечания UAT 2026-12-03 №2/№3)
 - [Phase 04.1]: Глиф карточки «График» — scatter_plot по playwright-пробе measure: scatter_chart — лиатуры нет в загруженном Material Symbols (260px текстовый фолбэк), рендерящиеся глифы 20px; выбор зафиксирован в комментарии App.tsx (4.1-08, замечание №1)
 - [Phase 04.1]: datasetMeta сужен до target (поле описания удалено по замечанию UAT 2026-12-03 №4, конвенция D-38: последний потребитель — aria scatter — переведён на константную RU-строку); спеки трёх уроков без поля note (4.1-08)
+- [Phase 04.1]: 4.1-09: «Шаг» — единственный primary на всех экранах (на экране эпохи advance — мост к startNextEpoch, №9); «Следующая эпоха» всегда quiet, «Следующий пример» никогда не disabled — единая композиция футера обеих сцен — Сцены различаются действиями (вариант/состав стабильны); границы прогона делегируют существующим фазам без новых пакетных циклов; дубль-finalize закрыт guard-веткой и юнит-гейтом «ровно одна сводка»
+- [Phase 04.1]: 4.1-09: клавиши контролов N/E/R/L (+Space) — одна карта действий с кликами; ранний return при ctrl/meta/alt — браузерные шорткаты не перехватываются (T-4.1-03); подпись клавиши — второй строкой (лейбл + Kbd) в футере 48px — Латинские мнемоники — дискреция планировщика (gap_notes), не пересекаются с UX-02 (тесты 8–11 без правок) и шорткатами ОС/браузера; e2e-42 закрепляет нажатия и модификатор-guard
+- [Phase 04.1]: 4.1-09: фазный бейдж переехал из шапки в футер рядом с «Шагом» (№5) — PHASE_LABEL/PHASE_COLOR_VAR телом в FooterControls, testid phase-badge сохранён, шапка = h1 + LessonMenu — Срез фазы — примитив-строка (R4), футер вне keyed-поддерева (useScenario не нужен); перенос зоны телом — прецедент клавиатурного хендлера плана 05
 
 ### Pending Todos
 
@@ -259,6 +263,6 @@ Recent decisions affecting current work:
 
 ## Session Continuity
 
-Last session: 2026-12-03T19:03:25.837Z
-Stopped at: Completed 4.1-08-PLAN.md
+Last session: 2026-12-07T08:57:44.225Z
+Stopped at: Completed 4.1-09-PLAN.md
 Resume file: None
