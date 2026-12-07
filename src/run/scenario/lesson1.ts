@@ -1,11 +1,13 @@
 /**
  * Урок 1 «Прямая: y = 2x + 10» (D-51/D-53, фаза 4; 4.1 — D-64 п.4/5, план
- * 4.1-10 — UAT 2026-12-03 №7/№10): линейная регрессия 1-1-1 — matvec + add
- * (без активации, identity не порождает шагов walk) и MSE. Данные одного
- * субъекта: 6 оп walkthrough (walk 3K+3 при identity: 2K forward + loss +
- * loss-grad + K affine-grad + sgd; K = 1), граф 11 узлов (узла «=» нет — ŷ
- * живёт на ребре z→ŷ; y и станция «∂» ∂L/∂ŷ на графе — D-64 п.5; рамка «Лосс»
- * со станциями «−»/«²» и коллапсом в L — план 4.1-10).
+ * 4.1-10 — UAT 2026-12-03 №7/№10, план 4.1-11 — UAT 2026-12-03 №8): линейная
+ * регрессия 1-1-1 — matvec + add (без активации, identity не порождает шагов
+ * walk) и MSE. Данные одного субъекта: 7 оп walkthrough (walk 4K+3 при
+ * identity: 2K forward + loss + loss-grad + K×(add-grad, matvec-grad) + sgd;
+ * K = 1 — backward-опа слоя расщеплена на биас-шаг и вес-шаг, UAT №8), граф
+ * 11 узлов (узла «=» нет — ŷ живёт на ребре z→ŷ; y и станция «∂» ∂L/∂ŷ на
+ * графе — D-64 п.5; рамка «Лосс» со станциями «−»/«²» и коллапсом в L —
+ * план 4.1-10).
  *
  * Константы утверждены план-ревью 2026-11-20 (Task 1): датасет 10 примеров
  * x ∈ {−4…5}, y = 2x+10 без шума; стартовые веса w1 = [[1.0]], b1 = [5.0]
@@ -17,9 +19,10 @@
 import { bB, dot, flow, gradB, inB, lossChain, ten, wB } from './bindings'
 import type { RenderEdge, RenderFrame, RenderNode, ScenarioModel, ScenarioOpMeta } from './types'
 
-/** Метаданные 6 операций walkthrough урока 1 (формулы/нарративы RU;
+/** Метаданные 7 операций walkthrough урока 1 (формулы/нарративы RU;
  *  identity/identity-grad удалены из walk — D-64 п.4; лосс-шаг — полноценный
- *  шаг ленты «до L», UAT 2026-12-03 №7 — план 4.1-10). */
+ *  шаг ленты «до L», UAT 2026-12-03 №7 — план 4.1-10; backward-опа слоя —
+ *  два шага: add-grad (биас) → matvec-grad (вес/вход), UAT 2026-12-03 №8). */
 const LESSON1_OPS: readonly ScenarioOpMeta[] = [
   {
     op: 'matvec',
@@ -50,11 +53,18 @@ const LESSON1_OPS: readonly ScenarioOpMeta[] = [
     narrative: 'Старт backward-pass: насколько нужно сдвинуть ŷ, чтобы L уменьшился. Это производная квадрата ошибки по прогнозу.',
   },
   {
-    op: 'affine-grad',
+    op: 'add-grad',
     layer: 1,
     phase: 'backward',
-    formula: '∂L/∂W = ∂L/∂z · x,  ∂L/∂b = ∂L/∂z,  ∂L/∂x = W·∂L/∂z',
-    narrative: 'Градиенты нейрона: градиент веса = восходящий градиент × вход этой связи. ∂L/∂x дальше не распространяется: x — вход, старт цепного правила.',
+    formula: '∂L/∂b = ∂L/∂z',
+    narrative: 'Первый шаг градиентов нейрона: восходящий градиент ∂L/∂z дошёл до суммы z. Биасу он достаётся без изменений: сдвиг b на единицу сдвигает z на ту же единицу.',
+  },
+  {
+    op: 'matvec-grad',
+    layer: 1,
+    phase: 'backward',
+    formula: '∂L/∂W = ∂L/∂z · x,  ∂L/∂x = W·∂L/∂z',
+    narrative: 'Второй шаг градиентов нейрона: градиент веса = восходящий градиент × вход этой связи. ∂L/∂x дальше не распространяется: x — вход, старт цепного правила.',
   },
   {
     op: 'sgd',
@@ -105,6 +115,7 @@ const LESSON1_EDGES: readonly RenderEdge[] = [
  * Группы шагов — только оп-станции + параметры update (D-64 п.3): value-узлы
  * (z, ŷ) из групп исключены; лосс-шаг (№3) = станции вычисления лосса
  * (UAT 2026-12-03 №7 — шаг предъявляется с forward-подсветкой «от ŷ/y до L»);
+ * backward-опы — одностанционные группы (№8: биас-шаг «+», вес-шаг «·»);
  * фазную семантику рёбер строит inventory.stepGroup.
  */
 const LESSON1_STEP_GROUPS: readonly (readonly string[])[] = [
@@ -112,7 +123,8 @@ const LESSON1_STEP_GROUPS: readonly (readonly string[])[] = [
   ['op:add'],
   ['op:loss-sub', 'op:loss-sq'],
   ['op:mse-grad'],
-  ['op:add', 'op:matvec'],
+  ['op:add'],
+  ['op:matvec'],
   ['W[0]', 'b[0]'],
 ]
 

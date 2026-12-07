@@ -103,9 +103,14 @@ export class SampleCursor {
       case 'activate-grad':
         t.h[w.layer]!.runBackward()
         break
-      case 'affine-grad':
-        // add: градиенты биаса и pre-bias-суммы; затем matvec: веса и вход слоя
+      case 'add-grad':
+        // backward суммы слоя (первый шаг пары, UAT 2026-12-03 №8): градиенты
+        // биаса и pre-bias-суммы
         t.zPost[w.layer]!.runBackward()
+        break
+      case 'matvec-grad':
+        // backward матвека слоя (второй шаг пары): веса и вход слоя — тот же
+        // порядок вызовов, что у прежней общей backward-опы (zPost → zPre)
         t.zPre[w.layer]!.runBackward()
         break
       case 'sgd': {

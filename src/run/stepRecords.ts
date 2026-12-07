@@ -4,7 +4,8 @@
  * без сценарного switch. Входы/выходы/градиенты копируются из живых тензоров
  * в момент записи (заморозка чисел — поздний opt.step() не испортит историю,
  * R1 §2.2). Provenance-строки RU — константы модуля: на них завязаны
- * etalon-тест и UI.
+ * etalon-тест и UI. Backward-опа слоя — два walked-шага (UAT 2026-12-03 №8):
+ * add-grad (биас + восходящий градиент) и matvec-grad (вес + вход).
  */
 
 import { gradIo, tensorIo, type Phase, type SampleCursor, type StepRecord, type Tensor, type TensorIo, type WalkOp } from '../tensor'
@@ -43,10 +44,10 @@ function activationStepOf(cursor: SampleCursor, k: number): number {
 }
 
 /** Шаг — источник ∂L/∂z слоя k: activate-grad слоя; у identity-проходного
- *  градиент пришёл от loss-grad (выходной слой) или affine-grad следующего. */
+ *  градиент пришёл от loss-grad (выходной слой) или matvec-grad следующего. */
 function dzStepOf(cursor: SampleCursor, k: number, K: number): number {
   if (cursor.model.layers[k]!.activation !== 'identity') return stepIndexOf(cursor.walk, 'activate-grad', k)
-  return k === K - 1 ? stepIndexOf(cursor.walk, 'loss-grad') : stepIndexOf(cursor.walk, 'affine-grad', k + 1)
+  return k === K - 1 ? stepIndexOf(cursor.walk, 'loss-grad') : stepIndexOf(cursor.walk, 'matvec-grad', k + 1)
 }
 
 function scalarIo(sym: string, values: readonly number[], provenance?: string): TensorIo {
@@ -103,7 +104,7 @@ export function buildStepRecord(cursor: SampleCursor, opIndex: number, spec: Sce
   }
   // provenance-индексы — lookup по cursor.walk (форма walk зависит от
   // активаций, D-64 п.4): matvec/add/activate шаги, loss-grad и пары
-  // affine-grad от выхода ко входу
+  // add-grad/matvec-grad от выхода ко входу (UAT 2026-12-03 №8)
   switch (w.kind) {
     case 'matvec': {
       const k = w.layer
@@ -166,7 +167,7 @@ export function buildStepRecord(cursor: SampleCursor, opIndex: number, spec: Sce
       const upFrom =
         k === K - 1
           ? stepIndexOf(cursor.walk, 'loss-grad')
-          : stepIndexOf(cursor.walk, 'affine-grad', k + 1)
+          : stepIndexOf(cursor.walk, 'matvec-grad', k + 1)
       return {
         ...base,
         inputs: [scalarIo(`∂L/∂${L[k]!.h}`, gradVec(t.h[k]!), stepProv(upFrom, spec))],
@@ -175,7 +176,22 @@ export function buildStepRecord(cursor: SampleCursor, opIndex: number, spec: Sce
         changed: [dAscii(L[k]!.z)],
       }
     }
-    case 'affine-grad': {
+    case 'add-grad': {
+      // биас-часть расщеплённой backward-опы слоя (UAT 2026-12-03 №8):
+      // восходящий градиент ∂L/∂z — вход, ∂L/∂b — выход
+      const k = w.layer
+      const db = gradVec(m.biases[k]!)
+      return {
+        ...base,
+        inputs: [scalarIo(`∂L/∂${L[k]!.z}`, gradVec(t.zPost[k]!), stepProv(dzStepOf(cursor, k, K), spec))],
+        outputs: scalarIo(`∂L/∂${L[k]!.b}`, db),
+        grads: { [`∂L/∂${L[k]!.b}`]: db },
+        changed: [dAscii(L[k]!.b)],
+      }
+    }
+    case 'matvec-grad': {
+      // вес/вход-часть расщеплённой backward-опы слоя (UAT 2026-12-03 №8):
+      // как прежний общий case минус биас (∂L/∂b — выход add-grad)
       const k = w.layer
       const layer = m.layers[k]!
       const dW = gradIo(`∂L/∂${L[k]!.w}`, m.weights[k]!)
@@ -188,10 +204,9 @@ export function buildStepRecord(cursor: SampleCursor, opIndex: number, spec: Sce
         outputs: { sym: `∂L/∂${L[k]!.w}`, shape: [layer.units, layer.inputs], values: dW },
         grads: {
           [`∂L/∂${L[k]!.w}`]: dW,
-          [`∂L/∂${L[k]!.b}`]: gradVec(m.biases[k]!),
           [`∂L/∂${inputSym}`]: gradVec(k === 0 ? cursor.x : t.h[k - 1]!),
         },
-        changed: [dAscii(L[k]!.w), dAscii(L[k]!.b), dAscii(inputSym)],
+        changed: [dAscii(L[k]!.w), dAscii(inputSym)],
       }
     }
     case 'sgd': {
@@ -202,7 +217,7 @@ export function buildStepRecord(cursor: SampleCursor, opIndex: number, spec: Sce
         ...base,
         inputs: [
           scalarIo(ref, [before], PROV_WEIGHT),
-          scalarIo(`∂L/∂${ref}`, [wOut.grad![0]!], stepProv(stepIndexOf(cursor.walk, 'affine-grad', K - 1), spec)),
+          scalarIo(`∂L/∂${ref}`, [wOut.grad![0]!], stepProv(stepIndexOf(cursor.walk, 'matvec-grad', K - 1), spec)),
           scalarIo('η', [cursor.lr], PROV_LR),
         ],
         outputs: scalarIo(ref, [before, wOut.data[0]!]),

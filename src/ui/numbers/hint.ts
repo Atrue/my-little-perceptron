@@ -126,10 +126,16 @@ function outputFormula(record: StepRecord, flatIndex: number): string | null {
       const o = need(`∂L/∂${L[k]!.h as string}`)
       return o === null ? null : passThrough(record, flatIndex, formulaOf({ kind: 'identity-grad', gOut: o[0]!, index: flatIndex }))
     }
-    case 'matvec-grad':
-    case 'affine-grad': {
+    case 'add-grad': {
+      // ∂L/∂b = ∂L/∂z — биас-часть backward-опы слоя (UAT 2026-12-03 №8):
+      // раскрытие-лист expander'а add-grad называет восходящий градиент,
+      // подстановка через passThrough (∂L/∂b[0] = ∂L/∂z[0] = −2)
+      const o = need(`∂L/∂${L[k]!.z as string}`)
+      return o === null ? null : passThrough(record, flatIndex, formulaOf({ kind: 'add-grad', gOut: o[0]!, index: flatIndex }))
+    }
+    case 'matvec-grad': {
       // выход ∂L/∂W [units, inputs]: плоский индекс → row/col по форме слоя
-      // (matvec-grad — имя опа спирали, affine-grad — линейных уроков)
+      // (вес/вход-часть backward-опы слоя, UAT 2026-12-03 №8)
       const o = need(`∂L/∂${L[k]!.z as string}`, inputSym(k))
       if (o === null) return null
       const inputs = record.outputs.shape[1] ?? 1
