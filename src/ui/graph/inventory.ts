@@ -8,20 +8,14 @@
  * граф оставался старого урока, а шаг за пределами старого урока ронял
  * приложение (WINDOWS #7).
  *
- * Фазные группы шага (D-64 п.3, план 4.1-03; план 4.1-10 — решение по
- * замечанию №7 UAT 2026-12-03; план 4.1-11 — однохопное правило по
- * замечанию №8 UAT 2026-12-03) — подсветка шага совпадает с исполняемой
- * операцией: forward и loss — ВХОДЯЩИЕ рёбра оп-станций группы (операнды →
- * оп; лосс-шаг — поток «от ŷ/y вперёд до L» по станциям рамки «Лосс»);
- * backward — ВСЕ рёбра, касающиеся станций группы: оп-станция шага + рёбра
- * одного хопа до соседних узлов (входящие + исходящие) — без рекурсивного
- * конуса и без цепи результата, как forward: значение от операции — только
- * до соседних нод; update — рёбер НЕТ (подсветка параметров без анимации).
- * Фаза — spec.ops[i].phase (i = индекс группы).
+ * Группы шага — из модели-цепочки spec.render.steps (re-ревью 2026-12-15,
+ * блок 1): подсветка ЯВНА в спеке — anchor-гало; update дополнительно
+ * подсвечивает reveals (параметры); остальные фазы — только якорь («один
+ * сдвиг за раз»: значения reveals появляются гейтами биндингов, но не
+ * подсвечиваются). Рёбра шага — явный список спека.
  */
 
-import type { ScenarioModel } from '../../run/scenario'
-import type { Phase } from '../../tensor'
+import type { ScenarioModel, ScenarioStepMeta } from '../../run/scenario'
 import { buildGraph, type GraphEdge, type GraphNode } from './geometry'
 
 export interface NodeGroup {
@@ -50,40 +44,16 @@ export function buildInventory(spec: ScenarioModel): GraphInventory {
     to: e.to,
   }))
   const byId = new Map(nodes.map((n) => [n.id, n]))
-  const incoming = new Map<string, GraphEdge[]>()
-  const outgoing = new Map<string, GraphEdge[]>()
-  for (const e of edges) {
-    const toList = incoming.get(e.to) ?? []
-    const fromList = outgoing.get(e.from) ?? []
-    toList.push(e)
-    fromList.push(e)
-    incoming.set(e.to, toList)
-    outgoing.set(e.from, fromList)
-  }
-  // Шаг ленты — подсветка = исполняемая операция (D-64 п.3; лосс-шаг —
-  // UAT 2026-12-03 №7: forward-правило рёбер, поток «от ŷ/y до L»);
-  // backward — однохопное правило (UAT 2026-12-03 №8): рёбра станции +
-  // один хоп до соседних узлов; update — без рёбер (подсветка параметров).
-  const stepGroup = (nodeIds: readonly string[], phase: Phase): NodeGroup => {
-    const set = new Set(nodeIds)
-    let groupEdges: string[] = []
-    if (phase === 'forward' || phase === 'loss') {
-      groupEdges = nodeIds.flatMap((id) => (incoming.get(id) ?? []).map((e) => e.id))
-    } else if (phase === 'backward') {
-      groupEdges = [
-        ...new Set(
-          nodeIds.flatMap((id) => [...(incoming.get(id) ?? []), ...(outgoing.get(id) ?? [])].map((e) => e.id)),
-        ),
-      ]
-    }
-    return { nodes: set, edges: new Set(groupEdges) }
-  }
+  const stepGroup = (step: ScenarioStepMeta): NodeGroup => ({
+    nodes: new Set([step.anchor, ...step.lit]),
+    edges: new Set(step.edges.map((e) => `${e.from}->${e.to}`)),
+  })
   return {
     nodes,
     nodeById: byId,
     view: graph.view,
     edges,
-    stepGroups: spec.render.stepGroups.map((ids, i) => stepGroup(ids, spec.ops[i]?.phase ?? 'forward')),
+    stepGroups: spec.render.steps.map(stepGroup),
   }
 }
 

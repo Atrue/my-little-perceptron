@@ -20,8 +20,8 @@
  * а эмпирика D-52): loss ≤ 0.19 и acc ≥ 95% в окне 50–150 эпох.
  */
 
-import { bB, dot, flow, gradB, inB, lossChain, ten, wB } from './bindings'
-import type { RenderEdge, RenderFrame, RenderNode, ScenarioModel, ScenarioOpMeta } from './types'
+import { bB, dot, flow, gradB, inB, ten, wB } from './bindings'
+import type { RenderEdge, RenderFrame, RenderNode, ScenarioModel, ScenarioOpMeta, ScenarioStepMeta, StepPhase } from './types'
 
 /**
  * Seed-генератор mulberry32 (стандартная реализация, ~10 строк): data-fixture,
@@ -419,19 +419,13 @@ const SPIRAL_NODES: readonly RenderNode[] = [
   { id: 'b3[0]', kind: 'value', role: 'param', label: 'b3[0]', col: 14, row: 7, value: bB(2, 0), grad: bB(2, 0, 12), click: { drill: 'b3[0]' } },
   { id: 'op:add3', kind: 'op', role: 'op', label: '+', col: 15, row: 5, value: ten('zPost', 2, 0, 7), grad: ten('zPost', 2, 0, 11) },
   { id: 'z3', kind: 'value', role: 'computed', label: 'z3', col: 16, row: 5, value: ten('zPost', 2, 0, 7), grad: ten('zPost', 2, 0, 11) },
-  { id: 'op:sigmoid', kind: 'op', role: 'op', label: 'σ', col: 17, row: 5, value: ten('h', 2, 0, 8), grad: ten('h', 2, 0, 10) },
+  { id: 'op:sigmoid', kind: 'op', role: 'op', label: 'σ', col: 17, row: 5, value: ten('h', 2, 0, 8), grad: ten('h', 2, 0, 9) },
   { id: 'ŷ', kind: 'value', role: 'computed', label: 'ŷ', col: 18, row: 5, value: ten('h', 2, 0, 8), grad: ten('h', 2, 0, 10), click: { drill: 'ŷ' } },
   { id: 'y', kind: 'value', role: 'const', label: 'y', col: 18, row: 7, value: { kind: 'target' }, click: { drill: 'y' } },
-  // рамка «Лосс» (UAT 2026-12-03 №10): шесть станций BCE-цепи в порядке
-  // expander-списка ln/·/ln/·/+/− (lossChain 0..4, шаг лосс-опы 9) + итог на
-  // слоте L; станция «∂» сдвинута правее лосс-рамки (col 25)
-  { id: 'op:loss-log', kind: 'op', role: 'op', label: 'ln', col: 19, row: 5, value: lossChain(0, 9) },
-  { id: 'op:loss-mul1', kind: 'op', role: 'op', label: '·', col: 20, row: 5, value: lossChain(1, 9) },
-  { id: 'op:loss-log2', kind: 'op', role: 'op', label: 'ln', col: 21, row: 5, value: lossChain(2, 9) },
-  { id: 'op:loss-mul2', kind: 'op', role: 'op', label: '·', col: 22, row: 5, value: lossChain(3, 9) },
-  { id: 'op:loss-add', kind: 'op', role: 'op', label: '+', col: 23, row: 5, value: lossChain(4, 9) },
-  { id: 'op:loss-neg', kind: 'op', role: 'op', label: '−', col: 24, row: 5, value: ten('L', 2, 0, 9) },
-  { id: 'op:bce-grad', kind: 'op', role: 'op', label: '∂', col: 25, row: 7, value: gradB('h', 2, 0, 10), click: { drill: '∂L/∂ŷ' } },
+  // станция «∂» (∂L/∂ŷ, D-64 п.5) — единственный потребитель ŷ/y после
+  // удаления рамки «Лосс» (re-ревью 2026-12-15); гейты — презентационные
+  // шаги: значение «∂» на шаге 9 (клик «∂», лосс молча), приход на ŷ — 10
+  { id: 'op:bce-grad', kind: 'op', role: 'op', label: '∂', col: 20, row: 7, value: gradB('h', 2, 0, 9), click: { drill: '∂L/∂ŷ' } },
 ]
 
 /** Рёбра спирали: операнд → операция → операция (без пересадок, 2.1-01). */
@@ -467,55 +461,81 @@ const SPIRAL_EDGES: readonly RenderEdge[] = [
   flow('op:add3', 'z3'),
   flow('z3', 'op:sigmoid'),
   flow('op:sigmoid', 'ŷ'),
-  flow('ŷ', 'op:loss-log'),
-  flow('y', 'op:loss-log'),
-  flow('op:loss-log', 'op:loss-mul1'),
-  flow('op:loss-mul1', 'op:loss-log2'),
-  flow('op:loss-log2', 'op:loss-mul2'),
-  flow('op:loss-mul2', 'op:loss-add'),
-  flow('op:loss-add', 'op:loss-neg'),
   flow('ŷ', 'op:bce-grad'),
   flow('y', 'op:bce-grad'),
 ]
 
 /**
- * Группы узлов 21 шага ленты — только оп-станции + параметры update
- * (D-64 п.3): value-узлы (z/a/z1…) из групп исключены; backward-опы —
- * одностанционные группы (№8: биас-шаг «+» и вес-шаг «·» per слой);
- * фазную семантику подсветки — inventory.stepGroup. Лосс-шаг bce (№10) =
- * станции BCE-цепи (UAT 2026-12-03 №7/№10 — подсветка «от ŷ/y вперёд до L»);
- * bce-grad — станция «∂».
+ * Цепочка шагов сэмпла — «вызов в описании модели» (ревью владельца
+ * 2026-12-15, блок 1): 21 клик. Forward 9 (слои 2-(3-3)-1; станции слоя
+ * подсвечиваются вместе — одна матричная опа); клик «∂» (s10) исполняет
+ * лосс молча (ops[9,10]) — значение L живёт в графике «Лосс»; hop (s11)
+ * доставляет ∂L/∂ŷ на ŷ; backward 9 (однохопные группы, UAT №8); update.
+ * Рёбра шага выводятся из топологии по фазе (forward — входящие станции,
+ * backward — касающиеся; hop и update — явные), гейты биндингов —
+ * презентационные индексы (приход на ŷ — шаг 10).
  */
-const SPIRAL_STEP_GROUPS: readonly (readonly string[])[] = [
-  ['op:matvec1[0]', 'op:matvec1[1]', 'op:matvec1[2]'],
-  ['op:add1[0]', 'op:add1[1]', 'op:add1[2]'],
-  ['op:tanh1[0]', 'op:tanh1[1]', 'op:tanh1[2]'],
-  ['op:matvec2[0]', 'op:matvec2[1]', 'op:matvec2[2]'],
-  ['op:add2[0]', 'op:add2[1]', 'op:add2[2]'],
-  ['op:tanh2[0]', 'op:tanh2[1]', 'op:tanh2[2]'],
-  ['op:matvec3'],
-  ['op:add3'],
-  ['op:sigmoid'],
-  ['op:loss-log', 'op:loss-mul1', 'op:loss-log2', 'op:loss-mul2', 'op:loss-add', 'op:loss-neg'],
-  ['op:bce-grad'],
-  ['op:sigmoid'],
-  ['op:add3'],
-  ['op:matvec3'],
-  ['op:tanh2[0]', 'op:tanh2[1]', 'op:tanh2[2]'],
-  ['op:add2[0]', 'op:add2[1]', 'op:add2[2]'],
-  ['op:matvec2[0]', 'op:matvec2[1]', 'op:matvec2[2]'],
-  ['op:tanh1[0]', 'op:tanh1[1]', 'op:tanh1[2]'],
-  ['op:add1[0]', 'op:add1[1]', 'op:add1[2]'],
-  ['op:matvec1[0]', 'op:matvec1[1]', 'op:matvec1[2]'],
-  [...ALL_PARAMS],
+type StepDef = {
+  readonly ops: readonly number[]
+  readonly phase: StepPhase
+  readonly nodes: readonly string[]
+  /** Явные рёбра (hop/update); нет — вывод по фазе из SPIRAL_EDGES. */
+  readonly edges?: readonly RenderEdge[]
+  /** Оп-источник формулы/нарратива (hop: bce-grad); нет — последняя опа. */
+  readonly sourceOp?: number
+}
+
+const edgesInto = (ids: readonly string[]): RenderEdge[] => SPIRAL_EDGES.filter((e) => ids.includes(e.to))
+const edgesTouching = (ids: readonly string[]): RenderEdge[] =>
+  SPIRAL_EDGES.filter((e) => ids.includes(e.to) || ids.includes(e.from))
+
+const SPIRAL_STEP_TABLE: readonly StepDef[] = [
+  { ops: [0], phase: 'forward', nodes: ['op:matvec1[0]', 'op:matvec1[1]', 'op:matvec1[2]'] },
+  { ops: [1], phase: 'forward', nodes: ['op:add1[0]', 'op:add1[1]', 'op:add1[2]'] },
+  { ops: [2], phase: 'forward', nodes: ['op:tanh1[0]', 'op:tanh1[1]', 'op:tanh1[2]'] },
+  { ops: [3], phase: 'forward', nodes: ['op:matvec2[0]', 'op:matvec2[1]', 'op:matvec2[2]'] },
+  { ops: [4], phase: 'forward', nodes: ['op:add2[0]', 'op:add2[1]', 'op:add2[2]'] },
+  { ops: [5], phase: 'forward', nodes: ['op:tanh2[0]', 'op:tanh2[1]', 'op:tanh2[2]'] },
+  { ops: [6], phase: 'forward', nodes: ['op:matvec3'] },
+  { ops: [7], phase: 'forward', nodes: ['op:add3'] },
+  { ops: [8], phase: 'forward', nodes: ['op:sigmoid'] },
+  { ops: [9, 10], phase: 'backward', nodes: ['op:bce-grad'] },
+  { ops: [], phase: 'backward', nodes: ['ŷ'], edges: [flow('ŷ', 'op:bce-grad')], sourceOp: 10 },
+  { ops: [11], phase: 'backward', nodes: ['op:sigmoid'] },
+  { ops: [12], phase: 'backward', nodes: ['op:add3'] },
+  { ops: [13], phase: 'backward', nodes: ['op:matvec3'] },
+  { ops: [14], phase: 'backward', nodes: ['op:tanh2[0]', 'op:tanh2[1]', 'op:tanh2[2]'] },
+  { ops: [15], phase: 'backward', nodes: ['op:add2[0]', 'op:add2[1]', 'op:add2[2]'] },
+  { ops: [16], phase: 'backward', nodes: ['op:matvec2[0]', 'op:matvec2[1]', 'op:matvec2[2]'] },
+  { ops: [17], phase: 'backward', nodes: ['op:tanh1[0]', 'op:tanh1[1]', 'op:tanh1[2]'] },
+  { ops: [18], phase: 'backward', nodes: ['op:add1[0]', 'op:add1[1]', 'op:add1[2]'] },
+  { ops: [19], phase: 'backward', nodes: ['op:matvec1[0]', 'op:matvec1[1]', 'op:matvec1[2]'] },
+  { ops: [20], phase: 'update', nodes: [...ALL_PARAMS], edges: [] },
 ]
+
+const SPIRAL_STEPS: readonly ScenarioStepMeta[] = SPIRAL_STEP_TABLE.map((d, i): ScenarioStepMeta => {
+  const source = d.sourceOp ?? d.ops[d.ops.length - 1]!
+  const derived =
+    d.edges ??
+    (d.phase === 'forward' ? edgesInto(d.nodes) : d.phase === 'backward' ? edgesTouching(d.nodes) : [])
+  return {
+    id: `s${String(i + 1)}`,
+    ops: d.ops,
+    phase: d.phase,
+    anchor: d.nodes[0]!,
+    lit: d.nodes.slice(1),
+    edges: derived,
+    formula: SPIRAL_OPS[source]!.formula,
+    narrative: SPIRAL_OPS[source]!.narrative,
+  }
+})
 
 /**
  * Рамки-нейроны спирали (2.1-03, семантика ревью UAT 2026-11-17): 3 + 3
  * скрытых + выходной; члены — внутренние веса и вычисления нейрона
  * (параметры W/b + «·»/«+»); z/a, tanh, z3/σ/ŷ — последующие вычисления —
- * вне рамок. Коллапс-блок несёт живое z своего нейрона. Восьмая рамка —
- * «Лосс» (UAT 2026-12-03 №10): станции BCE-цепи, коллапс в блок L.
+ * вне рамок. Коллапс-блок несёт живое z своего нейрона. (Рамка «Лосс»
+ * удалена — re-ревью 2026-12-15, лосс не отображается на графе.)
  */
 const SPIRAL_FRAMES: readonly RenderFrame[] = [
   ...BASE_ROWS.map((_, j): RenderFrame => ({
@@ -538,14 +558,6 @@ const SPIRAL_FRAMES: readonly RenderFrame[] = [
     nodes: [...W3_IDS, 'b3[0]', 'op:matvec3', 'op:add3'],
     output: ten('zPost', 2, 0, 7),
     drill: 'z3',
-  },
-  {
-    id: 'loss',
-    title: 'Лосс',
-    nodes: ['op:loss-log', 'op:loss-mul1', 'op:loss-log2', 'op:loss-mul2', 'op:loss-add', 'op:loss-neg'],
-    output: ten('L', 2, 0, 9),
-    drill: 'L',
-    blockLabel: 'L',
   },
 ]
 
@@ -578,7 +590,7 @@ export const SPIRAL_SCENARIO: ScenarioModel = {
     ],
     nodes: SPIRAL_NODES,
     edges: SPIRAL_EDGES,
-    stepGroups: SPIRAL_STEP_GROUPS,
+    steps: SPIRAL_STEPS,
     frames: SPIRAL_FRAMES,
   },
 }

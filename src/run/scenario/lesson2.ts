@@ -19,8 +19,8 @@
  * эпохе, веса → точно (10, 1, 0)).
  */
 
-import { bB, dot, flow, gradB, inB, lossChain, ten, wB } from './bindings'
-import type { RenderEdge, RenderFrame, RenderNode, ScenarioModel, ScenarioOpMeta } from './types'
+import { bB, dot, flow, gradB, inB, ten, wB } from './bindings'
+import type { RenderEdge, RenderFrame, RenderNode, ScenarioModel, ScenarioOpMeta, ScenarioStepMeta } from './types'
 
 /** Метаданные 7 операций walkthrough урока 2 (формулы/нарративы RU;
  *  identity/identity-grad удалены из walk — D-64 п.4; лосс-шаг — полноценный
@@ -82,28 +82,24 @@ const LESSON2_OPS: readonly ScenarioOpMeta[] = [
 const L2_SYM = { z: 'z', h: 'ŷ', w: 'W', b: 'b' } as const
 
 /**
- * Узлы графа урока 2 (13; узла «=» нет — D-64 п.4, ŷ читает h = alias zPost):
- * два входа x₁/x₂, веса W/b, операции «·»/«+»; backward-опа лосс-градиента —
- * зеркало урока 1 (узел y, станция «∂»); рамка «Лосс» (UAT 2026-12-03 №7/№10) —
- * станции «−»/«²», «∂» сдвинута правее лосс-рамки. Раскладка — как у neuron.ts
- * (те же 2 входа). Grad-биндинги — гейт волны ∂ (UAT 2026-12-03 №8): ŷ 3,
- * z/«+»/«·»/b 4, W/x 5 (identity-алиас: ∂L/∂z пишется на лосс-градиенте,
- * показ — шагом «+»).
+ * Узлы графа урока 2 (10; re-ревью 2026-12-15 — рамка «Лосс» и узел-алиас z
+ * удалены, «∂» — единственный потребитель ŷ/y): два входа x₁/x₂, веса W/b,
+ * операции «·»/«+», прогноз ŷ, метка y, станция «∂». Grad-гейты — индексы
+ * ПРЕЗЕНТАЦИОННЫХ шагов цепочки (0-based; ревью 2026-12-15): ∂z на «+» —
+ * шаг 5, ∂ на «·»/W/b/x — шаг 6 (веер), ∂ŷ на ŷ — шаг 4 (приход), значение
+ * ŷ — шаг 2 (copy('ŷ')).
  */
 const LESSON2_NODES: readonly RenderNode[] = [
-  { id: 'x[0]', kind: 'value', role: 'const', label: 'x1', col: 0, row: 3, value: inB(0), grad: inB(0, 5), click: { drill: 'x[0]' } },
-  { id: 'x[1]', kind: 'value', role: 'const', label: 'x2', col: 0, row: 5, value: inB(1), grad: inB(1, 5), click: { drill: 'x[1]' } },
-  { id: 'W[0]', kind: 'value', role: 'param', label: 'W[0,0]', col: 1, row: 2, value: wB(0, 0), grad: wB(0, 0, 5), click: { drill: 'W[0]' } },
-  { id: 'W[1]', kind: 'value', role: 'param', label: 'W[0,1]', col: 1, row: 6, value: wB(0, 1), grad: wB(0, 1, 5), click: { drill: 'W[1]' } },
-  { id: 'op:matvec', kind: 'op', role: 'op', label: '·', col: 2, row: 4, value: dot(0, 0, 0), grad: ten('zPost', 0, 0, 4) },
-  { id: 'b[0]', kind: 'value', role: 'param', label: 'b[0]', col: 2, row: 6, value: bB(0, 0), grad: bB(0, 0, 4), click: { drill: 'b[0]' } },
-  { id: 'op:add', kind: 'op', role: 'op', label: '+', col: 3, row: 4, value: ten('zPost', 0, 0, 1), grad: ten('zPost', 0, 0, 4) },
-  { id: 'z', kind: 'value', role: 'computed', label: 'z', col: 4, row: 4, value: ten('zPost', 0, 0, 1), grad: ten('zPost', 0, 0, 4) },
-  { id: 'ŷ', kind: 'value', role: 'computed', label: 'ŷ', col: 6, row: 4, value: ten('h', 0, 0, 1), grad: ten('h', 0, 0, 3), click: { drill: 'ŷ' } },
-  { id: 'y', kind: 'value', role: 'const', label: 'y', col: 6, row: 6, value: { kind: 'target' }, click: { drill: 'y' } },
-  { id: 'op:loss-sub', kind: 'op', role: 'op', label: '−', col: 7, row: 5, value: lossChain(0, 2) },
-  { id: 'op:loss-sq', kind: 'op', role: 'op', label: '²', col: 8, row: 5, value: ten('L', 0, 0, 2) },
-  { id: 'op:mse-grad', kind: 'op', role: 'op', label: '∂', col: 9, row: 7, value: gradB('h', 0, 0, 3), click: { drill: '∂L/∂ŷ' } },
+  { id: 'x[0]', kind: 'value', role: 'const', label: 'x1', col: 0, row: 3, value: inB(0), grad: inB(0, 6), click: { drill: 'x[0]' } },
+  { id: 'x[1]', kind: 'value', role: 'const', label: 'x2', col: 0, row: 5, value: inB(1), grad: inB(1, 6), click: { drill: 'x[1]' } },
+  { id: 'W[0]', kind: 'value', role: 'param', label: 'W[0,0]', col: 1, row: 2, value: wB(0, 0), grad: wB(0, 0, 6), click: { drill: 'W[0]' } },
+  { id: 'W[1]', kind: 'value', role: 'param', label: 'W[0,1]', col: 1, row: 6, value: wB(0, 1), grad: wB(0, 1, 6), click: { drill: 'W[1]' } },
+  { id: 'op:matvec', kind: 'op', role: 'op', label: '·', col: 2, row: 4, value: dot(0, 0, 0), grad: ten('zPost', 0, 0, 6) },
+  { id: 'b[0]', kind: 'value', role: 'param', label: 'b[0]', col: 2, row: 6, value: bB(0, 0), grad: bB(0, 0, 6), click: { drill: 'b[0]' } },
+  { id: 'op:add', kind: 'op', role: 'op', label: '+', col: 3, row: 4, value: ten('zPost', 0, 0, 1), grad: ten('zPost', 0, 0, 5) },
+  { id: 'ŷ', kind: 'value', role: 'computed', label: 'ŷ', col: 5, row: 4, value: ten('h', 0, 0, 2), grad: ten('h', 0, 0, 4), click: { drill: 'ŷ' } },
+  { id: 'y', kind: 'value', role: 'const', label: 'y', col: 5, row: 6, value: { kind: 'target' }, click: { drill: 'y' } },
+  { id: 'op:mse-grad', kind: 'op', role: 'op', label: '∂', col: 7, row: 6, value: gradB('h', 0, 0, 3), click: { drill: '∂L/∂ŷ' } },
 ]
 
 const LESSON2_EDGES: readonly RenderEdge[] = [
@@ -113,34 +109,102 @@ const LESSON2_EDGES: readonly RenderEdge[] = [
   flow('W[1]', 'op:matvec'),
   flow('op:matvec', 'op:add'),
   flow('b[0]', 'op:add'),
-  flow('op:add', 'z'),
-  flow('z', 'ŷ'),
-  flow('ŷ', 'op:loss-sub'),
-  flow('y', 'op:loss-sub'),
-  flow('op:loss-sub', 'op:loss-sq'),
+  flow('op:add', 'ŷ'),
   flow('ŷ', 'op:mse-grad'),
   flow('y', 'op:mse-grad'),
 ]
 
 /**
- * Группы шагов — только оп-станции + параметры update (D-64 п.3): value-узлы
- * (z, ŷ) из групп исключены; лосс-шаг (№3) = станции вычисления лосса
- * (UAT 2026-12-03 №7); backward-опы — одностанционные группы (№8: биас-шаг
- * «+», вес-шаг «·»); фазную семантику подсветки — inventory.stepGroup.
+ * Цепочка шагов сэмпла — зеркало урока 1 (ревью владельца 2026-12-15,
+ * блок 1): 8 кликов; hop-шаги s3/s5 движок не вызывают; лосс молча в
+ * клике «∂» (s4); веер (s7) — один сдвиг, градиенты W×2/b/x только здесь.
  */
-const LESSON2_STEP_GROUPS: readonly (readonly string[])[] = [
-  ['op:matvec'],
-  ['op:add'],
-  ['op:loss-sub', 'op:loss-sq'],
-  ['op:mse-grad'],
-  ['op:add'],
-  ['op:matvec'],
-  ['W[0]', 'W[1]', 'b[0]'],
+const LESSON2_STEPS: readonly ScenarioStepMeta[] = [
+  {
+    id: 's1',
+    ops: [0],
+    phase: 'forward',
+    anchor: 'op:matvec',
+    edges: [flow('x[0]', 'op:matvec'), flow('x[1]', 'op:matvec'), flow('W[0]', 'op:matvec'), flow('W[1]', 'op:matvec')],
+    lit: [],
+    formula: 'z = W·x',
+    narrative: 'Нейрон умножает веса W на входы x₁, x₂ и складывает — взвешенная сумма. Значение появляется на станции «·».',
+  },
+  {
+    id: 's2',
+    ops: [1],
+    phase: 'forward',
+    anchor: 'op:add',
+    edges: [flow('op:matvec', 'op:add'), flow('b[0]', 'op:add')],
+    lit: [],
+    formula: 'ŷ = z + b',
+    narrative: 'Нейрон добавляет биас b. Активации нет: прогноз — это сумма.',
+  },
+  {
+    id: 's3',
+    ops: [],
+    phase: 'forward',
+    anchor: 'ŷ',
+    edges: [flow('op:add', 'ŷ')],
+    lit: [],
+    formula: 'ŷ = z + b',
+    narrative: 'Значение суммы становится прогнозом ŷ — именованный результат сети (copy).',
+  },
+  {
+    id: 's4',
+    ops: [2, 3],
+    phase: 'backward',
+    anchor: 'op:mse-grad',
+    edges: [flow('ŷ', 'op:mse-grad'), flow('y', 'op:mse-grad')],
+    lit: [],
+    formula: '∂L/∂ŷ = 2(ŷ − y)',
+    narrative: 'Лосс L исполняется тихо — его значение пишется в график «Лосс». Backward стартует: ∂L/∂ŷ — насколько сдвинуть прогноз.',
+  },
+  {
+    id: 's5',
+    ops: [],
+    phase: 'backward',
+    anchor: 'ŷ',
+    edges: [flow('ŷ', 'op:mse-grad')],
+    lit: [],
+    formula: '∂L/∂ŷ = 2(ŷ − y)',
+    narrative: 'Градиент ∂L/∂ŷ приходит на узел ŷ — появляется под прогнозом.',
+  },
+  {
+    id: 's6',
+    ops: [4],
+    phase: 'backward',
+    anchor: 'op:add',
+    edges: [flow('op:add', 'ŷ')],
+    lit: [],
+    formula: '∂L/∂b = ∂L/∂z',
+    narrative: 'Один сдвиг: градиент доходит до «+» — горит только «+». Градиенты «·» и параметров считаются на следующем шаге.',
+  },
+  {
+    id: 's7',
+    ops: [5],
+    phase: 'backward',
+    anchor: 'op:add',
+    edges: [flow('op:matvec', 'op:add'), flow('b[0]', 'op:add')],
+    lit: [],
+    formula: '∂L/∂W = ∂L/∂z · x,  ∂L/∂x = W·∂L/∂z',
+    narrative: 'Веер от «+»: градиенты обоих весов, биаса и входов считаются только здесь. ∂L/∂x дальше не распространяется.',
+  },
+  {
+    id: 's8',
+    ops: [6],
+    phase: 'update',
+    anchor: 'W[0]',
+    edges: [],
+    lit: ['W[1]', 'b[0]'],
+    formula: 'W = W − η·∂L/∂W',
+    narrative: 'SGD: веса шагают против своих градиентов (η = 0.03). Подсветка параметров — без анимации потока.',
+  },
 ]
 
 /**
  * Рамка-нейрон урока 2 (2.1-03): параметры (W×2, b) и операции «·»/«+» —
- * внутри; z, ŷ — вне. Рамка «Лосс» (UAT 2026-12-03 №10) — зеркало урока 1.
+ * внутри; ŷ — вне. Коллапс-блок несёт живое значение суммы (zPost).
  */
 const LESSON2_FRAMES: readonly RenderFrame[] = [
   {
@@ -148,15 +212,7 @@ const LESSON2_FRAMES: readonly RenderFrame[] = [
     title: 'Нейрон 1',
     nodes: ['W[0]', 'W[1]', 'b[0]', 'op:matvec', 'op:add'],
     output: ten('zPost', 0, 0, 1),
-    drill: 'z',
-  },
-  {
-    id: 'loss',
-    title: 'Лосс',
-    nodes: ['op:loss-sub', 'op:loss-sq'],
-    output: ten('L', 0, 0, 2),
-    drill: 'L',
-    blockLabel: 'L',
+    drill: 'ŷ',
   },
 ]
 
@@ -196,7 +252,7 @@ export const LESSON2_SCENARIO: ScenarioModel = {
     layerSymbols: [L2_SYM],
     nodes: LESSON2_NODES,
     edges: LESSON2_EDGES,
-    stepGroups: LESSON2_STEP_GROUPS,
+    steps: LESSON2_STEPS,
     frames: LESSON2_FRAMES,
   },
 }

@@ -7,7 +7,6 @@ import { useEffect } from 'react'
 import { MotionConfig } from 'motion/react'
 import { useLocation, Router } from 'wouter'
 import { ComputationGraph } from '../graph/ComputationGraph'
-import { EpochSummary } from '../epoch/EpochSummary'
 import { ExamplesPanel } from '../dataset/ExamplesPanel'
 import { LossChart } from '../epoch/LossChart'
 import { ScatterView } from '../dataset/ScatterView'
@@ -97,7 +96,6 @@ export function App() {
   const sampleNumber = useRunSlice((r) => r.sampleIndex + 1)
   const stepNumber = useRunSlice((r) => r.stepInSample)
   const mode = useRunSlice((r) => r.mode)
-  const screen = useRunSlice((r) => r.screen)
   const record = useRunSlice((r) => r.currentRecord)
   const drill = useRunSlice((r) => r.drill)
   const lossPoints = useRunSlice((r) => r.epochLossPoints)
@@ -185,13 +183,12 @@ export function App() {
             </div>
           </Card>
 
-          {/* Панель шага (п.10) — верхний трек, xl 4: операция / drill-down /
-              экран эпохи; высота = карточке графа (общий трек ряда);
+          {/* Панель шага (п.10) — верхний трек, xl 4: операция / drill-down;
+              экрана эпохи нет (ревью 2026-12-15, бесшовная граница);
+              высота = карточке графа (общий трек ряда);
               мобильный тир — панель сразу под графом */}
           <section aria-label="Панель шага" className="flex min-h-0 flex-col md:col-span-1 xl:col-span-4">
-            {screen === 'epoch-end' ? (
-              <EpochSummary />
-            ) : drill !== null && record !== null ? (
+            {drill !== null && record !== null ? (
               <NumberDrilldown record={record} drill={drill} />
             ) : (
               <OperationPanel record={record} />

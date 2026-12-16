@@ -1,7 +1,6 @@
 import { Fragment, useEffect } from 'react'
 import { run } from '../../run/run'
 import { useRunSlice } from '../../run/useRunSlice'
-import type { Phase } from '../../tensor'
 import { Button, Kbd } from '../kit'
 import { footerButtons, type FooterAction } from './footerButtons'
 
@@ -34,29 +33,25 @@ import { footerButtons, type FooterAction } from './footerButtons'
  * ScenarioProvider) и не перемонтируется при смене урока.
  */
 
-/** Метки фаз бейджа (№5 — перенос из шапки App.tsx). */
-const PHASE_LABEL: Record<Phase, string> = {
+/** Метки фаз бейджа (№5 — перенос из шапки App.tsx; «loss» недостижима —
+ *  ревью 2026-12-15: лосс исполняется молча в клике «∂»). */
+const PHASE_LABEL: Record<string, string> = {
   forward: 'forward',
-  loss: 'loss',
   backward: 'backward',
   update: 'update',
 }
 
-/** Фазные цветовые токены бейджа (№5 — перенос из шапки App.tsx). */
-const PHASE_COLOR_VAR: Record<Phase, string> = {
+const PHASE_COLOR_VAR: Record<string, string> = {
   forward: '--color-phase-fwd',
-  loss: '--color-phase-loss',
   backward: '--color-phase-bwd',
   update: '--color-phase-upd',
 }
 
 export function FooterControls() {
-  const screen = useRunSlice((r) => r.screen)
-  const sampleIndex = useRunSlice((r) => r.sampleIndex)
-  const sampleCount = useRunSlice((r) => r.sampleCount)
   const mode = useRunSlice((r) => r.mode)
-  // фаза бейджа (№5): та же форма среза, что питала шапку — примитив-строка (R4)
-  const phase = useRunSlice((r) => r.currentRecord?.phase ?? r.scenario.ops[0]?.phase ?? 'forward')
+  // фаза бейджа (№5): фаза шага презентации — примитив-строка (R4); «loss»
+  // недостижима (ревью 2026-12-15 — лосс молча в клике «∂»)
+  const phase = useRunSlice((r) => r.currentRecord?.phase ?? r.scenario.render.steps[0]?.phase ?? 'forward')
 
   useEffect(() => {
     const onKeyDown = (event: KeyboardEvent): void => {
@@ -118,7 +113,7 @@ export function FooterControls() {
 
   return (
     <div className="ml-auto flex items-center gap-2" role="group" aria-label="Управление прогоном">
-      {footerButtons({ screen, sampleIndex, sampleCount }).map((spec) =>
+      {footerButtons().map((spec) =>
         spec.kind === 'button' ? (
           <Fragment key={spec.testid}>
             {/* Фазный бейдж (№5) — ПЕРЕД «Шагом»; сцены различаются только

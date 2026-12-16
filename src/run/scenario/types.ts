@@ -50,14 +50,6 @@ export type NodeBinding =
   | { kind: 'grad'; slot: 'zPre' | 'zPost' | 'h' | 'L'; layer: number; index: number; step?: number }
   /** Скалярное произведение строки живых весов на вход слоя (W·x live-весов). */
   | { kind: 'dot'; layer: number; row: number; step: number }
-  /** Значение узла = элемент expander-цепи лосса активного курсора (рамка
-   *  «Лосс», UAT 2026-12-03 №10): станции вычисления лосса resolve'ятся через
-   *  существующий expander-конвейер движка (тот же путь, что drill-down —
-   *  инвариант «drill-down = движок» распространён на граф; источники — только
-   *  expanders, никакой вью-арифметики). index — позиция в плоском списке цепи
-   *  (mse: [0] ŷ−y, [1] L; bce: ln ŷ, y·ln ŷ, ln(1−ŷ), (1−y)·ln(1−ŷ), сумма, L);
-   *  step — гейт видимости по исполненной лосс-опе (до неё — «н/д»). */
-  | { kind: 'lossChain'; index: number; step: number }
 
 export type RenderNodeKind = 'value' | 'op'
 export type RenderNodeRole = 'const' | 'param' | 'computed' | 'op'
@@ -113,6 +105,36 @@ export interface RenderFrame {
   blockLabel?: string
 }
 
+/**
+ * Фаза предъявляемого шага (ревью владельца 2026-12-15, блок 1): ровно три —
+ * forward → backward → update. Лосс исполняется молча внутри клика «∂» и
+ * никогда не презентуется (engine-тип Phase в src/tensor шире — 'loss'
+ * остаётся фазой walked-опы, но предъявляемых шагов с ней нет).
+ */
+export type StepPhase = 'forward' | 'backward' | 'update'
+
+/**
+ * Шаг презентации — «вызов в описании модели» (ревью владельца 2026-12-15,
+ * блок 1): один клик «Шаг» = один переход на графе — анимация одного хопа,
+ * подсветка станций шага, значения появляются только на узлах, до которых
+ * волна дошла (гейты биндингов — индекс шага). Детерминированная цепочка
+ * вместо «клик = опа движка». ops — индексы walked-оп, исполняемых кликом
+ * ([] у hop-шагов — движок не вызывается, значение приходит с предыдущего
+ * шага); anchor — станция-гало (halo); lit — прочие подсвеченные станции
+ * шага (послойные группы спирали, параметры update); edges — рёбра хопа
+ * (явные, id совпадают с рёбрами графа — подсветка матчит по id).
+ */
+export interface ScenarioStepMeta {
+  id: string
+  ops: readonly number[]
+  phase: StepPhase
+  anchor: string
+  lit: readonly string[]
+  edges: readonly RenderEdge[]
+  formula: string
+  narrative: string
+}
+
 /** Рендер-метки сценария (D-30): «часть полей вычисляется рендером». */
 export interface ScenarioRender {
   /** Символы слоёв по индексу слоя (топология → подписи). */
@@ -121,11 +143,9 @@ export interface ScenarioRender {
   nodes: readonly RenderNode[]
   /** Рёбра графа. */
   edges: readonly RenderEdge[]
-  /** Группы узлов ленты шагов (по индексу walked-опы): оп-станции шага +
-   *  параметры update; value-узлы из групп исключены (D-64 п.3). Фазную
-   *  подсветку (рёбра forward/backward, без рёбер на update) строит
-   *  inventory.stepGroup. */
-  stepGroups: readonly (readonly string[])[]
+  /** Цепочка шагов сэмпла (модель-цепочка): длина = кликов «Шаг» на сэмпл.
+   *  Сумма ops[] по цепочке = walk.length (гейт полноты покрытия). */
+  steps: readonly ScenarioStepMeta[]
   /** Рамки-нейроны (2.1-03): контейнеры звеньев с коллапсом. */
   frames: readonly RenderFrame[]
 }

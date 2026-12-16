@@ -145,14 +145,9 @@ describe('История обучения: лосс и сводные эпох (
     expect(second.lossAfter).toBe(run.epochLossPoints[SAMPLE_COUNT - 1]!)
   })
 
-  it('точность/сводка вычислены верно; все числа истории конечны (спираль)', () => {
+  it('сводка эпохи: числа конечны (спираль); точность удалена с экраном эпохи (ревью 2026-12-15)', () => {
     runTwoEpochs()
     for (const s of run.completedEpochs) {
-      expect(s.accuracy).toBeGreaterThanOrEqual(0)
-      expect(s.accuracy).toBeLessThanOrEqual(1)
-      expect(s.correct).toBeGreaterThanOrEqual(0)
-      expect(s.correct).toBeLessThanOrEqual(SAMPLE_COUNT)
-      expect(s.accuracy).toBeCloseTo(s.correct / SAMPLE_COUNT, 15)
       expect(Number.isFinite(s.lossBefore)).toBe(true)
       expect(Number.isFinite(s.lossAfter)).toBe(true)
     }

@@ -63,12 +63,12 @@ export function ScatterView() {
   const net = useMemo(() => projectNet(model, version), [model, version])
   const boundary = useMemo(() => boundaryGeometry(net, layout.bounds), [net, layout])
 
-  // пройденные примеры текущей эпохи текущего прогона — живое ŷ/вердикт
-  // тултипов (тот же срез, что питает таблицу «Примеров»)
-  const done = new Map<number, { yhat: number; correct: boolean }>()
+  // пройденные примеры текущей эпохи текущего прогона — живое ŷ тултипов
+  // (тот же срез, что питает таблицу «Примеров»)
+  const done = new Map<number, { yhat: number }>()
   for (const rec of history) {
     if (rec.kind !== 'sample' || rec.runId !== runId || rec.epoch !== epoch) continue
-    done.set(rec.sampleIndex, { yhat: rec.yhat, correct: rec.correct })
+    done.set(rec.sampleIndex, { yhat: rec.yhat })
   }
 
   // координаты моно per-урок: 1 вход — «x = …», 2 входа — «x₁ = … · x₂ = …»
@@ -94,7 +94,7 @@ export function ScatterView() {
       note:
         rec === undefined
           ? `пример ${String(i + 1)}${clsText}`
-          : `пример ${String(i + 1)}${clsText} · ŷ = ${formatKey(rec.yhat)} · ${rec.correct ? '✓ верно' : '✗ не сошлось'}`,
+          : `пример ${String(i + 1)}${clsText} · ŷ = ${formatKey(rec.yhat)}`,
     }
   }
 
