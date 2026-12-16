@@ -76,7 +76,7 @@ export function OperationPanel({ record }: { record: StepRecord | null }) {
             functions
           </span>
           <CardTitle>Панель операции</CardTitle>
-          <CardAction className="ui-label">шаг 1/{String(spec.ops.length)}</CardAction>
+          <CardAction className="ui-label">шаг 1/{String(spec.render.steps.length)}</CardAction>
         </CardHeader>
         <NarrativeLine text={intro.narrative} />
         <p data-testid="step-formula" className="num text-on-surface">
@@ -94,7 +94,7 @@ export function OperationPanel({ record }: { record: StepRecord | null }) {
         </span>
         <CardTitle>Панель операции</CardTitle>
         <CardAction className="ui-label">
-          шаг {String(record.index + 1)}/{String(spec.ops.length)}
+          шаг {String(record.index + 1)}/{String(spec.render.steps.length)}
         </CardAction>
       </CardHeader>
       <NarrativeLine text={record.narrative.ru} />
