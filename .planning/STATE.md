@@ -3,11 +3,11 @@ gsd_state_version: "1.0"
 milestone: v1.3
 current_phase: "04.1"
 current_phase_name: Правки UX walkthrough (INSERTED 2026-11-25, D-64)
-status: verifying
-stopped_at: Completed 4.1-12-PLAN.md
-last_updated: "2026-12-07T10:25:55.533Z"
-last_activity: 2026-12-03
-last_activity_desc: Phase 04.1 execution started
+status: executing
+stopped_at: Completed 4.1-13-SUMMARY.md (gap-цикл ревью 2026-12-15; далее — планы 14–18)
+last_updated: "2026-12-16T09:30:00Z"
+last_activity: 2026-12-16
+last_activity_desc: 4.1-13 исполнен — семантика шага переработана (модель-цепочка 8/8/21), рамка лосса/экран эпохи/вердикт вниз
 state_head: c4138be72170f5c792b7e05332d90321f6826b0a
 progress:
   total_phases: 8
