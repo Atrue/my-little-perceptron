@@ -1,5 +1,3 @@
-import type { RunScreen } from '../../run/types'
-
 /**
  * Чистая модель футер-контролов прогона (4.1-05 Task 1, D-64 п.7; единая
  * композиция и kbd-карта — 4.1-09, замечания UAT 2026-12-03 №5/№6/№9):
@@ -8,16 +6,13 @@ import type { RunScreen } from '../../run/types'
  * не ствол компонента: FooterControls.tsx рядом — коллизия кейса на
  * кейс-инсензитивной ФС (TS1261).
  *
- * ЕДИНАЯ композиция ОБОИХ сцен (№9): [Сброс R][Следующий пример N][Следующая
- * эпоха E][лекция L][Шаг Space] — сцены различаются только действиями, не
- * составом. «Шаг» присутствует ВСЕГДА и единственный primary (kit default)
- * на всех экранах: на экране эпохи его advance — мост к startNextEpoch
- * (клик = следующая эпоха; №9 «никогда не пропадает — она запускает
- * следующую эпоху»). «Следующая эпоха» всегда quiet (№9: не меняет цвет);
- * на экране эпохи её advance — прежняя семантика кнопки, в walkthrough —
- * тихий прыжок nextEpochStart. «Следующий пример» никогда не disabled:
- * на границах (последний сэмпл / экран эпохи) nextSampleStart продолжает
- * прогон — первый пример эпохи N+1 (границы 4.1-09 Task 1). «Сброс» quiet.
+ * ЕДИНАЯ композиция (№9): [Сброс R][Следующий пример N][Следующая эпоха E]
+ * [лекция L][Шаг Space]. «Шаг» присутствует ВСЕГДА и единственный primary
+ * (kit default): на границе эпохи его advance — бесшовный старт следующей
+ * (экрана эпохи нет, ревью владельца 2026-12-15). «Следующая эпоха» всегда
+ * quiet (№9: не меняет цвет) — тихий прыжок nextEpochStart. «Следующий
+ * пример» никогда не disabled: на границах nextSampleStart продолжает
+ * прогон — первый пример эпохи N+1. «Сброс» quiet.
  *
  * Kbd-карта полная (№6, подпись клавиши — второй строкой под названием в
  * рендере): Space/N/E/R на кнопках, L — у lecture-toggle (уходит в
@@ -27,15 +22,6 @@ import type { RunScreen } from '../../run/types'
 
 /** Действие кнопки — метод фасада прогона (план 01: тихие прыжки). */
 export type FooterAction = 'reset' | 'nextSampleStart' | 'nextEpochStart' | 'advance'
-
-/** Сцена прогона, от которой зависит состав/состояние контролов. */
-export interface FooterScene {
-  screen: RunScreen
-  /** 0-based индекс текущего сэмпла. */
-  sampleIndex: number
-  /** Сэмплов в эпохе (спек урока). */
-  sampleCount: number
-}
 
 /** Кнопка футера (testid — контракт e2e; variant — kit Button). */
 export interface FooterButtonSpec {
@@ -79,8 +65,7 @@ const LECTURE: FooterLectureSpec = {
  * только действиями «Шага»/«Следующей эпохи» (advance — мост к следующей
  * эпохе) — состав, варианты и disabled не меняются.
  */
-export function footerButtons(scene: FooterScene): FooterControlSpec[] {
-  const epochEnd = scene.screen === 'epoch-end'
+export function footerButtons(): FooterControlSpec[] {
   return [
     { kind: 'button', testid: 'btn-reset', label: 'Сброс', variant: 'quiet', disabled: false, action: 'reset', kbd: 'R' },
     {
@@ -98,7 +83,7 @@ export function footerButtons(scene: FooterScene): FooterControlSpec[] {
       label: 'Следующая эпоха',
       variant: 'quiet',
       disabled: false,
-      action: epochEnd ? 'advance' : 'nextEpochStart',
+      action: 'nextEpochStart',
       kbd: 'E',
     },
     LECTURE,

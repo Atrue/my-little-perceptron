@@ -9,20 +9,14 @@
 
 export type Mode = 'default' | 'lecture'
 
-/** Экран прогона: walkthrough или экран завершения эпохи (R3). */
-export type RunScreen = 'walkthrough' | 'epoch-end'
-
-/** Сводка завершённой эпохи для экрана эпохи и истории обучения (UX-05/UX-06). */
+/** Сводка завершённой эпохи — данные лосс-чарта (история обучения, UX-05;
+ *  экран эпохи и точность удалены — ревью владельца 2026-12-15, блок 1). */
 export interface EpochSummaryData {
   epoch: number
   /** L первого сэмпла эпохи («до»). */
   lossBefore: number
   /** L последнего сэмпла эпохи («после»). */
   lossAfter: number
-  /** Доля верно классифицированных сэмплов (порог 0.5). */
-  accuracy: number
-  /** Число верно классифицированных сэмплов. */
-  correct: number
 }
 
 export interface Drill {
@@ -35,7 +29,8 @@ export interface Drill {
  * прогона — вход/метка/числа завершённого сэмпла + плоские веса ПОСЛЕ его
  * SGD-шага. Пишется в общем коде исполнения (инвариант «пошагово = FF»
  * распространяется на историю автоматически). Узловые ряды записи (nodes)
- * удалены вместе с историей звена (D-64 п.1).
+ * удалены вместе с историей звена (D-64 п.1); вердикт (correct) удалён
+ * (ревью 2026-12-15).
  */
 export interface SampleRecord {
   kind: 'sample'
@@ -46,7 +41,6 @@ export interface SampleRecord {
   y: number
   yhat: number
   loss: number
-  correct: boolean
   weights: readonly number[]
 }
 

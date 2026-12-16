@@ -12,7 +12,7 @@
 
 import { run } from '../../run/run'
 import type { NodeBinding, RenderNode } from '../../run/scenario'
-import { expandScalar, type Operand, type SampleCursor, type Tensor, type Value } from '../../tensor'
+import { type SampleCursor, type Tensor } from '../../tensor'
 import type { HintData } from '../numbers/hint'
 
 /** Render-узлы одного урока по id графа (биндинги живых чисел и клика). */
@@ -29,54 +29,9 @@ function tensorOf(cursor: SampleCursor, b: NodeBinding): Tensor | null | undefin
   return b.slot === 'L' ? cursor.tensors.L : cursor.tensors[b.slot][b.layer]
 }
 
-/**
- * Плоский список станций лосса из корня expander-цепи (UAT 2026-12-03 №10):
- * обход root → parents в пост-порядке с дедупликацией (общие подузлы —
- * как (ŷ−y) в квадрате — считаются один раз), значения — .data узлов Value.
- * Листья (операнды ŷ/y и единичная константа) станциями не считаются, как и
- * вспомогательные единичные дополнения «1−y»/«1−ŷ» ('-'-узлы с листом-единицей
- * «1» — они готовят операнды ln, станций графа не порождают). Порядок
- * зафиксирован контрактом биндинга: mse → [ŷ−y, L]; bce → [ln ŷ, y·ln ŷ,
- * ln(1−ŷ), (1−y)·ln(1−ŷ), сумма, L].
- */
-function lossChainList(root: Value): readonly number[] {
-  const out: number[] = []
-  const seen = new Set<Value>()
-  const visit = (v: Value): void => {
-    if (seen.has(v)) return
-    seen.add(v)
-    for (const p of v.parents) visit(p)
-    if (v.parents.length === 0) return
-    if (v.op === '-' && v.parents.some((p) => p.parents.length === 0 && p.label === '1')) return
-    out.push(v.data)
-  }
-  visit(root)
-  return out
-}
-
-/** Однослотный кэш цепи лосса на активный курсор (T-4.1-06): после лосс-опы
- *  числа сэмпла не меняются (backward мутирует только .grad, sgd — веса
- *  модели), повторные рендеры шага не пересчитывают цепь; смена сэмпла или
- *  урока = другой курсор = честная перестройка. Слот один — модульное мемо
- *  не растёт (S3 сценарий-гейта: таблицы/производные живут с уроком). */
-let lossChainCache: { readonly cursor: SampleCursor; readonly list: readonly number[] } | null = null
-
-/** Цепь лосса курсора через expandScalar (инвариант «drill-down = движок»):
- *  операнды — живые ŷ (h выходного слоя) и y курсора; вид раскрытия — по
- *  loss.kind спека. Строится один раз на курсор, при первом station-рендере. */
-function lossChainOf(cursor: SampleCursor, kind: 'bce' | 'mse', pSym: string): readonly number[] {
-  if (lossChainCache !== null && lossChainCache.cursor === cursor) return lossChainCache.list
-  const K = cursor.tensors.h.length
-  const p: Operand = { sym: pSym, get: () => Array.from(cursor.tensors.h[K - 1]!.data) }
-  const t: Operand = { sym: 'y', get: () => Array.from(cursor.y.data) }
-  const root = expandScalar(kind === 'mse' ? { kind: 'mse', p, t } : { kind: 'bce', p, t }).root
-  const list = lossChainList(root)
-  lossChainCache = { cursor, list }
-  return list
-}
-
-/** Живое значение по биндингу (гейт: число доступно, когда операция шага
- *  исполнена в текущем сэмпле — done[step] !== undefined). */
+/** Живое значение по биндингу (гейт: число доступно, когда шаг презентации
+ *  исполнен в текущем сэмпле — sampleOpValues[step] !== undefined; гейты —
+ *  презентационные индексы, re-ревью 2026-12-15). */
 export function bindingValue(b: NodeBinding): number | undefined {
   const cursor = run.activeCursor
   switch (b.kind) {
@@ -107,12 +62,6 @@ export function bindingValue(b: NodeBinding): number | undefined {
       let acc = 0
       for (let i = 0; i < cols; i++) acc += w.data[b.row * cols + i]! * src.data[i]!
       return acc
-    }
-    case 'lossChain': {
-      if (run.sampleOpValues[b.step] === undefined) return undefined
-      const spec = run.scenario
-      const list = lossChainOf(cursor, spec.loss.kind, spec.render.layerSymbols[spec.net.length - 1]!.h)
-      return list[b.index]
     }
   }
 }
@@ -148,10 +97,6 @@ export function bindingGrad(b: NodeBinding): number | undefined {
     case 'dot':
       if (gated(b.step)) return undefined
       return g(b.layer === 0 ? cursor.tensors.zPost[0] : cursor.tensors.zPost[b.layer], b.row)
-    /** Значение узла lossChain — чистое значение станции из цепи лосса;
-     *  ∂-текста под станцией нет (градиент несёт станция «∂»). */
-    case 'lossChain':
-      return undefined
   }
 }
 

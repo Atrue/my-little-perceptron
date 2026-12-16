@@ -35,10 +35,10 @@ export function ExamplesPanel() {
   const haloRef = useRef<HTMLDivElement>(null)
 
   // пройденные примеры текущей эпохи текущего прогона (из per-sample истории)
-  const done = new Map<number, { yhat: number; correct: boolean }>()
+  const done = new Map<number, { yhat: number }>()
   for (const rec of history) {
     if (rec.kind !== 'sample' || rec.runId !== runId || rec.epoch !== epoch) continue
-    done.set(rec.sampleIndex, { yhat: rec.yhat, correct: rec.correct })
+    done.set(rec.sampleIndex, { yhat: rec.yhat })
   }
 
   // travel-гало строки: цель = геометрия текущей строки (offsetTop к wrap —
@@ -89,9 +89,6 @@ export function ExamplesPanel() {
                 <th scope="col" className="ui-label text-on-surface-variant">
                   ŷ
                 </th>
-                <th scope="col" className="ui-label text-on-surface-variant" aria-label="вердикт">
-                  ✓
-                </th>
               </tr>
             </thead>
             <tbody>
@@ -116,16 +113,6 @@ export function ExamplesPanel() {
                       ) : (
                         '·'
                       )}
-                    </td>
-                    <td>
-                      {rec ? (
-                        <span
-                          className={rec.correct ? 'sample-verdict-ok' : 'sample-verdict-miss'}
-                          aria-label={rec.correct ? 'верно' : 'не сошлось'}
-                        >
-                          {rec.correct ? '✓' : '✗'}
-                        </span>
-                      ) : null}
                     </td>
                   </tr>
                 )

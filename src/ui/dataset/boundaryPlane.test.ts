@@ -77,10 +77,10 @@ describe('boundaryPlane: детерминизм', () => {
 })
 
 describe('boundaryPlane: инвариант «график = движок»', () => {
-  it('живой прогон + полный сэмпл (7 шагов, backward расщеплён): геометрия из проекции run.model == ручной пересчёт весов', () => {
+  it('живой прогон + полный сэмпл (8 шагов цепочки, backward расщеплён): геометрия из проекции run.model == ручной пересчёт весов', () => {
     const run = new TrainingRun(LESSON1_SCENARIO)
     const before = boundaryGeometry(projectNet(run.model, run.version), LESSON1_BOUNDS)
-    for (let i = 0; i < LESSON1_SCENARIO.ops.length; i++) run.advance()
+    for (let i = 0; i < LESSON1_SCENARIO.render.steps.length; i++) run.advance()
     const g = boundaryGeometry(projectNet(run.model, run.version), LESSON1_BOUNDS)
     expect(g.kind).toBe('line')
     if (g.kind !== 'line') return

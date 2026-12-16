@@ -8,11 +8,20 @@
 
 import { buildModel, SampleCursor, type ScenarioNet, type StepRecord } from '../tensor'
 import { activeScenario, type ScenarioModel } from './scenario'
-import { buildStepRecord, firstOpValue, flatWeights } from './stepRecords'
-import type { Drill, EpochSummaryData, HistoryRecord, Mode, RunScreen } from './types'
-import { isCorrect } from './verdict'
+import { buildStepPresentation, buildStepRecord, firstOpValue, flatWeights } from './stepRecords'
+import type { Drill, EpochSummaryData, HistoryRecord, Mode } from './types'
 
 type Listener = () => void
+
+/** walked-индекс → индекс шага презентации (сумма ops[] цепочки = walk.length;
+ *  merged-опы — один шаг; hop-шаги оп не имеют и заполняются бэктолом). */
+function buildStepOfOp(spec: ScenarioModel): readonly number[] {
+  const map = new Map<number, number>()
+  spec.render.steps.forEach((step, i) => {
+    for (const op of step.ops) map.set(op, i)
+  })
+  return Array.from({ length: spec.ops.length }, (_, w) => map.get(w) ?? -1)
+}
 
 export class TrainingRun {
   readonly scenario: ScenarioModel
@@ -24,17 +33,15 @@ export class TrainingRun {
   drill: Drill | null = null
   mode: Mode = 'default'
   currentRecord: StepRecord | null = null
-  /** Экран прогона: после последней операции эпохи — 'epoch-end' (R3). */
-  screen: RunScreen = 'walkthrough'
-  /** Лосс-точки текущей эпохи (по одной на bce-опу сэмпла; replace — R4). */
+  /** Лосс-точки текущей эпохи (по одной на лосс-опу сэмпла; replace — R4).
+   *  Лосс исполняется молча в клике «∂» (ревью 2026-12-15) — точки пишутся
+   *  на ней же, график «Лосс» непрерывен. */
   epochLossPoints: readonly number[] = []
-  /** Ключевые числа операций текущего сэмпла (лента шагов, D-25; replace — R4).
-   *  Пишутся в обоих режимах — после fast-forward лента завершённого сэмпла
-   *  заполнена теми же числами, что и после пошагового прохода. */
+  /** Ключевые числа ШАГОВ презентации текущего сэмпла (индексация — по
+   *  цепочке spec.render.steps: лента и гейты биндингов; пишутся в обоих
+   *  режимах — после fast-forward лента завершённого сэмпла заполнена теми
+   *  же числами, что и после пошагового прохода). */
   sampleOpValues: readonly number[] = []
-  /** Признак верности каждого сэмпла текущей эпохи (per-loss: mse —
-   *  |ŷ−y| ≤ 0.5, bce — порог 0.5 вероятности; см. verdict.ts isCorrect). */
-  epochCorrect: readonly boolean[] = []
   /** Сводки завершённых эпох (L до/после, точность). */
   completedEpochs: readonly EpochSummaryData[] = []
   /** Номер прогона (01.2-02): инкремент в reset() — история переживает сброс. */
@@ -43,6 +50,12 @@ export class TrainingRun {
    *  каждой границе сэмпла; живёт до reload (reset не чистит, replace — R4). */
   sampleHistory: readonly HistoryRecord[] = []
   private cursor: SampleCursor
+  /** Индекс шага презентации в сэмпле (0-based по spec.render.steps). */
+  private stepIndex = 0
+  /** Оп-источник последнего op-шага (hop-шаг читает его запись). */
+  private lastSourceOp = 0
+  /** walked-индекс → шаг презентации (один раз на спек, конструктор). */
+  private readonly stepOfOp: readonly number[]
   /** Recorder-флаг (R1): onOp-колбэк курсора пишет StepRecord только в true. */
   private recording = true
   private readonly listeners = new Set<Listener>()
@@ -54,22 +67,22 @@ export class TrainingRun {
 
   constructor(spec: ScenarioModel = activeScenario()) {
     this.scenario = spec
+    this.stepOfOp = buildStepOfOp(spec)
     this.model = buildModel(spec)
     this.cursor = this.newCursor(0)
     // стартовые константы — первая запись истории
     this.appendStartRecord()
   }
 
-  /** Операций в сэмпле walkthrough (per-scenario, длина spec.ops). */
-  get opsCount(): number {
-    return this.scenario.ops.length
+  /** Шагов презентации на сэмпл (кликов «Шаг»; ревью 2026-12-15). */
+  get stepsCount(): number {
+    return this.scenario.render.steps.length
   }
 
-  /** Номер следующей операции сэмпла, 1-based (индикатор R3; план 4.1-10,
-   *  UAT 2026-12-03 №7: каждая walked-опа — один клик «Шаг», включая
-   *  лосс-шаг «до L»); на завершённом сэмпле (экран эпохи) — opsCount. */
+  /** Номер следующего ШАГА презентации, 1-based (индикатор; на завершённом
+   *  сэмпле — stepsCount). */
   get stepInSample(): number {
-    return Math.min(this.cursor.opIndex + 1, this.opsCount)
+    return Math.min(this.stepIndex + 1, this.stepsCount)
   }
 
   /** Курсор активного сэмпла — живые входы/метка для drill-down. */
@@ -87,14 +100,11 @@ export class TrainingRun {
     // onOp-рекордер пишет currentRecord только при recording
     cursor.advance()
     if (cursor.walk[op]!.kind === 'loss') {
-      // лосс-точка сэмпла пишется на его loss-опе — в любом режиме (R3)
-      const K = this.scenario.net.length
+      // лосс-точка сэмпла пишется на его loss-опе — в любом режиме (R3);
+      // лосс исполняется молча в клике «∂» (ревью 2026-12-15)
       this.epochLossPoints = [...this.epochLossPoints, cursor.tensors.L!.data[0]!]
-      const yhat = cursor.tensors.h[K - 1]!.data[0]!
-      const y = cursor.y.data[0]!
-      this.epochCorrect = [...this.epochCorrect, isCorrect(this.scenario.loss.kind, yhat, y)]
     }
-    if (op === this.opsCount - 1) {
+    if (cursor.done) {
       // граница сэмпла (sgd-опа, курсор done): запись истории — ЕДИНАЯ для
       // пошагового и FF режимов (общий код исполнения → числа идентичны, R3)
       const t = cursor.tensors
@@ -109,48 +119,81 @@ export class TrainingRun {
           y: cursor.y.data[0]!,
           yhat: t.h[t.h.length - 1]!.data[0]!,
           loss: t.L!.data[0]!,
-          correct: isCorrect(this.scenario.loss.kind, t.h[t.h.length - 1]!.data[0]!, cursor.y.data[0]!),
           weights: flatWeights(this.model),
         },
       ]
     }
   }
 
-  /** Исполняет СЛЕДУЮЩУЮ операцию движка (record:true — StepRecord) и
-   *  предъявляет её: каждая walked-опа — один клик «Шаг» (план 4.1-10,
-   *  UAT 2026-12-03 №7 — лосс-шаг «до L» полноценный шаг, механизм скрытых
-   *  шагов удалён). На границе сэмплов меняет курсор, на границе эпохи
-   *  открывает экран завершения эпохи (R3). */
+  /** Исполняет СЛЕДУЮЩИЙ ШАГ ПРЕЗЕНТАЦИИ (ревью владельца 2026-12-15,
+   *  «шаг = вызов в описании модели»): op-шаги исполняют свои walked-опы
+   *  (запись — по опы-источнику, index = презентационный индекс), hop-шаги
+   *  движок не вызывают. На границе сэмпла меняет курсор, на границе эпохи
+   *  — бесшовный старт следующей (экрана эпохи нет). */
   advance(): void {
-    if (this.screen === 'epoch-end') {
+    if (this.stepIndex >= this.stepsCount) {
       this.startNextEpoch()
       return
     }
-    this.execOp(true)
+    const step = this.scenario.render.steps[this.stepIndex]!
+    for (let i = 0; i < step.ops.length; i++) this.execOp(true)
+    const sourceOp = step.ops.length > 0 ? step.ops[step.ops.length - 1]! : this.lastSourceOp
+    this.currentRecord = buildStepPresentation(this.cursor, step, this.stepIndex, sourceOp, this.scenario)
+    this.lastSourceOp = sourceOp
+    const values = [...this.sampleOpValues]
+    values[this.stepIndex] = firstOpValue(this.currentRecord)
+    this.sampleOpValues = values
+    this.stepIndex += 1
     this.drill = null
-    this.afterOpBoundary()
+    this.afterStepBoundary()
     this.version += 1
     this.emit()
   }
 
   /** Тихое пакетное исполнение остатка сэмпла и всех оставшихся сэмплов
    *  эпохи (record:false — тот же код исполнения, что advance(), R3);
-   *  recording восстанавливается. */
+   *  recording восстанавливается; hop-значения добиваются бэктолом. */
   private flushRestOfEpoch(): void {
     while (!this.cursor.done) this.execOp(false)
+    this.backfillHopValues()
     while (this.sampleIndex + 1 < this.sampleCount) {
       this.sampleIndex += 1
       this.cursor = this.newCursor(this.sampleIndex)
       while (!this.cursor.done) this.execOp(false)
+      this.backfillHopValues()
     }
     this.recording = true
   }
 
-  /** Fast-forward «Запустить эпоху ⏩»: весь остаток эпохи пакетно и экран
-   *  эпохи (поведение прежнее; механика — общий flushRestOfEpoch). */
+  /** Hop-шаги не исполняют оп — их ключевые числа = числа шага-источника;
+   *  бэктол после fast-forward (пошагово их пишет advance()). */
+  private backfillHopValues(): void {
+    const steps = this.scenario.render.steps
+    const values = [...this.sampleOpValues]
+    for (let i = 1; i < steps.length; i++) {
+      if (values[i] === undefined && steps[i]!.ops.length === 0) values[i] = values[i - 1]
+    }
+    this.sampleOpValues = values
+  }
+
+  /** Предъявляет последний шаг завершённого сэмпла (FF оставляет панель на
+   *  update — ревью 2026-12-15, экрана эпохи нет); цепочка исчерпана —
+   *  следующий advance() бесшовно стартует следующую эпоху. */
+  private presentCompletedSample(): void {
+    const steps = this.scenario.render.steps
+    const last = steps[steps.length - 1]!
+    const sourceOp = last.ops[last.ops.length - 1] ?? this.scenario.ops.length - 1
+    this.currentRecord = buildStepPresentation(this.cursor, last, steps.length - 1, sourceOp, this.scenario)
+    this.stepIndex = steps.length
+    this.lastSourceOp = sourceOp
+  }
+
+  /** Fast-forward эпохи: весь остаток пакетно и сводка эпохи (бесшовно —
+   *  панель остаётся на последнем шаге; экрана эпохи нет, ревью 2026-12-15). */
   runEpoch(): void {
-    if (this.screen === 'epoch-end') return
+    if (this.stepIndex >= this.stepsCount) return
     this.flushRestOfEpoch()
+    this.presentCompletedSample()
     this.drill = null
     this.finalizeEpoch()
     this.version += 1
@@ -158,24 +201,28 @@ export class TrainingRun {
   }
 
   /** Тихий прыжок «Следующий пример» (D-64 п.7): FF остатка сэмпла (веса и
-   *  лосс-точки — как пошагово) + курсор на первую опу следующего примера,
-   *  ничего не предъявляя. Границы продолжают прогон (UAT 2026-12-03 №9):
-   *  на экране эпохи — мост к эпохе N+1 (тот же код, что advance), на
-   *  последнем сэмпле — следующий пример = первый пример эпохи N+1
-   *  (nextEpochStart: добивание сэмпла пакетно + ровно одна сводка). */
+   *  лосс-точки — как пошагово) + курсор на первый шаг следующего примера.
+   *  На границе эпохи — добивание сэмпла, сводка и бесшовный старт следующей
+   *  (экрана эпохи нет, ревью 2026-12-15). */
   nextSampleStart(): void {
-    if (this.screen === 'epoch-end') {
+    if (this.stepIndex >= this.stepsCount) {
       this.startNextEpoch()
       return
     }
+    while (!this.cursor.done) this.execOp(false)
+    this.backfillHopValues()
     if (this.sampleIndex + 1 >= this.sampleCount) {
-      this.nextEpochStart()
+      this.recording = true
+      this.presentCompletedSample()
+      this.finalizeEpoch()
+      this.startNextEpoch()
       return
     }
-    while (!this.cursor.done) this.execOp(false)
     this.recording = true
     this.sampleIndex += 1
     this.cursor = this.newCursor(this.sampleIndex)
+    this.stepIndex = 0
+    this.lastSourceOp = 0
     this.currentRecord = null
     this.sampleOpValues = []
     this.drill = null
@@ -185,59 +232,56 @@ export class TrainingRun {
 
   /** Тихий прыжок «Следующая эпоха» (D-64 п.7): FF остатка сэмпла и всех
    *  оставшихся сэмплов (flushRestOfEpoch — тот же код, что runEpoch),
-   *  сводка эпохи (finalizeEpoch — лосс-чарт непрерывен), затем тело
-   *  startNextEpoch(): экран walkthrough, эпоха N+1, пример 1, позиция 1.
-   *  На экране эпохи сводка уже закрыта (№9) — сразу старт следующей,
-   *  БЕЗ повторного finalize: повторный вызов задвоил бы запись истории. */
+   *  сводка эпохи (лосс-чарт непрерывен), затем бесшовный старт эпохи N+1. */
   nextEpochStart(): void {
-    if (this.screen === 'epoch-end') {
+    if (this.stepIndex >= this.stepsCount) {
       this.startNextEpoch()
       return
     }
     this.flushRestOfEpoch()
+    this.presentCompletedSample()
     this.finalizeEpoch()
     this.startNextEpoch()
   }
 
-  /** Граница сэмпла/эпохи после исполнения операции пошагово. */
-  private afterOpBoundary(): void {
-    if (!this.cursor.done) return
+  /** Граница сэмпла/эпохи после исполнения шага презентации. */
+  private afterStepBoundary(): void {
+    if (this.stepIndex < this.stepsCount) return
     const next = this.sampleIndex + 1
     if (next >= this.sampleCount) {
-      // экран завершения эпохи — продолжение по advance()
+      // конец эпохи — бесшовно: сводка пишется, экрана нет
       this.finalizeEpoch()
     } else {
       this.sampleIndex = next
       this.cursor = this.newCursor(next)
+      this.stepIndex = 0
+      this.lastSourceOp = 0
       this.sampleOpValues = []
     }
   }
 
-  /** Сводка эпохи + переход на экран эпохи. */
+  /** Сводка эпохи (данные лосс-чарта; бесшовно — без экрана). */
   private finalizeEpoch(): void {
     const points = this.epochLossPoints
-    const correct = this.epochCorrect.filter((c) => c).length
     this.completedEpochs = [
       ...this.completedEpochs,
       {
         epoch: this.epoch,
         lossBefore: points[0]!,
         lossAfter: points[points.length - 1]!,
-        accuracy: correct / this.epochCorrect.length,
-        correct,
       },
     ]
-    this.screen = 'epoch-end'
   }
 
-  /** Экран эпохи → следующая эпоха: счётчик +1, курсор на первой операции. */
+  /** Бесшовный старт следующей эпохи: счётчик +1, курсор и цепочка шагов —
+   *  на начало (ревью 2026-12-15, экран эпохи удалён). */
   private startNextEpoch(): void {
     this.epoch += 1
     this.sampleIndex = 0
     this.cursor = this.newCursor(0)
-    this.screen = 'walkthrough'
+    this.stepIndex = 0
+    this.lastSourceOp = 0
     this.epochLossPoints = []
-    this.epochCorrect = []
     this.currentRecord = null
     this.sampleOpValues = []
     this.drill = null
@@ -254,11 +298,11 @@ export class TrainingRun {
     this.model = buildModel(this.scenario)
     this.epoch = 1
     this.sampleIndex = 0
+    this.stepIndex = 0
+    this.lastSourceOp = 0
     this.cursor = this.newCursor(0)
     this.currentRecord = null
-    this.screen = 'walkthrough'
     this.epochLossPoints = []
-    this.epochCorrect = []
     this.sampleOpValues = []
     this.appendStartRecord()
     this.drill = null
@@ -309,11 +353,16 @@ export class TrainingRun {
       // Record строится всегда: ленте шагов нужно число операции в обоих
       // режимах; полный StepRecord публикуется только в пошаговом (R1).
       // Копии маленьких массивов — пренебрежимая цена против второго
-      // дублирования маппинга op→тензор.
+      // дублирования маппинга op→тензор. Значение пишется по ИНДЕКСУ ШАГА
+      // презентации (ревью 2026-12-15): лента и гейты биндингов адресуются
+      // шагами цепочки, не walked-опами.
       const record = buildStepRecord(cursor, op, this.scenario)
-      const values = [...this.sampleOpValues]
-      values[op] = firstOpValue(record)
-      this.sampleOpValues = values
+      const step = this.stepOfOp[op]!
+      if (step >= 0) {
+        const values = [...this.sampleOpValues]
+        values[step] = firstOpValue(record)
+        this.sampleOpValues = values
+      }
       if (this.recording) this.currentRecord = record
     })
   }

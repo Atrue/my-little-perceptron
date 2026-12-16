@@ -345,10 +345,10 @@ describe('SPIRAL_SCENARIO: состав (D-52/D-53, константы апру�
     }
   })
 
-  it('граф циклами по слоям: 70 узлов (64 + 6 станций BCE-цепи, UAT 2026-12-03 №10), 8 рамок «Нейрон 1…7, Лосс»; члены рамок = параметры + «·»/«+» + станции лосс-цепи', () => {
+  it('граф циклами по слоям: 64 узла (станции BCE-цепи сняты с графа — ревью 2026-12-15), 7 рамок «Нейрон 1…7»; члены рамок = параметры + «·»/«+»', () => {
     const spec = SPIRAL_SCENARIO
     const r = spec.render
-    expect(r.nodes).toHaveLength(70)
+    expect(r.nodes).toHaveLength(64)
     expect(r.frames.map((f) => f.title)).toEqual([
       'Нейрон 1',
       'Нейрон 2',
@@ -357,7 +357,6 @@ describe('SPIRAL_SCENARIO: состав (D-52/D-53, константы апру�
       'Нейрон 5',
       'Нейрон 6',
       'Нейрон 7',
-      'Лосс',
     ])
     // каждый узел соединён ребром; рёбра без dangling (T-2-10)
     const known = new Set(r.nodes.map((n) => n.id))
@@ -369,24 +368,22 @@ describe('SPIRAL_SCENARIO: состав (D-52/D-53, константы апру�
       expect(known.has(e.from), `ребро from ${e.from} существует`).toBe(true)
       expect(known.has(e.to), `ребро to ${e.to} существует`).toBe(true)
     }
-    // члены рамок — параметры + «·»/«+» нейрона + станции лосс-цепи (рамка
-    // «Лосс» — UAT №10); значения/активации/входы, σ и «∂» — вне рамок
+    // члены рамок — параметры + «·»/«+» нейрона; значения/активации/входы,
+    // σ и «∂» — вне рамок
     const members = new Set(r.frames.flatMap((f) => f.nodes))
     for (const n of r.nodes) {
-      const internal =
-        n.role === 'param' || (n.kind === 'op' && (n.label === '·' || n.label === '+' || n.id.startsWith('op:loss-')))
+      const internal = n.role === 'param' || (n.kind === 'op' && (n.label === '·' || n.label === '+'))
       expect(members.has(n.id), `${n.id} ${internal ? '— внутренний — член рамки' : '— последующее вычисление — вне рамки'}`).toBe(internal)
     }
-    // группы шагов без dangling-ссылок; шагов = ops.length; лосс-шаг (bce,
-    // №10) — станция цепи BCE в группе, видимые шаги непусты
-    expect(r.stepGroups).toHaveLength(spec.ops.length)
-    for (const [step, ids] of r.stepGroups.entries()) {
-      if (spec.ops[step]?.phase === 'loss') {
-        expect(ids.length, `шаг ${String(step)}: лосс-группа = станции BCE-цепи`).toBe(6)
-      } else {
-        expect(ids.length, `шаг ${String(step)}: группа непуста`).toBeGreaterThan(0)
+    // группы шагов без dangling-ссылок; шагов = 21; anchor/lit/рёбра существуют
+    expect(r.steps).toHaveLength(21)
+    const edgeIds = new Set(r.edges.map((e) => `${e.from}->${e.to}`))
+    for (const [step, s] of r.steps.entries()) {
+      expect(known.has(s.anchor), `шаг ${String(step)}: якорь ${s.anchor} существует`).toBe(true)
+      for (const id of s.lit) expect(known.has(id), `шаг ${String(step)}: lit-узел ${id} существует`).toBe(true)
+      for (const e of s.edges) {
+        expect(edgeIds.has(`${e.from}->${e.to}`), `шаг ${String(step)}: ребро ${e.from}->${e.to} существует`).toBe(true)
       }
-      for (const id of ids) expect(known.has(id), `шаг ${String(step)}: узел ${id} существует`).toBe(true)
     }
   })
 })
@@ -464,17 +461,17 @@ describe('SPIRAL_SCENARIO: детерминизм и сходимость (эм�
 describe('ScenarioRender без звеньевого слоя (D-64 п.1 — формула-хребет удалён целиком)', () => {
   const LESSONS = [LESSON1_SCENARIO, LESSON2_SCENARIO, SPIRAL_SCENARIO] as const
 
-  it.each(LESSONS)('$id: render — ровно 5 канонических полей, без formula/segments/series', (spec) => {
+  it.each(LESSONS)('$id: render — ровно 5 канонических полей, без formula/segments/series/stepGroups', (spec) => {
     // Компиляция-гейт: любое поле типа вне канонического набора роняет tsc -b.
     const compositionGate: keyof ScenarioRender extends
-      'layerSymbols' | 'nodes' | 'edges' | 'stepGroups' | 'frames' ? true : never = true
+      'layerSymbols' | 'nodes' | 'edges' | 'steps' | 'frames' ? true : never = true
     expect(compositionGate, 'состав типа ScenarioRender = 5 канонических полей').toBe(true)
     expect(Object.keys(spec.render).sort(), `${spec.id}: ключи render`).toEqual([
       'edges',
       'frames',
       'layerSymbols',
       'nodes',
-      'stepGroups',
+      'steps',
     ])
   })
 
@@ -538,7 +535,7 @@ describe('Граф: узлы y и «∂» — backward-опа лосс-град�
     expect(r.edges.some((e) => e.from === 'y' && e.to === 'op:mse-grad'), 'ребро y→∂').toBe(true)
   })
 
-  it('спираль: y и op:bce-grad {grad h/2/0 шаг 10} — единое правило A1', () => {
+  it('спираль: y и op:bce-grad {grad h/2/0 шаг 9 — клик «∂»} — единое правило A1 (приход на ŷ — шаг 10)', () => {
     const r = SPIRAL_SCENARIO.render
     const y = r.nodes.find((n) => n.id === 'y')
     expect(y, 'узел-метка y на графе спирали').toBeDefined()
@@ -548,175 +545,96 @@ describe('Граф: узлы y и «∂» — backward-опа лосс-град�
     expect(dg, 'станция backward-опы лосс-градиента на графе').toBeDefined()
     expect(dg!.kind).toBe('op')
     expect(dg!.label).toBe('∂')
-    expect(dg!.value, '∂L/∂ŷ спирали — grad тензора h[2], шаг bce-grad').toEqual({
+    expect(dg!.value, '∂L/∂ŷ спирали — grad тензора h[2], шаг клика «∂»').toEqual({
       kind: 'grad',
       slot: 'h',
       layer: 2,
       index: 0,
-      step: 10,
+      step: 9,
     })
   })
 })
 
 /**
- * Гейты рамки «Лосс» (план 4.1-10, UAT 2026-12-03 №7 визуальная часть/№10):
- * forward-pass получает недостающий шаг «до L» — станции вычисления лосса на
- * графах всех трёх уроков с биндингами lossChain (значения — из expander-цепи,
- * гейт hint.test.ts) и слотом L для итога; рамка-нейрон «Лосс» с коллапсом в
- * блок L (blockLabel); лосс-группа шага = станции (подсветка «от ŷ/y вперёд
- * до L» — inventory loss→входящие рёбра); «∂» сдвинута правее лосс-рамки.
+ * Гейты teardown рамки «Лосс» (ревью владельца 2026-12-15, блок 1): лосс не
+ * отображается на графе — станции «−»/«²»/ln/·/+ и lossChain-биндинги
+ * удалены из всех спеков; «∂» — единственный потребитель ŷ/y (дубль-рёбер
+ * нет); рамка loss (blockLabel L) удалена. Absence — по union имён зоны.
  */
-describe('Граф: рамка «Лосс» — станции вычисления лосса (план 4.1-10, UAT 2026-12-03 №7/№10)', () => {
-  it('урок 1: 11 узлов/11 рёбер/2 рамки; «−» (lossChain[0]) и «²» (слот L) на шаге 2; рёбра цепи; лосс-группа = станции; рамка loss {Лосс, blockLabel L, drill L}', () => {
-    const r = LESSON1_SCENARIO.render
-    expect(r.nodes).toHaveLength(11)
-    expect(r.edges).toHaveLength(11)
-    const sub = r.nodes.find((n) => n.id === 'op:loss-sub')
-    expect(sub, 'станция «−» на графе').toBeDefined()
-    expect(sub!.kind).toBe('op')
-    expect(sub!.label).toBe('−')
-    expect(sub!.value, 'значение «−» — lossChain[0] с гейтом лосс-опы (шаг 2)').toEqual({ kind: 'lossChain', index: 0, step: 2 })
-    const sq = r.nodes.find((n) => n.id === 'op:loss-sq')
-    expect(sq, 'станция «²» на графе').toBeDefined()
-    expect(sq!.label).toBe('²')
-    expect(sq!.value, 'итог лосса — слот L с тем же гейтом').toEqual({ kind: 'tensor', slot: 'L', layer: 0, index: 0, step: 2 })
-    // рёбра цепи лосса; backward-рёбра ŷ/y→∂ не тронуты
-    expect(r.edges.some((e) => e.from === 'ŷ' && e.to === 'op:loss-sub'), 'ребро ŷ→«−»').toBe(true)
-    expect(r.edges.some((e) => e.from === 'y' && e.to === 'op:loss-sub'), 'ребро y→«−»').toBe(true)
-    expect(r.edges.some((e) => e.from === 'op:loss-sub' && e.to === 'op:loss-sq'), 'ребро «−»→«²»').toBe(true)
-    expect(r.edges.some((e) => e.from === 'ŷ' && e.to === 'op:mse-grad'), 'ребро ŷ→∂').toBe(true)
-    expect(r.edges.some((e) => e.from === 'y' && e.to === 'op:mse-grad'), 'ребро y→∂').toBe(true)
-    // лосс-группа шага = станции (не пустая — UAT №7)
-    expect([...r.stepGroups[2]!]).toEqual(['op:loss-sub', 'op:loss-sq'])
-    // рамка «Лосс»: члены = станции (y вне рамки — как x вне нейрона)
-    const frame = r.frames.find((f) => f.id === 'loss')
-    expect(frame, 'рамка «Лосс» на графе').toBeDefined()
-    expect(frame!.title).toBe('Лосс')
-    expect([...frame!.nodes]).toEqual(['op:loss-sub', 'op:loss-sq'])
-    expect(frame!.output).toEqual({ kind: 'tensor', slot: 'L', layer: 0, index: 0, step: 2 })
-    expect(frame!.drill, 'клик по коллапс-блоку — drill лосса').toBe('L')
-    expect(frame!.blockLabel, 'метка коллапс-блока — L').toBe('L')
-    expect(r.frames.map((f) => f.id)).toEqual(['n1', 'loss'])
-    for (const f of r.frames) expect(f.nodes.includes('y'), 'y вне рамок').toBe(false)
-    // «∂» сдвинута правее лосс-рамки (правее обеих станций)
-    const dg = r.nodes.find((n) => n.id === 'op:mse-grad')!
-    expect(dg.col, '«∂» правее станции «²»').toBeGreaterThan(sq!.col)
+describe('Граф: рамка «Лосс» удалена (ревью 2026-12-15) — absence по union имён зоны', () => {
+  const LESSONS = [LESSON1_SCENARIO, LESSON2_SCENARIO, SPIRAL_SCENARIO] as const
+
+  it.each(LESSONS)('$id: нет станций лосса, lossChain, рамки loss; «∂» — единственный потребитель ŷ/y', (spec) => {
+    const r = spec.render
+    const zoneUnion = /op:loss-sub|op:loss-sq|op:loss-log|op:loss-mul1|op:loss-log2|op:loss-mul2|op:loss-add|op:loss-neg/
+    for (const n of r.nodes) {
+      expect(zoneUnion.test(n.id), `${spec.id}: станции лосса удалены (${n.id})`).toBe(false)
+      expect((n.value as { kind?: string } | undefined)?.kind, `${spec.id}: lossChain-биндингов нет (${n.id})`).not.toBe('lossChain')
+    }
+    for (const e of r.edges) {
+      expect(zoneUnion.test(e.from) || zoneUnion.test(e.to), `${spec.id}: рёбер лосс-цепи нет (${e.from}->${e.to})`).toBe(false)
+    }
+    expect(r.frames.some((f) => f.id === 'loss' || f.blockLabel !== undefined), `${spec.id}: рамки loss/blockLabel нет`).toBe(false)
+    // «∂» — единственный потребитель ŷ/y: одно исходящее ребро на каждый
+    const fromYhat = r.edges.filter((e) => e.from === 'ŷ').map((e) => e.to).sort()
+    expect(fromYhat, `${spec.id}: ŷ → только «∂» (приход — то же ребро, входящее)`).toHaveLength(1)
+    const fromY = r.edges.filter((e) => e.from === 'y').map((e) => e.to).sort()
+    expect(fromY, `${spec.id}: y → только «∂»`).toHaveLength(1)
   })
 
-  it('урок 2: зеркально — 13 узлов/13 рёбер/2 рамки, станции и рамка «Лосс» те же', () => {
-    const r = LESSON2_SCENARIO.render
-    expect(r.nodes).toHaveLength(13)
-    expect(r.edges).toHaveLength(13)
-    const sub = r.nodes.find((n) => n.id === 'op:loss-sub')
-    expect(sub, 'станция «−» на графе').toBeDefined()
-    expect(sub!.value).toEqual({ kind: 'lossChain', index: 0, step: 2 })
-    const sq = r.nodes.find((n) => n.id === 'op:loss-sq')
-    expect(sq!.value).toEqual({ kind: 'tensor', slot: 'L', layer: 0, index: 0, step: 2 })
-    expect(r.edges.some((e) => e.from === 'ŷ' && e.to === 'op:loss-sub'), 'ребро ŷ→«−»').toBe(true)
-    expect(r.edges.some((e) => e.from === 'y' && e.to === 'op:loss-sub'), 'ребро y→«−»').toBe(true)
-    expect(r.edges.some((e) => e.from === 'op:loss-sub' && e.to === 'op:loss-sq'), 'ребро «−»→«²»').toBe(true)
-    expect([...r.stepGroups[2]!]).toEqual(['op:loss-sub', 'op:loss-sq'])
-    const frame = r.frames.find((f) => f.id === 'loss')
-    expect(frame, 'рамка «Лосс» на графе').toBeDefined()
-    expect([...frame!.nodes]).toEqual(['op:loss-sub', 'op:loss-sq'])
-    expect(frame!.blockLabel).toBe('L')
-    expect(r.frames.map((f) => f.id)).toEqual(['n1', 'loss'])
-    const dg = r.nodes.find((n) => n.id === 'op:mse-grad')!
-    expect(dg.col).toBeGreaterThan(sq!.col)
-  })
-
-  it('спираль: 70 узлов/8 рамок; шесть станций BCE-цепи ln/·/ln/·/+/− с lossChain 0..4 и слотом L (шаг 9); лосс-группа = станции; «∂» правее рамки', () => {
-    const r = SPIRAL_SCENARIO.render
-    expect(r.nodes).toHaveLength(70)
-    expect(r.frames).toHaveLength(8)
-    const expected = [
-      { id: 'op:loss-log', label: 'ln', index: 0 },
-      { id: 'op:loss-mul1', label: '·', index: 1 },
-      { id: 'op:loss-log2', label: 'ln', index: 2 },
-      { id: 'op:loss-mul2', label: '·', index: 3 },
-      { id: 'op:loss-add', label: '+', index: 4 },
-    ]
-    for (const e of expected) {
-      const st = r.nodes.find((n) => n.id === e.id)
-      expect(st, `станция ${e.id} на графе`).toBeDefined()
-      expect(st!.label, `глиф станции ${e.id}`).toBe(e.label)
-      expect(st!.value, `биндинг станции ${e.id} — lossChain[${String(e.index)}] с гейтом шага 9`).toEqual({
-        kind: 'lossChain',
-        index: e.index,
-        step: 9,
-      })
+  it.each(LESSONS)('$id: цепочка шагов полна — сумма ops[] = walk, фазы ⊆ {forward, backward, update}, hop-шаги без оп', (spec) => {
+    const steps = spec.render.steps
+    const total = steps.reduce((acc, s) => acc + s.ops.length, 0)
+    expect(total, `${spec.id}: покрытие walked-оп полное`).toBe(spec.ops.length)
+    for (const s of steps) {
+      expect(['forward', 'backward', 'update'], `${spec.id}: фаза шага ${s.id}`).toContain(s.phase)
+      if (s.ops.length === 0) expect(s.id, `${spec.id}: hop-шаг без оп`).toBe(s.id)
     }
-    const neg = r.nodes.find((n) => n.id === 'op:loss-neg')
-    expect(neg, 'итоговая станция «−» на графе').toBeDefined()
-    expect(neg!.label).toBe('−')
-    expect(neg!.value, 'итог BCE — слот L с гейтом шага 9').toEqual({ kind: 'tensor', slot: 'L', layer: 2, index: 0, step: 9 })
-    // рёбра цепи: ŷ/y → ln, далее по станциям до «−»; backward-рёбра не тронуты
-    expect(r.edges.some((e) => e.from === 'ŷ' && e.to === 'op:loss-log'), 'ребро ŷ→ln').toBe(true)
-    expect(r.edges.some((e) => e.from === 'y' && e.to === 'op:loss-log'), 'ребро y→ln').toBe(true)
-    const chain = ['op:loss-log', 'op:loss-mul1', 'op:loss-log2', 'op:loss-mul2', 'op:loss-add', 'op:loss-neg']
-    for (let i = 0; i < chain.length - 1; i++) {
-      expect(r.edges.some((e) => e.from === chain[i] && e.to === chain[i + 1]!), `ребро цепи ${chain[i]}→${chain[i + 1]}`).toBe(true)
-    }
-    expect(r.edges.some((e) => e.from === 'ŷ' && e.to === 'op:bce-grad'), 'ребро ŷ→∂').toBe(true)
-    // лосс-группа шага (индекс 9) = станции
-    expect([...r.stepGroups[9]!]).toEqual(chain)
-    // рамка «Лосс» — восьмая
-    const frame = r.frames.find((f) => f.id === 'loss')
-    expect(frame, 'рамка «Лосс» на графе спирали').toBeDefined()
-    expect([...frame!.nodes]).toEqual(chain)
-    expect(frame!.output).toEqual({ kind: 'tensor', slot: 'L', layer: 2, index: 0, step: 9 })
-    expect(frame!.drill).toBe('L')
-    expect(frame!.blockLabel).toBe('L')
-    expect(r.frames.map((f) => f.id)).toEqual(['n1', 'n2', 'n3', 'n4', 'n5', 'n6', 'n7', 'loss'])
-    // «∂» сдвинута правее всех станций лосс-рамки
-    const dg = r.nodes.find((n) => n.id === 'op:bce-grad')!
-    const maxStationCol = Math.max(...r.nodes.filter((n) => n.id.startsWith('op:loss-')).map((n) => n.col))
-    expect(dg.col, '«∂» правее лосс-рамки').toBeGreaterThan(maxStationCol)
   })
 })
 
 /**
- * Гейты волны ∂ (план 4.1-11, UAT 2026-12-03 №8): значение ∂ на узле графа
- * появляется ровно шагом backward-волны — шагом walked-опы, которая пишет/
- * показывает этот градиент; до своего хопа — undefined («н/д» в стабильном
- * слоте под узлом). Значения — НЕ обгоняют волну: на mse-grad шаге ∂ виден
- * только на ŷ; на шаге «+» (add-grad) — на z, «+», «·» и b; на шаге «·»
- * (matvec-grad) — на W и x. Гейт (г) сверяет step каждого grad-биндинга
- * спеков с ожидаемым walked-индексом хопа — защита от дрейфа спек/walk.
+ * Гейты волны ∂ (план 4.1-11 + ревью 2026-12-15): значение ∂ на узле графа
+ * появляется ровно шагом backward-волны — индексом ШАГА ПРЕЗЕНТАЦИИ, который
+ * показывает этот градиент (гейты биндингов — презентационные индексы); до
+ * своего хопа — undefined («н/д» в стабильном слоте под узлом). Новая цепочка
+ * уроков 1–2: «∂» (3) вычисляет ∂L/∂ŷ на станции, приход на ŷ — отдельный
+ * шаг (4), «+»-hop (5) — ∂ на «+», веер (6) — градиенты «·»/W/b/x.
+ * Гейт (г) сверяет step каждого grad-биндинга спеков с ожидаемым индексом
+ * шага — защита от дрейфа спек/цепочки.
  *
- * Драйвер — фасад run (прецедент formulaTokens.test): swapLesson → курсор →
- * advance до walked-индекса → nodeGrad по списку узлов (bindingGrad читает
- * sampleOpValues прогона — те же числа, что видит UI).
+ * Драйвер — ФАСАД run (прецедент formulaTokens.test): swapLesson → advance по
+ * шагам цепочки → nodeGrad по списку узлов (bindingGrad читает
+ * sampleOpValues прогона — те же числа, что видит UI; hop-шаги заполняют
+ * значения бэктолом/advance-ом — сырой курсор их не пишет).
  */
 
-/** nodeGrad узла id после advance до walked-индекса включительно (свежий прогон спека). */
-function gradAfter(spec: ScenarioModel, through: number, id: string): number | undefined {
+/** nodeGrad узла id после advance до индекса шага включительно (свежий прогон спека). */
+function gradAfter(spec: ScenarioModel, throughStep: number, id: string): number | undefined {
   swapLesson(spec.id)
-  const cursor = getRun().activeCursor
-  for (let k = 0; k <= through; k++) cursor.advance()
+  const r = getRun()
+  for (let k = 0; k <= throughStep; k++) r.advance()
   const nodes = new Map(spec.render.nodes.map((n) => [n.id, n]))
   return nodeGrad(nodes, id)
 }
 
-/** Ожидаемые шаги хопов grad-биндингов линейного урока (walked-индексы после
- *  расщепления: mse-grad 3, add-grad 4, matvec-grad 5). Для identity-уроков
- *  zPost-алиас: ∂L/∂z пишется на лосс-градиенте (шаг 3), но ПОКАЗЫВАЕТСЯ
- *  шагом «+» (4) — показ позже записи, замечание №8. */
+/** Ожидаемые шаги хопов grad-биндингов линейного урока (презентационные
+ *  индексы, ревью 2026-12-15: «∂» 3 → приход на ŷ 4 → «+»-hop 5 → веер 6). */
 const LINEAR_HOPS: Readonly<Record<string, number>> = {
-  ŷ: 3,
-  z: 4,
-  'op:add': 4,
-  'op:matvec': 4,
-  'b[0]': 4,
-  'W[0]': 5,
-  'x[0]': 5,
-  'W[1]': 5,
-  'x[1]': 5,
+  ŷ: 4,
+  'op:add': 5,
+  'op:matvec': 6,
+  'b[0]': 6,
+  'W[0]': 6,
+  'x[0]': 6,
+  'W[1]': 6,
+  'x[1]': 6,
 }
 
-/** Ожидаемые шаги хопов спирали — по слоям от выхода (walked-индексы:
- *  bce-grad 10, sigmoid-grad 11, add/matvec-grad L3 12/13, tanh-grad L2 14,
- *  add/matvec-grad L2 15/16, tanh-grad L1 17, add/matvec-grad L1 18/19). */
+/** Ожидаемые шаги хопов спирали — по слоям от выхода (презентационные
+ *  индексы: «∂» 9, приход ŷ 10, sigmoid-grad 11, add/matvec-grad L3 12/13,
+ *  tanh-grad L2 14, add/matvec-grad L2 15/16, tanh-grad L1 17,
+ *  add/matvec-grad L1 18/19; walked ≥ 11 = презентационным индексам). */
 const SPIRAL_HOPS: Readonly<Record<string, number>> = Object.fromEntries(
   [
     ...['x[0]', 'x[1]'].map((id) => [id, 19] as const),
@@ -735,53 +653,57 @@ const SPIRAL_HOPS: Readonly<Record<string, number>> = Object.fromEntries(
     ...Array.from({ length: 3 }, (_, j) => [`op:tanh2[${String(j)}]`, 13] as const),
     ...Array.from({ length: 3 }, (_, j) => [`a2[${String(j)}]`, 13] as const),
     ...Array.from({ length: 3 }, (_, m) => [`W3[${String(m)}]`, 13] as const),
-    ...[['b3[0]', 12], ['op:matvec3', 11], ['op:add3', 11], ['z3', 11], ['op:sigmoid', 10], ['ŷ', 10]] as const,
+    ...[['b3[0]', 12], ['op:matvec3', 11], ['op:add3', 11], ['z3', 11], ['op:sigmoid', 9], ['ŷ', 10]] as const,
   ].map(([id, step]) => [id, step]),
 )
 
-describe('волна ∂: значения градиентов появляются шагом backward (UAT 2026-12-03 №8, план 4.1-11)', () => {
-  it('(а) урок 1, walked-индекс 3 (mse-grad): ∂ виден только на ŷ; z/«+»/«·»/b/W/x — «н/д»', () => {
+describe('волна ∂: значения градиентов появляются шагом backward (UAT 2026-12-03 №8; ревью 2026-12-15)', () => {
+  it('(а) урок 1, шаг 3 («∂», mse-grad): ∂L/∂ŷ ещё не на узлах — приход отдельным шагом', () => {
     const spec = LESSON1_SCENARIO
-    expect(gradAfter(spec, 3, 'ŷ'), 'ŷ — число (∂L/∂ŷ с лосс-градиента)').toBeDefined()
-    for (const id of ['z', 'op:add', 'op:matvec', 'b[0]', 'W[0]', 'x[0]']) {
-      expect(gradAfter(spec, 3, id), `${id}: до своего хопа — «н/д»`).toBeUndefined()
+    for (const id of ['ŷ', 'op:add', 'op:matvec', 'b[0]', 'W[0]', 'x[0]']) {
+      expect(gradAfter(spec, 3, id), `${id}: до прихода волны — «н/д»`).toBeUndefined()
     }
   })
 
-  it('(б) урок 1, walked-индекс 4 (add-grad, хоп «+»): z/«+»/«·»/b — числа; W/x — «н/д»', () => {
+  it('(б) урок 1, шаг 4 (приход на ŷ): ŷ — число; «+»/«·»/b/W/x — «н/д»', () => {
     const spec = LESSON1_SCENARIO
-    for (const id of ['z', 'op:add', 'op:matvec', 'b[0]']) {
-      expect(gradAfter(spec, 4, id), `${id}: ∂ с хопа «+»`).toBeDefined()
-    }
-    for (const id of ['W[0]', 'x[0]']) {
-      expect(gradAfter(spec, 4, id), `${id}: вес-градиент — следующий шаг`).toBeUndefined()
+    expect(gradAfter(spec, 4, 'ŷ'), '∂L/∂ŷ приходит на ŷ своим шагом').toBeDefined()
+    for (const id of ['op:add', 'op:matvec', 'b[0]', 'W[0]', 'x[0]']) {
+      expect(gradAfter(spec, 4, id), `${id}: до своего хопа — «н/д»`).toBeUndefined()
     }
   })
 
-  it('(в) урок 1, walked-индекс 5 (matvec-grad, хоп «·»): все ∂-узлы несут числа', () => {
+  it('(в) урок 1, шаг 5 («+»-hop): «+» — число; веер — следующий шаг', () => {
     const spec = LESSON1_SCENARIO
-    for (const id of ['ŷ', 'z', 'op:add', 'op:matvec', 'b[0]', 'W[0]', 'x[0]']) {
-      expect(gradAfter(spec, 5, id), `${id}: backward завершён`).toBeDefined()
+    expect(gradAfter(spec, 5, 'op:add'), '∂ на «+» — своим шагом').toBeDefined()
+    for (const id of ['op:matvec', 'b[0]', 'W[0]', 'x[0]']) {
+      expect(gradAfter(spec, 5, id), `${id}: веер — следующий шаг`).toBeUndefined()
     }
   })
 
-  it('(а–в) урок 2 — зеркало урока 1 (те же walked-индексы 3/4/5)', () => {
+  it('(г) урок 1, шаг 6 (веер): все ∂-узлы несут числа', () => {
+    const spec = LESSON1_SCENARIO
+    for (const id of ['ŷ', 'op:add', 'op:matvec', 'b[0]', 'W[0]', 'x[0]']) {
+      expect(gradAfter(spec, 6, id), `${id}: backward завершён`).toBeDefined()
+    }
+  })
+
+  it('(а–г) урок 2 — зеркало урока 1', () => {
     const spec = LESSON2_SCENARIO
-    expect(gradAfter(spec, 3, 'ŷ'), 'ŷ — число на mse-grad').toBeDefined()
-    expect(gradAfter(spec, 3, 'z'), 'z до хопа — «н/д»').toBeUndefined()
-    for (const id of ['z', 'op:add', 'op:matvec', 'b[0]']) {
-      expect(gradAfter(spec, 4, id), `${id}: ∂ с хопа «+»`).toBeDefined()
-    }
-    expect(gradAfter(spec, 4, 'W[1]'), 'W до хопа «·» — «н/д»').toBeUndefined()
-    for (const id of ['ŷ', 'z', 'op:add', 'op:matvec', 'b[0]', 'W[0]', 'W[1]', 'x[0]', 'x[1]']) {
-      expect(gradAfter(spec, 5, id), `${id}: backward завершён`).toBeDefined()
+    expect(gradAfter(spec, 3, 'ŷ'), 'ŷ до прихода — «н/д»').toBeUndefined()
+    expect(gradAfter(spec, 4, 'ŷ'), 'ŷ — число на приходе').toBeDefined()
+    expect(gradAfter(spec, 5, 'op:add'), '∂ на «+» — своим шагом').toBeDefined()
+    expect(gradAfter(spec, 5, 'W[1]'), 'W до веера — «н/д»').toBeUndefined()
+    for (const id of ['ŷ', 'op:add', 'op:matvec', 'b[0]', 'W[0]', 'W[1]', 'x[0]', 'x[1]']) {
+      expect(gradAfter(spec, 6, id), `${id}: backward завершён`).toBeDefined()
     }
   })
 
-  it('(волна) спираль: хопы по слоям от выхода — ŷ 10; z3 11; b3 12; a2/W3 13; z2 14; b2 15; a1/W2 16; z1 17; b1 18; x/W1 19', () => {
+  it('(волна) спираль: хопы по слоям от выхода — «∂» 9; ŷ 10; z3 11; b3 12; a2/W3 13; z2 14; b2 15; a1/W2 16; z1 17; b1 18; x/W1 19', () => {
     const spec = SPIRAL_SCENARIO
-    // через bce-grad (10): ŷ — число, z3 ещё нет
-    expect(gradAfter(spec, 10, 'ŷ'), 'ŷ с лосс-градиента').toBeDefined()
+    // через «∂» (9): на узлах ещё ничего; hop (10) — ŷ
+    expect(gradAfter(spec, 9, 'ŷ'), 'ŷ до hop-прихода — «н/д»').toBeUndefined()
+    expect(gradAfter(spec, 10, 'ŷ'), 'ŷ с hop-прихода').toBeDefined()
     expect(gradAfter(spec, 10, 'z3'), 'z3 до sigmoid-grad — «н/д»').toBeUndefined()
     // через matvec-grad L3 (13): z3-семейство, b3, a2/W3 — числа; z2-семейство ещё нет
     for (const id of ['z3', 'op:add3', 'op:matvec3', 'b3[0]', 'a2[0]', 'W3[0]']) {

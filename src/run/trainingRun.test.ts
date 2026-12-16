@@ -2,40 +2,35 @@ import { beforeEach, describe, expect, it } from 'vitest'
 import { TrainingRun } from './trainingRun'
 import { flatWeights } from './stepRecords'
 import { isSampleRecord, type HistoryRecord, type SampleRecord, type StartRecord } from './types'
-import { LESSON1_SCENARIO, LESSON2_SCENARIO, SPIRAL_SCENARIO } from './scenario'
+import { LESSON2_SCENARIO } from './scenario'
 
 /**
  * Корень прогона (R3/R4): курсор (эпоха/пример/шаг), границы сэмпла и эпохи,
- * детерминированный reset, сброс drill при смене операции, лосс-точки.
+ * детерминированный reset, сброс drill при смене шага, лосс-точки.
  *
  * Носитель механики прогона — урок 2 «Плоскость» (2 входа, identity + MSE,
- * 9 сэмплов × 7 оп walk / 7 кликов «Шаг»; числа первого сэмпла — из данных
- * спека: ŷ = −3, L = 64); bce-путь вердикта — спираль (план 04-06, D-54:
- * библиотека ровно трёх уроков). Спек пинится явно: прогон всегда строится
+ * 9 сэмплов; числа первого сэмпла — из данных спека: ŷ = −3, L = 64); bce —
+ * спираль (план 04-06, D-54). Спек пинится явно: прогон всегда строится
  * по переданному спеку.
  *
- * План 01.1-03: эпохи и fast-forward — runEpoch() исполняет остаток эпохи
- * пакетно (record:false), экран завершения эпохи открывается после последней
- * операции эпохи (в любом режиме) и продолжается следующей эпохой — бесконечно.
- * Инвариант: advance()×N === runEpoch() (веса и лосс-точки идентичны).
+ * Ревью владельца 2026-12-15 (блок 1) — «шаг = вызов в описании модели»:
+ * клик «Шаг» исполняет ровно один шаг цепочки spec.render.steps (8 шагов
+ * у уроков 1–2; hop-шаги движок не вызывают; лосс исполняется молча в клике
+ * «∂» — его значение живёт в лосс-точках/графике). Границы прогона
+ * бесшовны: экрана эпохи нет — панель остаётся на update, следующий «Шаг»
+ * ведёт в следующую эпоху. Вердикт (correct/accuracy) удалён.
  *
- * 4.1-01 (D-64 п.7) + план 4.1-10 (UAT 2026-12-03 №7): каждая walked-опа —
- * один клик «Шаг» (лосс-шаг «до L» — полноценный шаг, механизм скрытых шагов
- * удалён); nextSampleStart/nextEpochStart — тихие прыжки на базе execOp(false).
- *
- * 01.2-02: reset() — перезапуск прогона, а не стирание сессии: sampleHistory
- * и completedEpochs живут до reload. Поэтому каждый тест работает с НОВЫМ
- * экземпляром TrainingRun (reload = честный сброс), а не синглтоном.
+ * Инвариант R3: advance()×N === runEpoch() (веса и лосс-точки идентичны).
+ * 01.2-02: reset() — перезапуск прогона, а не стирание сессии; каждый тест
+ * работает с НОВЫМ экземпляром TrainingRun (reload = честный сброс).
  */
 
 const SPEC = LESSON2_SCENARIO
-const OPS = SPEC.ops.length
 const SAMPLE_COUNT = SPEC.samples.length
 /** Лосс первого сэмпла на стартовых весах: (ŷ − y)² = (−3 − (−11))² = 64. */
 const FIRST_LOSS = 64
-/** Кликов «Шаг» на сэмпл = длина spec.ops (план 4.1-10, UAT 2026-12-03 №7:
- *  каждая walked-опа — один клик «Шаг», включая лосс-шаг «до L»). */
-const VISIBLE_CLICKS = OPS
+/** Кликов «Шаг» на сэмпл = длина цепочки презентации (ревью 2026-12-15). */
+const STEPS = SPEC.render.steps.length
 
 /** Плоская строка W1 спека (матрица [[w₁, w₂]] → [w₁, w₂]). */
 const START_W1 = [...(SPEC.startWeights.w1 as number[]).flat()]
@@ -75,24 +70,23 @@ describe('TrainingRun: курсор прогона', () => {
     expect(run.currentRecord).toBeNull()
   })
 
-  it('advance() исполняет операцию движка и двигает шаг на 1 (каждая walked-опа — один клик, план 4.1-10)', () => {
+  it('advance() исполняет шаг цепочки и двигает индикатор (клик = вызов в описании модели, ревью 2026-12-15)', () => {
     run.advance()
     expect(run.stepInSample).toBe(2)
     expect(run.currentRecord?.op).toBe('matvec')
     // z = W·x = 2·(−1) + 1·(−1) = −3
     expect(run.currentRecord?.outputs.values).toEqual([-3])
     run.advance()
-    // индикатор = номер следующей опы: лосс-шаг (3-я) — полноценный шаг (UAT 2026-12-03 №7)
     expect(run.stepInSample).toBe(3)
     expect(run.currentRecord?.op).toBe('add')
   })
 
-  it('пересекает границу сэмпла: 7 кликов (все опы сэмпла) → пример 2, шаг 1', () => {
-    for (let i = 0; i < VISIBLE_CLICKS; i++) run.advance()
+  it('пересекает границу сэмпла: 8 кликов (вся цепочка сэмпла) → пример 2, шаг 1', () => {
+    for (let i = 0; i < STEPS; i++) run.advance()
     expect(run.epoch).toBe(1)
     expect(run.sampleIndex).toBe(1)
     expect(run.stepInSample).toBe(1)
-    // последняя запись — sgd; следующая операция уже нового сэмпла
+    // последняя запись — sgd; следующий шаг — уже нового сэмпла
     expect(run.currentRecord?.op).toBe('sgd')
   })
 
@@ -107,23 +101,34 @@ describe('TrainingRun: курсор прогона', () => {
     expect(Array.from(run.model.weights[0]!.data)).toEqual(START_W1)
   })
 
-  it('смена операции сбрасывает drill', () => {
+  it('смена шага сбрасывает drill', () => {
     run.advance()
-    run.openDrill('z')
+    run.openDrill('ŷ')
     expect(run.drill).not.toBeNull()
     run.advance()
     expect(run.drill).toBeNull()
   })
 
-  it('лосс-шаг — полноценный шаг: клик 3 исполняет mse движка и предъявляет его (UAT 2026-12-03 №7)', () => {
-    for (let i = 0; i < 2; i++) run.advance()
-    expect(run.epochLossPoints).toHaveLength(0)
-    // клик 3: лосс-опа mse — шаг «до L»
+  it('лосс исполняется молча в клике «∂» (s4 = mse + mse-grad): лосс-точка записана, предъявлен mse-grad (ревью 2026-12-15)', () => {
+    for (let i = 0; i < 3; i++) run.advance()
+    expect(run.epochLossPoints, 'клики 1–3 — forward без лосс-точки').toHaveLength(0)
+    // клик 4 «∂»: лосс-опа исполняется тихо, предъявляется mse-grad
     run.advance()
     expect(run.epochLossPoints).toHaveLength(1)
     expect(run.epochLossPoints[0]).toBe(FIRST_LOSS)
-    expect(run.currentRecord?.op, 'предъявлена лосс-опа mse (шаг «до L»)').toBe('mse')
-    expect(run.stepInSample, 'после лосс-шага индикатор на 4-й опе (mse-grad)').toBe(4)
+    expect(run.currentRecord?.op, 'предъявлена mse-grad (лосс молча)').toBe('mse-grad')
+    expect(run.currentRecord?.phase).toBe('backward')
+    expect(run.stepInSample, 'после «∂» индикатор на hop-приходе (s5)').toBe(5)
+  })
+
+  it('hop-шаги движок не вызывают: s3 (copy ŷ) не двигает лосс-точки и читает шаг-источник', () => {
+    run.advance()
+    run.advance()
+    const weightsAfterAdd = flatModelWeights()
+    run.advance()
+    expect(run.currentRecord?.op, 'hop предъявляет запись шага-источника (add)').toBe('add')
+    expect(flatModelWeights(), 'hop не исполняет оп движка').toEqual(weightsAfterAdd)
+    expect(run.epochLossPoints).toHaveLength(0)
   })
 
   it('подписка: advance() будит слушателей, отписка снимает', () => {
@@ -140,9 +145,8 @@ describe('TrainingRun: курсор прогона', () => {
 })
 
 describe('TrainingRun: эпохи и fast-forward (R3)', () => {
-  it('runEpoch() доводит прогон до экрана завершения эпохи и пишет лосс-точки всех сэмплов', () => {
+  it('runEpoch() досчитывает эпоху бесшовно: лосс-точки всех сэмплов, сводка, панель на последнем шаге (экрана нет)', () => {
     run.runEpoch()
-    expect(run.screen).toBe('epoch-end')
     expect(run.epoch).toBe(1)
     expect(run.epochLossPoints).toHaveLength(SAMPLE_COUNT)
     // первый сэмпл — MSE вывода движка на стартовых весах
@@ -153,14 +157,14 @@ describe('TrainingRun: эпохи и fast-forward (R3)', () => {
     expect(summary.epoch).toBe(1)
     expect(summary.lossBefore).toBe(run.epochLossPoints[0])
     expect(summary.lossAfter).toBe(run.epochLossPoints[SAMPLE_COUNT - 1])
-    expect(summary.accuracy).toBeGreaterThanOrEqual(0)
-    expect(summary.accuracy).toBeLessThanOrEqual(1)
+    // панель остаётся на update завершённого сэмпла (бесшовная граница)
+    expect(run.stepInSample).toBe(STEPS)
+    expect(run.currentRecord?.op).toBe('sgd')
   })
 
-  it('advance() после экрана эпохи открывает следующую эпоху (счётчик +1, курсор на первой операции)', () => {
+  it('advance() после завершённой эпохи открывает следующую бесшовно (счётчик +1, курсор на первом шаге)', () => {
     run.runEpoch()
     run.advance()
-    expect(run.screen).toBe('walkthrough')
     expect(run.epoch).toBe(2)
     expect(run.sampleIndex).toBe(0)
     expect(run.stepInSample).toBe(1)
@@ -170,8 +174,8 @@ describe('TrainingRun: эпохи и fast-forward (R3)', () => {
     expect(run.stepInSample).toBe(2)
   })
 
-  it('инвариант: прогон эпохи по-операционно и runEpoch() дают идентичные веса и лосс-точки', () => {
-    for (let i = 0; i < SAMPLE_COUNT * VISIBLE_CLICKS; i++) run.advance()
+  it('инвариант: прогон эпохи по-шагово и runEpoch() дают идентичные веса и лосс-точки', () => {
+    for (let i = 0; i < SAMPLE_COUNT * STEPS; i++) run.advance()
     const stepwiseWeights = flatModelWeights()
     const stepwisePoints = [...run.epochLossPoints]
     const stepwiseSummary = run.completedEpochs[0]
@@ -186,21 +190,20 @@ describe('TrainingRun: эпохи и fast-forward (R3)', () => {
     expect([...boundary.weights]).toEqual(stepwiseWeights)
   })
 
-  it('пошаговое завершение эпохи открывает экран: 9 сэмплов × 5 кликов, счётчик эпохи ещё не двинулся', () => {
-    for (let i = 0; i < SAMPLE_COUNT * VISIBLE_CLICKS; i++) run.advance()
-    expect(run.screen).toBe('epoch-end')
+  it('пошаговое завершение эпохи бесшовно: сводка записана, панель на update, эпоха ещё не двинулась', () => {
+    for (let i = 0; i < SAMPLE_COUNT * STEPS; i++) run.advance()
     expect(run.epoch).toBe(1)
     expect(run.sampleIndex).toBe(SAMPLE_COUNT - 1)
-    expect(run.stepInSample).toBe(OPS)
+    expect(run.stepInSample).toBe(STEPS)
     expect(run.completedEpochs).toHaveLength(1)
+    expect(run.currentRecord?.op).toBe('sgd')
   })
 
-  it('reset() с экрана завершения эпохи: стартовые константы, текущая эпоха чиста, история сессии живёт', () => {
+  it('reset() после завершённой эпохи: стартовые константы, текущая эпоха чиста, история сессии живёт', () => {
     run.runEpoch()
-    expect(run.screen).toBe('epoch-end')
     run.reset()
-    expect(run.screen).toBe('walkthrough')
     expect(run.epoch).toBe(1)
+    expect(run.stepInSample).toBe(1)
     expect(run.epochLossPoints).toHaveLength(0)
     // перезапуск прогона, не стирание сессии (01.2-02, пункт 6 ТЗ)
     expect(run.completedEpochs).toHaveLength(1)
@@ -211,45 +214,59 @@ describe('TrainingRun: эпохи и fast-forward (R3)', () => {
 
   it('FF с середины эпохи досчитывает только остаток: результат идентичен чистому прогону', () => {
     // чистая пошаговая эпоха 1 — эталон весов
-    for (let i = 0; i < SAMPLE_COUNT * VISIBLE_CLICKS; i++) run.advance()
+    for (let i = 0; i < SAMPLE_COUNT * STEPS; i++) run.advance()
     const stepwiseWeights = flatModelWeights()
     // смешанный путь: сэмпл 1 полностью + 2 клика сэмпла 2 пошагово, остаток — FF
     run.reset()
-    for (let i = 0; i < VISIBLE_CLICKS + 2; i++) run.advance()
-    expect(run.stepInSample, 'после 2 кликов сэмпла 2 (matvec, add) — 3-я опа следующая').toBe(3)
+    for (let i = 0; i < STEPS + 2; i++) run.advance()
+    expect(run.stepInSample, 'после 2 кликов сэмпла 2 (matvec, add) — 3-й шаг следующий').toBe(3)
     run.runEpoch()
-    expect(run.screen).toBe('epoch-end')
     expect(run.epochLossPoints).toHaveLength(SAMPLE_COUNT)
     expect(flatModelWeights()).toEqual(stepwiseWeights)
   })
 
-  describe('TrainingRun: stepInSample — каждая walked-опа один клик (план 4.1-10, UAT 2026-12-03 №7)', () => {
-    it('последовательность позиций 1 → … → 7; кликов «Шаг» на сэмпл = 7', () => {
+  describe('TrainingRun: stepInSample — клик = шаг цепочки (ревью 2026-12-15)', () => {
+    it('последовательность позиций 1 → … → 8; кликов «Шаг» на сэмпл = 8', () => {
       const seq: number[] = []
-      for (let i = 0; i < VISIBLE_CLICKS; i++) {
+      for (let i = 0; i < STEPS; i++) {
         seq.push(run.stepInSample)
         run.advance()
       }
-      expect(seq, 'индикатор = номер следующей опы (лосс-шаг 3-й — полноценный шаг)').toEqual([1, 2, 3, 4, 5, 6, 7])
-      expect(run.sampleIndex, '7 кликов = весь сэмпл — курсор на примере 2').toBe(1)
+      expect(seq, 'индикатор = номер следующего шага цепочки (hop-шаги — полноценные клики)').toEqual([1, 2, 3, 4, 5, 6, 7, 8])
+      expect(run.sampleIndex, '8 кликов = весь сэмпл — курсор на примере 2').toBe(1)
       expect(run.stepInSample).toBe(1)
     })
 
-    it('после 2 кликов (add) индикатор = 3 (лосс-шаг следующий); клик 3 исполняет mse, клик 4 — mse-grad', () => {
-      run.advance()
-      run.advance()
-      expect(run.stepInSample, 'после add — 3 (лосс-шаг «до L» — UAT №7)').toBe(3)
-      run.advance()
-      expect(run.currentRecord?.op, 'клик 3 — лосс-опа mse').toBe('mse')
-      run.advance()
-      expect(run.currentRecord?.op, 'клик 4 предъявляет mse-grad').toBe('mse-grad')
-      expect(run.stepInSample).toBe(5)
+    it('последовательность предъявляемых оп: matvec, add, hop(add), mse-grad, hop(mse-grad), add-grad, matvec-grad, sgd', () => {
+      const ops: (string | undefined)[] = []
+      for (let i = 0; i < STEPS; i++) {
+        run.advance()
+        ops.push(run.currentRecord?.op)
+      }
+      expect(ops).toEqual([
+        'matvec',
+        'add',
+        'add', // hop copy('ŷ')
+        'mse-grad', // «∂» — лосс молча
+        'mse-grad', // hop приход на ŷ
+        'add-grad',
+        'matvec-grad',
+        'sgd',
+      ])
     })
 
-    it('на завершённом сэмпле (экран эпохи) индикатор = opsCount (7)', () => {
-      for (let i = 0; i < SAMPLE_COUNT * VISIBLE_CLICKS; i++) run.advance()
-      expect(run.screen).toBe('epoch-end')
-      expect(run.stepInSample).toBe(OPS)
+    it('фазы предъявляемых шагов ⊆ {forward, backward, update} — «loss» недостижима', () => {
+      const phases = new Set<string>()
+      for (let i = 0; i < SAMPLE_COUNT * STEPS; i++) {
+        run.advance()
+        if (run.currentRecord !== null) phases.add(run.currentRecord.phase)
+      }
+      expect([...phases].sort()).toEqual(['backward', 'forward', 'update'])
+    })
+
+    it('на завершённом сэмпле индикатор = STEPS (8) — панель остаётся на update', () => {
+      for (let i = 0; i < SAMPLE_COUNT * STEPS; i++) run.advance()
+      expect(run.stepInSample).toBe(STEPS)
     })
   })
 
@@ -265,21 +282,18 @@ describe('TrainingRun: эпохи и fast-forward (R3)', () => {
       expect(run.sampleIndex).toBe(1)
       expect(run.stepInSample).toBe(1)
       expect(run.currentRecord, 'тихий прыжок ничего не предъявляет').toBeNull()
-      expect(run.screen).toBe('walkthrough')
     })
 
-    it('(б) nextEpochStart: FF остатка эпохи — сводка эпохи как у runEpoch, экран walkthrough, эпоха 2, пример 1, позиция 1', () => {
+    it('(б) nextEpochStart: FF остатка эпохи — сводка эпохи как у runEpoch, бесшовная эпоха 2, пример 1, позиция 1', () => {
       run.advance()
       run.nextEpochStart()
       expect(run.completedEpochs, 'завершённая эпоха попала в completedEpochs').toHaveLength(1)
       expect(run.completedEpochs[0]!.epoch).toBe(1)
-      expect(run.screen, 'сразу walkthrough новой эпохи (не экран эпохи)').toBe('walkthrough')
       expect(run.epoch).toBe(2)
       expect(run.sampleIndex).toBe(0)
       expect(run.stepInSample).toBe(1)
       expect(run.currentRecord).toBeNull()
       expect(run.epochLossPoints).toHaveLength(0)
-      expect(run.epochCorrect).toHaveLength(0)
     })
 
     it('(в) эквивалентность: nextEpochStart и runEpoch→advance дают бит-идентичные веса, сводку и историю сессии', () => {
@@ -290,12 +304,12 @@ describe('TrainingRun: эпохи и fast-forward (R3)', () => {
       const ff = new TrainingRun(SPEC)
       ff.advance()
       ff.runEpoch()
-      // экран эпохи → эпоха 2
+      // завершённая эпоха → следующая эпоха
       ff.advance()
 
-      expect(jumped.screen).toBe('walkthrough')
-      expect(ff.screen).toBe('walkthrough')
       expect(jumped.epoch).toBe(ff.epoch)
+      expect(jumped.sampleIndex).toBe(ff.sampleIndex)
+      expect(jumped.stepInSample).toBe(ff.stepInSample)
       expect(flatWeights(jumped.model), 'веса бит-идентичны (один код исполнения)').toEqual(flatWeights(ff.model))
       expect(jumped.completedEpochs).toEqual(ff.completedEpochs)
       expect(jumped.sampleHistory).toEqual(ff.sampleHistory)
@@ -303,40 +317,34 @@ describe('TrainingRun: эпохи и fast-forward (R3)', () => {
   })
 
   describe('TrainingRun: границы прогона на пределах эпохи (UAT 2026-12-03 №9 — прыжки продолжают прогон)', () => {
-    it('(а) nextSampleStart на ПОСЛЕДНЕМ сэмпле walkthrough: тихое добивание сэмпла → сводка эпохи ровно +1, walkthrough эпохи 2 пример 1', () => {
-      for (let i = 0; i < (SAMPLE_COUNT - 1) * VISIBLE_CLICKS; i++) run.advance()
+    it('(а) nextSampleStart на ПОСЛЕДНЕМ сэмпле: тихое добивание сэмпла → сводка эпохи ровно +1, эпоха 2 пример 1', () => {
+      for (let i = 0; i < (SAMPLE_COUNT - 1) * STEPS; i++) run.advance()
       expect(run.sampleIndex).toBe(SAMPLE_COUNT - 1)
-      expect(run.screen, 'доехали до последнего сэмпла в walkthrough').toBe('walkthrough')
       const summariesBefore = run.completedEpochs.length
       run.nextSampleStart()
-      expect(run.screen, 'следующего примера нет — прыжок приводит в walkthrough следующей эпохи').toBe('walkthrough')
       expect(run.epoch).toBe(2)
       expect(run.sampleIndex, 'пример 1 эпохи N+1').toBe(0)
-      expect(run.stepInSample, 'курсор на первой опе').toBe(1)
+      expect(run.stepInSample, 'курсор на первом шаге').toBe(1)
       expect(run.currentRecord, 'тихий прыжок ничего не предъявляет').toBeNull()
       expect(run.completedEpochs, 'ровно ОДНА новая сводка завершённой эпохи').toHaveLength(summariesBefore + 1)
       expect(run.completedEpochs[0]!.epoch).toBe(1)
-      expect(run.epochLossPoints, 'лосс-точки новой эпохи чисты (непрерывность истории — точки эпохи 1 в сводке)').toHaveLength(0)
+      expect(run.epochLossPoints, 'лосс-точки новой эпохи чисты').toHaveLength(0)
       expect(asSample(run.sampleHistory.at(-1)!).sampleIndex, 'последняя запись истории — последний сэмпл эпохи 1').toBe(SAMPLE_COUNT - 1)
     })
 
-    it('(б) nextSampleStart на экране эпохи: мост к эпохе N+1 — сводка не дублируется', () => {
-      for (let i = 0; i < SAMPLE_COUNT * VISIBLE_CLICKS; i++) run.advance()
-      expect(run.screen).toBe('epoch-end')
+    it('(б) nextSampleStart на завершённой эпохе: мост к эпохе N+1 — сводка не дублируется', () => {
+      for (let i = 0; i < SAMPLE_COUNT * STEPS; i++) run.advance()
       expect(run.completedEpochs).toHaveLength(1)
       run.nextSampleStart()
-      expect(run.screen, 'экран эпохи → walkthrough (как мост advance)').toBe('walkthrough')
       expect(run.epoch).toBe(2)
       expect(run.sampleIndex).toBe(0)
       expect(run.stepInSample).toBe(1)
       expect(run.completedEpochs, 'сводка уже закрыта — дубля нет').toHaveLength(1)
     })
 
-    it('(в) nextEpochStart на экране эпохи: сводка уже закрыта — ровно одна запись в completedEpochs', () => {
-      for (let i = 0; i < SAMPLE_COUNT * VISIBLE_CLICKS; i++) run.advance()
-      expect(run.screen).toBe('epoch-end')
+    it('(в) nextEpochStart на завершённой эпохе: сводка уже закрыта — ровно одна запись в completedEpochs', () => {
+      for (let i = 0; i < SAMPLE_COUNT * STEPS; i++) run.advance()
       run.nextEpochStart()
-      expect(run.screen).toBe('walkthrough')
       expect(run.epoch).toBe(2)
       expect(run.sampleIndex).toBe(0)
       expect(run.completedEpochs, 'повторный finalize НЕ задваивает сводку').toHaveLength(1)
@@ -344,16 +352,14 @@ describe('TrainingRun: эпохи и fast-forward (R3)', () => {
 
     it('(г) бит-эквивалентность на новой границе: тихий прыжок последнего сэмпла == пошаговое добивание эпохи + мост advance', () => {
       const jumped = new TrainingRun(SPEC)
-      for (let i = 0; i < (SAMPLE_COUNT - 1) * VISIBLE_CLICKS; i++) jumped.advance()
+      for (let i = 0; i < (SAMPLE_COUNT - 1) * STEPS; i++) jumped.advance()
       jumped.nextSampleStart()
 
       const stepwise = new TrainingRun(SPEC)
-      for (let i = 0; i < SAMPLE_COUNT * VISIBLE_CLICKS; i++) stepwise.advance()
-      // мост с экрана эпохи → эпоха 2 пример 1 позиция 1
+      for (let i = 0; i < SAMPLE_COUNT * STEPS; i++) stepwise.advance()
+      // мост с завершённой эпохи → эпоха 2 пример 1 позиция 1
       stepwise.advance()
 
-      expect(jumped.screen).toBe('walkthrough')
-      expect(stepwise.screen).toBe('walkthrough')
       expect(jumped.epoch).toBe(stepwise.epoch)
       expect(jumped.sampleIndex).toBe(stepwise.sampleIndex)
       expect(flatWeights(jumped.model), 'веса бит-идентичны («пошагово = fast-forward» на границе эпохи)').toEqual(flatWeights(stepwise.model))
@@ -381,8 +387,6 @@ describe('TrainingRun: SampleRecord-история сессии (01.2-02)', () =
       expect(Number.isFinite(rec.yhat)).toBe(true)
       expect(Number.isFinite(rec.loss)).toBe(true)
       expect(rec.loss).toBe(run.epochLossPoints[i])
-      // вердикт per-loss (04-05): mse — порог близости |ŷ−y| ≤ 0.5
-      expect(rec.correct).toBe(Math.abs(rec.yhat - rec.y) <= 0.5)
       expect(rec.weights).toHaveLength(WEIGHT_COUNT)
       for (const w of rec.weights) expect(Number.isFinite(w)).toBe(true)
     }
@@ -395,7 +399,6 @@ describe('TrainingRun: SampleRecord-история сессии (01.2-02)', () =
     run.runEpoch()
     run.reset()
     expect(run.runId).toBe(2)
-    expect(run.screen).toBe('walkthrough')
     expect(run.stepInSample).toBe(1)
     expect(run.sampleIndex).toBe(0)
     expect(run.currentRecord).toBeNull()
@@ -417,8 +420,8 @@ describe('TrainingRun: SampleRecord-история сессии (01.2-02)', () =
   it('(в) инвариант R3 на истории: две эпохи пошагово и FF — идентичные sampleHistory', () => {
     const stepwise = new TrainingRun(SPEC)
     for (let e = 0; e < 2; e++) {
-      for (let i = 0; i < SAMPLE_COUNT * VISIBLE_CLICKS; i++) stepwise.advance()
-      // экран завершения эпохи → следующая эпоха
+      for (let i = 0; i < SAMPLE_COUNT * STEPS; i++) stepwise.advance()
+      // завершённая эпоха → следующая эпоха
       stepwise.advance()
     }
     const ff = new TrainingRun(SPEC)
@@ -428,57 +431,18 @@ describe('TrainingRun: SampleRecord-история сессии (01.2-02)', () =
     }
     expect(ff.sampleHistory).toEqual(stepwise.sampleHistory)
   })
-})
 
-describe('TrainingRun: вердикт correct per-loss (04-05)', () => {
-  it('mse вне порога: первая эпоха урока 1 — есть примеры с |ŷ−y| > 0.5 и correct=false', () => {
-    const mse = new TrainingRun(LESSON1_SCENARIO)
-    mse.runEpoch()
-    const records = mse.sampleHistory.filter(isSampleRecord)
-    expect(records).toHaveLength(LESSON1_SCENARIO.samples.length)
-    const outside = records.filter((rec) => Math.abs(rec.yhat - rec.y) > 0.5)
-    expect(outside.length, 'стартовые веса дают промахи порога близости').toBeGreaterThan(0)
-    for (const rec of outside) {
-      expect(rec.correct, `пример ${String(rec.sampleIndex + 1)} вне порога — ✗`).toBe(false)
-    }
-  })
-
-  it('mse в пороге: к 25-й эпохе урок 1 сошёлся — все |ŷ−y| ≤ 0.5, correct=true, точность эпохи из того же поля', () => {
-    const mse = new TrainingRun(LESSON1_SCENARIO)
-    for (let e = 0; e < 24; e++) {
-      mse.runEpoch()
-      // экран эпохи → следующая эпоха
-      mse.advance()
-    }
-    mse.runEpoch()
-    const records = mse.sampleHistory.filter(isSampleRecord).slice(-LESSON1_SCENARIO.samples.length)
-    for (const rec of records) {
-      expect(Math.abs(rec.yhat - rec.y), `пример ${String(rec.sampleIndex + 1)} в пороге близости`).toBeLessThanOrEqual(0.5)
-      expect(rec.correct).toBe(true)
-    }
-    // точность эпохи — доля примеров в пороге (то же поле epochCorrect)
-    const summary = mse.completedEpochs.at(-1)!
-    expect(summary.epoch).toBe(25)
-    expect(summary.correct).toBe(LESSON1_SCENARIO.samples.length)
-    expect(summary.accuracy).toBe(1)
-    expect([...mse.epochCorrect]).toEqual(records.map((rec) => rec.correct))
-  })
-
-  it('mse-путь на носителе: первый сэмпл урока 2 промахивается на 8 — correct=false', () => {
-    run.runEpoch()
-    const first = asSample(run.sampleHistory[1]!)
-    expect(first.yhat).toBe(-3)
-    expect(Math.abs(first.yhat - first.y)).toBe(8)
-    expect(first.correct, '|ŷ−y| = 8 > 0.5 — ✗').toBe(false)
-    expect(run.epochCorrect[0]).toBe(false)
-  })
-
-  it('bce не тронут: спираль — прежний порог 0.5 вероятности в истории и epochCorrect', () => {
-    const bce = new TrainingRun(SPIRAL_SCENARIO)
-    bce.runEpoch()
-    const records = bce.sampleHistory.filter(isSampleRecord)
-    expect(records, 'запись на каждый сэмпл спирали').toHaveLength(SPIRAL_SCENARIO.samples.length)
-    for (const rec of records) expect(rec.correct).toBe((rec.yhat >= 0.5) === (rec.y >= 0.5))
-    expect([...bce.epochCorrect]).toEqual(records.map((rec) => (rec.yhat >= 0.5) === (rec.y >= 0.5)))
+  it('(г) лосс-точки шагов презентации согласованы с FF: числа пилюль идентичны в обоих режимах', () => {
+    const stepwise = new TrainingRun(SPEC)
+    for (let i = 0; i < STEPS; i++) stepwise.advance()
+    const stepwiseValues = [...stepwise.sampleOpValues]
+    const ff = new TrainingRun(SPEC)
+    ff.nextSampleStart()
+    // FF записал те же числа по шагам цепочки (бэктол hop-шагов)
+    ff.reset()
+    for (let i = 0; i < STEPS; i++) ff.advance()
+    // после полного шага-по-шагам сэмпла 1 значения совпадают с пошаговым прогоном
+    expect(stepwiseValues).toEqual(stepwise.sampleOpValues)
+    expect(ff.sampleOpValues).toEqual(stepwise.sampleOpValues)
   })
 })

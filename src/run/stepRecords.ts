@@ -9,7 +9,7 @@
  */
 
 import { gradIo, tensorIo, type Phase, type SampleCursor, type StepRecord, type Tensor, type TensorIo, type WalkOp } from '../tensor'
-import { activeScenario, type ScenarioModel } from './scenario'
+import { activeScenario, type ScenarioModel, type ScenarioStepMeta } from './scenario'
 
 const PROV_WEIGHT = 'вес модели (стартовые константы сценария)'
 const PROV_INPUT = 'входные данные — граница графа'
@@ -230,7 +230,7 @@ export function buildStepRecord(cursor: SampleCursor, opIndex: number, spec: Sce
 
 /** Текущая фаза для бейджа (до первого шага — фаза предстоящей операции). */
 export function currentPhase(record: StepRecord | null): Phase {
-  return record?.phase ?? activeScenario().ops[0]!.phase
+  return record?.phase ?? activeScenario().render.steps[0]!.phase
 }
 
 /** Ключевое число операции для ленты шагов (D-25): первый элемент выхода
@@ -240,4 +240,29 @@ export function firstOpValue(record: StepRecord): number {
     ? (record.outputs.values as number[][]).flat()
     : (record.outputs.values as number[])
   return record.op === 'sgd' ? flat[flat.length - 1]! : flat[0]!
+}
+
+/**
+ * Запись шага ПРЕЗЕНТАЦИИ (ревью владельца 2026-12-15, блок 1): числа — из
+ * buildStepRecord опы-источника шага (последняя исполненная op-шага; hop —
+ * его source-опа — числа тензоров между шагами сэмпла не меняются), а
+ * index/phase/formula/narrative — из ScenarioStepMeta (index = презентационный
+ * индекс: им адресуются группы подсветки графа и гейты биндингов). Эталонный
+ * путь buildStepRecord(cursor, opIndex) не тронут — NFR-02 стабилен.
+ */
+export function buildStepPresentation(
+  cursor: SampleCursor,
+  step: ScenarioStepMeta,
+  stepIndex: number,
+  sourceOp: number,
+  spec: ScenarioModel = activeScenario(),
+): StepRecord {
+  const record = buildStepRecord(cursor, sourceOp, spec)
+  return {
+    ...record,
+    index: stepIndex,
+    phase: step.phase,
+    formula: step.formula,
+    narrative: { ru: step.narrative },
+  }
 }
