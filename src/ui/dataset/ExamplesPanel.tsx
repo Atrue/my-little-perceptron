@@ -19,7 +19,8 @@ import { useScenario } from '../scenario/ScenarioProvider'
  * строки (useLayoutEffect до отрисовки — первый кадр без анимации, далее
  * transition 250 мс; deps [sampleIndex] — цель = геометрия структуры).
  * Таблица скроллится внутри карточки (высоты — от каркаса main, нижний
- * трек xl:h-56); строки — индикаторы, НЕ навигация (forward-only, D-62).
+ * трек xl:h-[300px] — блок 6.1 re-ревью 2026-12-15); строки — индикаторы,
+ * НЕ навигация (forward-only, D-62).
  * testid samples-panel/sample-row и классы вердиктов сохранены — контракт
  * e2e. Данные — только опубликованные срезы прогона (sampleHistory
  * текущего runId+epoch); новых вычислений нет.
@@ -59,7 +60,7 @@ export function ExamplesPanel() {
   }, [sampleIndex])
 
   return (
-    <Card aria-label="Примеры" data-testid="samples-panel" className="min-h-[160px] xl:col-span-4 xl:h-56">
+    <Card aria-label="Примеры" data-testid="samples-panel" className="min-h-[160px] xl:col-span-4 xl:h-[300px]">
       <CardHeader>
         <span className="icon" aria-hidden="true">
           target
@@ -71,7 +72,7 @@ export function ExamplesPanel() {
           UAT 2026-12-03 №4): карточка = шапка + таблица; формула датасета —
           в названии урока, datasetMeta сужен до target (D-38) */}
       {/* внутренний скролл таблицы (п.10): высоты — от каркаса (нижний трек
-          xl:h-56); wrap несёт гало и горизонтальный скролл колонок */}
+          xl:h-[300px]); wrap несёт гало и горизонтальный скролл колонок */}
       <div className="screen-scroll min-h-0 flex-1 overflow-auto">
         <div className="samples-table-wrap" ref={wrapRef}>
           <div ref={haloRef} className="samples-row-halo" aria-hidden="true" />

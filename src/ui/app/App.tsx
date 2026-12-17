@@ -29,7 +29,11 @@ import { ScenarioProvider } from '../scenario/ScenarioProvider'
  * (xl 4; операция / drill-down / экран эпохи) — выравнивание по вертикали
  * гарантирует ОБЩИЙ grid-трек (top/height ячеек идентичны, ручных высот и
  * синхронизации нет); нижний трек (auto) = три карточки по xl 4 на ВСЮ
- * ширину, высота ряда фиксированная (xl:h-56, внутренний скролл):
+ * ширину, высота ряда фиксированная (xl:h-[300px] — середина диапазона
+ * ~288–320px блока 6.1 re-ревью 2026-12-15; ряд выше в ущерб высоте графа,
+ * граф остаётся flex-1-резиновым; ТОЧНАЯ ЦИФРА утверждается владельцем на
+ * UAT-приёмке — открытое подтверждение (в) re-ревью 2026-12-15,
+ * корректировка = правка одной константы; внутренний скролл):
  * «Лосс по сэмплам» (CardAction — LOSS-метрика прогона) | «График»
  * (scatter-канва датасета) | «Примеры» (таблица); левый край «Примеров» —
  * на вертикали панели, левый край «Лосса» — на краю контента main.
@@ -200,9 +204,12 @@ export function App() {
           {/* Нижний трек (UAT 2026-12-03 №3): три карточки — прямые ячейки
               main на всю ширину (по xl 4): левый край «Примеров» — на
               вертикали панели, левый край «Лосса» — на краю контента main.
-              Высота ряда фиксированная (xl:h-56), содержимое со внутренним
-              скроллом, графики во viewBox без обрезки */}
-          <Card className="min-h-[160px] xl:col-span-4 xl:h-56">
+              Высота ряда фиксированная (xl:h-[300px] — блок 6.1, середина
+              диапазона ~288–320px; цифра утверждается владельцем на
+              UAT-приёмке, корректировка = правка одной константы),
+              содержимое со внутренним скроллом, графики во viewBox без
+              обрезки */}
+          <Card className="min-h-[160px] xl:col-span-4 xl:h-[300px]">
             <CardHeader>
               <span className="icon" aria-hidden="true">
                 monitoring
@@ -218,7 +225,7 @@ export function App() {
               <LossChart />
             </div>
           </Card>
-          <Card className="min-h-[160px] xl:col-span-4 xl:h-56">
+          <Card className="min-h-[160px] xl:col-span-4 xl:h-[300px]">
             <CardHeader>
               {/* глиф scatter_plot (UAT 2026-12-03 №1 «нет иконки»): прежнее
                   имя scatter_chart — лиатуры НЕТ в загруженном Material
@@ -252,10 +259,12 @@ export function App() {
           FooterControls (колонки «кнопка + Kbd под ней», отступ от границы;
           высота футера xl:h-[72px] — измеримая величина под композицию;
           ниже xl min-h с wrap — мобильный тир) */}
-      <footer className="status-bar flex min-h-12 shrink-0 flex-wrap items-center gap-x-4 gap-y-1 px-4 xl:h-[72px]">
-        {/* Фазный бейдж — первый элемент футера, левый край (6.3) */}
+      <footer className="status-bar flex min-h-12 shrink-0 flex-wrap items-start gap-x-4 gap-y-1 px-4 pt-1 xl:h-[72px]">
+        {/* Фазный бейдж — первый элемент футера, левый край (6.3); h-10 —
+            вертикальное выравнивание текста бейджа на ряд кнопок (центры
+            совпадают), чипы Kbd висят ниже колонок */}
         <PhaseBadge />
-        <span data-testid="step-indicator" className="ui-label whitespace-nowrap text-on-surface-variant">
+        <span data-testid="step-indicator" className="ui-label inline-flex h-10 items-center whitespace-nowrap text-on-surface-variant">
           {/* «Эпоха N · пример N · шаг N» — точный текст e2e-контракта
               (smoke.spec.ts); разделитель держит один dot на литерал (63) */}
           {[
