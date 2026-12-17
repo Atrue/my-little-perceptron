@@ -1991,6 +1991,28 @@ test('41) сводный гейт каркаса и селекторной ги�
   expect(grid.samples.left, 'левый край «Примеров» — вертикаль панели').toBeCloseTo(grid.panel.left, 0)
   expect(grid.loss.left, 'левый край «Лосса» — левый край контента main').toBeCloseTo(grid.contentLeft, 0)
 
+  // Таблица «Примеров» (блоки 8.1/8.2 re-ревью 2026-12-15, план 4.1-17):
+  // нижней обводки ячеек нет; колонная сетка — ячейки одной колонки на
+  // одной вертикали во всех строках (±0.5px, прецедент 4.1-08)
+  const samplesGrid = await page.locator('[data-testid="samples-panel"]').evaluate((panel) => {
+    const td = panel.querySelector('.samples-table tbody td')
+    const rows = [...panel.querySelectorAll('.samples-table tbody tr')]
+    const lefts = (tr: Element): number[] => [...tr.querySelectorAll('td')].map((c) => c.getBoundingClientRect().left)
+    return {
+      tdBorderBottom: td === null ? '' : getComputedStyle(td).borderBottomWidth,
+      rowA: lefts(rows[0]!),
+      rowB: lefts(rows[4]!),
+    }
+  })
+  expect(samplesGrid.tdBorderBottom, 'обводки снизу ячеек нет (блок 8.1)').toBe('0px')
+  expect(samplesGrid.rowA.length, 'урок 1: колонки x|y|ŷ').toBe(3)
+  for (const [col, a] of samplesGrid.rowA.entries()) {
+    expect(
+      Math.abs(a - samplesGrid.rowB[col]!),
+      `колонка ${String(col)}: ячейки строк 1 и 5 на одной вертикали ±0.5px (блок 8.2)`,
+    ).toBeLessThanOrEqual(0.5)
+  }
+
   // Высота зоны над графом стабильна (п.9): габариты граф-карточки до
   // появления чисел и после (значения над узлами + градиенты под) —
   // идентичны; единственный допустимый сдвиг top — контент ЛЕНТЫ шагов
@@ -2085,7 +2107,43 @@ test('41) сводный гейт каркаса и селекторной ги�
   for (const [k, c] of dotCoords.entries()) {
     expect(vertices, `точка эпохи ${String(k + 1)} — вершина непрерывной полилинии (линия не рвётся)`).toContain(c)
   }
+  // Доскролл к активной строке (блок 8.3 re-ревью 2026-12-15, план 4.1-17):
+  // граница эпохи вернула current к примеру 1 — лента доскроллила вверх,
+  // активная строка в видимой области скроллера карточки (rect-ассерт
+  // конечного состояния; смена состояния — без pageerror)
+  const scrollErrors = trackPageErrors(page)
+  await expect(async () => {
+    const visible = await page.locator('[data-testid="samples-panel"]').evaluate((panel) => {
+      const scroller = panel.querySelector('.overflow-auto')
+      const row = panel.querySelector('.sample-row-current')
+      if (scroller === null || row === null) return false
+      const s = scroller.getBoundingClientRect()
+      const r = row.getBoundingClientRect()
+      return r.top >= s.top - 0.5 && r.bottom <= s.bottom + 0.5
+    })
+    expect(visible, 'активная строка (пример 1) видима после доскролла на границе эпохи').toBe(true)
+  }).toPass({ timeout: 5_000 })
+  expect(scrollErrors(), 'доскролл границы эпохи — без pageerror').toEqual([])
   await page.screenshot({ path: 'e2e/screenshots/epoch-end.lecture.png' })
+
+  // Доскролл вперёд (8.3 — сценарий владельца): «Следующий пример» до конца
+  // эпохи — активная строка (последняя) доскроллила в видимую область.
+  // Панель стоит на завершённом сэмпле эпохи 2 — первый клик бесшовно
+  // стартует эпоху 3 (nextSampleStart), дальнейшие — тихие прыжки по сэмплам
+  for (let i = 0; i < L1_SAMPLES; i++) await page.getByTestId('btn-sample-next').click()
+  await expect(page.locator('[data-testid="samples-panel"] .sample-row-current'), 'current — последний пример').toHaveAttribute('data-index', String(L1_SAMPLES - 1))
+  await expect(async () => {
+    const visible = await page.locator('[data-testid="samples-panel"]').evaluate((panel) => {
+      const scroller = panel.querySelector('.overflow-auto')
+      const row = panel.querySelector('.sample-row-current')
+      if (scroller === null || row === null) return false
+      const s = scroller.getBoundingClientRect()
+      const r = row.getBoundingClientRect()
+      return r.top >= s.top - 0.5 && r.bottom <= s.bottom + 0.5
+    })
+    expect(visible, 'активная строка (последний пример) видима после доскролла вперёд').toBe(true)
+  }).toPass({ timeout: 5_000 })
+  expect(scrollErrors(), 'доскролл вперёд — без pageerror').toEqual([])
 })
 
 test('42) клавиши контролов футера (№6): N — следующий пример (на последнем сэмпле → эпоха N+1), E — следующая эпоха, R — сброс, L — лекция; Ctrl/Cmd-комбо прогона не двигают (T-4.1-03)', async ({

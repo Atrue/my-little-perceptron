@@ -441,25 +441,23 @@ sub { /* подстрочные индексы (план Б §5.5: ASCII z1 + <s
 /* Kbd — kit Kbd (D-43, 03-02): .kbd удалён с последним потребителем;
    .meta-sep удалён вместе с hotkeys-строкой футера (4.1 п.7) */
 
-/* «Примеры» (01.2-02; 01.2-05 — карточка полосы истории): вся обучающая
-   выборка — вход x → метка y, у пройденных текущей эпохи ŷ + вердикт ✓/✗;
-   текущий пример подсвечен primary-тинтом и обводкой. Строки — индикаторы
-   (forward-only): не кнопки, клика назад нет. */
+/* «Примеры» (01.2-02; 01.2-07 — таблица-датасет): колонки = переменные
+   урока, у пройденных текущей эпохи живое ŷ; текущий пример подсвечен
+   travel-гало строки (.samples-row-halo) и тинтом current-строки. Строки —
+   индикаторы (forward-only): не кнопки, клика назад нет. */
 .samples-list {
   display: flex;
   flex-direction: column;
   gap: 2px;
 }
-.sample-row {
-  display: flex;
-  align-items: baseline;
-  gap: 12px;
-  padding: 2px 8px;
-  border: 1px solid transparent;
-  border-radius: 4px;
-}
+/* Строки таблицы «Примеров» (01.2-07): legacy flex-бокс списка (display:flex +
+   padding/border/radius эпохи .samples-list) ломал колонную сетку — flex
+   blockified td до block, каждая строка версталась независимо и колонки
+   разъезжались по вертикали (блок 8.2 re-ревью 2026-12-15, дефект 6.2 «в
+   столбце x находится вся строка»). Теперь строки — обычные table-row одной
+   таблицы: границы колонок общие. Класс остаётся маркером e2e
+   (.sample-row/.sample-row-current) и носителем фона current-строки. */
 .sample-row-current {
-  border-color: var(--color-primary);
   background: color-mix(in srgb, var(--color-primary) 8%, transparent);
 }
 .sample-io { /* вход → метка: моно, всегда видна */
@@ -962,12 +960,17 @@ circle.diag-hit:focus-visible {
   font-variant-numeric: tabular-nums;
   position: relative; /* текст строк — над гало-подсветкой (paint order) */
   z-index: 1;
+  /* Колонная сетка (блок 8.2 re-ревью 2026-12-15): одна таблица = один грид —
+     границы колонок общие для всех строк (см. .sample-row ниже: legacy
+     flex-бокс списка ломал единство грида); горизонтальный скролл wrap
+     сохранён (спираль: широкие колонки входов) */
 }
 .samples-table th,
 .samples-table td {
   padding: 6px 10px;
   text-align: right;
-  border-bottom: 1px solid var(--color-surface-container);
+  /* нижняя обводка ячеек удалена (блок 8.1 re-ревью 2026-12-15): тёмная
+     линия под каждой ячейкой читалась как обводка; фоновых полос строк нет */
 }
 .samples-table th:first-child,
 .samples-table td:first-child,
@@ -976,6 +979,8 @@ circle.diag-hit:focus-visible {
   text-align: left;
 }
 .samples-table thead th {
+  /* разделитель шапки (hairline outline-variant) — не обводка ячеек (8.1
+     снял только линии под ячейками данных); колонная сетка — грида общая */
   border-bottom: 1px solid var(--color-outline-variant);
 }
 .sample-row-current td {
