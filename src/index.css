@@ -865,31 +865,6 @@ circle.diag-hit:focus-visible {
   stroke: var(--color-tertiary); /* амбер активного шага (лента) */
   stroke-width: 3;
 }
-.g-tip { /* hover-тултип рёбра: fwd/bwd значения источника; верхний слой SVG (2.1-02) */
-  opacity: 0;
-  pointer-events: none;
-  transition: opacity 120ms ease;
-  text-anchor: middle;
-}
-.g-tip.visible {
-  opacity: 1;
-}
-.g-tip rect {
-  fill: var(--color-surface-container-high);
-  stroke: var(--color-outline-variant);
-}
-.g-tip text {
-  fill: var(--color-on-surface);
-  font-size: calc(10px * var(--diag-scale, 1));
-}
-.g-tip .g-tip-bwd {
-  fill: var(--color-on-surface-variant);
-}
-@media (prefers-reduced-motion: reduce) {
-  .g-tip {
-    transition: none;
-  }
-}
 .graph-zoom { /* контролы масштаба канвы: sticky-угол полосы прокрутки */
   position: sticky;
   top: 6px;

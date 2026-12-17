@@ -1,19 +1,20 @@
 /**
  * Живые числа узлов графа (2.1-02, фикс 2): значение/градиент по биндингам
- * спека (D-30) + tier-1 HintData для NumberHint на узлах-звеньях — портал
- * рендерит тултип ПОВЕРХ SVG графа. Чистый модуль без React
- * (fast-refresh-safe); биндинги — те же, что питают станции рендера
- * (инвариант «граф = drill-down = движок»). Lookup render-узлов — ЯВНЫЙ
- * аргумент (ScenarioTables.renderNodeById таблиц урока, 04-08): модульной
- * таблицы урока открытия больше нет — смена урока меняет и биндинги.
- * ∂ под узлом — с хопа волны, не раньше (UAT 2026-12-03 №8): step биндинга
- * гейтит видимость градиента шагом исполненной backward-опы.
+ * спека (D-30). Чистый модуль без React (fast-refresh-safe); биндинги — те
+ * же, что питают станции рендера (инвариант «граф = drill-down = движок»).
+ * Lookup render-узлов — ЯВНЫЙ аргумент (ScenarioTables.renderNodeById таблиц
+ * урока, 04-08): модульной таблицы урока открытия больше нет — смена урока
+ * меняет и биндинги. ∂ под узлом — с хопа волны, не раньше (UAT 2026-12-03
+ * №8): step биндинга гейтит видимость градиента шагом исполненной
+ * backward-опы. Tier-1 HintData узлов графа удалён вместе с тултипами
+ * (блок 2.3 re-ревью 2026-12-15): nodeValue/nodeGrad питают station-value,
+ * node-grad и коллапс-блок; ховеры символов формулы панели не затронуты
+ * (D-64 п.8).
  */
 
 import { run } from '../../run/run'
 import type { NodeBinding, RenderNode } from '../../run/scenario'
 import { type SampleCursor, type Tensor } from '../../tensor'
-import type { HintData } from '../numbers/hint'
 
 /** Render-узлы одного урока по id графа (биндинги живых чисел и клика). */
 export type RenderNodeLookup = ReadonlyMap<string, RenderNode>
@@ -110,20 +111,4 @@ export function nodeValue(nodes: RenderNodeLookup, id: string): number | undefin
 export function nodeGrad(nodes: RenderNodeLookup, id: string): number | undefined {
   const rn = nodes.get(id)
   return rn?.grad === undefined ? undefined : bindingGrad(rn.grad)
-}
-
-/**
- * Tier-1 подсказка узла-звена (NumberHint): метка + живое значение +
- * градиент при наличии. Разрешена узлам kind 'value' и op-станциям С
- * value-биндингом (станция «∂» несёт ∂L/∂ŷ — D-64 п.5; formula = null —
- * тултип из живых чисел, без хардкода формулы). null — данных нет (н/д)
- * или узел не число (op без value-биндинга).
- */
-export function nodeHint(nodes: RenderNodeLookup, id: string): HintData | null {
-  const rn = nodes.get(id)
-  if (rn === undefined || rn.value === undefined) return null
-  const value = nodeValue(nodes, id)
-  if (value === undefined) return null
-  const gradient = nodeGrad(nodes, id)
-  return { sym: rn.label, value, formula: null, gradient: gradient === undefined ? null : gradient, note: null }
 }
