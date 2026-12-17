@@ -4,16 +4,16 @@ milestone: v1.3
 current_phase: "04.1"
 current_phase_name: Правки UX walkthrough (INSERTED 2026-11-25, D-64)
 status: executing
-stopped_at: Completed 4.1-16-SUMMARY.md (gap-цикл re-ревью 2026-12-15; далее — планы 17–18)
-last_updated: "2026-12-17T19:08:59.000Z"
+stopped_at: Completed 4.1-17-SUMMARY.md (gap-цикл re-ревью 2026-12-15; далее — финальный план 18)
+last_updated: "2026-12-17T19:25:31.000Z"
 last_activity: 2026-12-17
-last_activity_desc: 4.1-16 исполнен — лента фикс-высота, футер 6.3 (Kbd снаружи, бейдж слева, лекция в высоту), нижний ряд xl:h-[300px]
-state_head: 14cb4b7c9799eb17c5fc1b78fb31b4fa3174a273
+last_activity_desc: 4.1-17 исполнен — лосс-чарт непрерывной полилинией, таблица колонной сеткой + доскролл, absence ✓ подтверждён
+state_head: 1011a5ca917a6b5b9c943d2a9082ec2a1730a469
 progress:
   total_phases: 8
   completed_phases: 7
   total_plans: 62
-  completed_plans: 60
+  completed_plans: 61
 ---
 
 # Project State
@@ -28,9 +28,9 @@ See: .planning/PROJECT.md (updated 2026-11-25)
 ## Current Position
 
 Phase: 04.1 (Правки UX walkthrough (INSERTED 2026-11-25, D-64)) — EXECUTING (gap-цикл 14–18)
-Plan: 16 of 18 — complete
+Plan: 17 of 18 — complete
 Status: Executing
-Last activity: 2026-12-17 — 4.1-16 executed (каркас/футер: фикс-высота пилюль, Kbd снаружи, бейдж слева, ряд 300px)
+Last activity: 2026-12-17 — 4.1-17 executed (лосс-полилиния, колонная сетка таблицы, доскролл)
 
 Progress: [███████▌--] 87% (7/8 фаз v1.3+4.1)
 
@@ -110,6 +110,7 @@ Progress: [███████▌--] 87% (7/8 фаз v1.3+4.1)
 | Phase 04.1 P14 | 14 min | 3 tasks | 13 files |
 | Phase 04.1 P15 | 28 min | 3 tasks | 15 files |
 | Phase 04.1 P16 | 13 min | 3 tasks | 5 files |
+| Phase 04.1 P17 | 11 min | 3 tasks | 5 files |
 
 ## Accumulated Context
 
@@ -263,6 +264,10 @@ Recent decisions affecting current work:
 - [Phase 04.1]: [4.1-16] Нижний ряд каркаса — xl:h-[300px] (блок 6.1, диапазон 288–320): rect-гейты 299.5–300.5px; точная цифра утверждается владельцем на приёмке (корректировка = одна константа); footer items-start + pt-1, бейдж/индикатор h-10 — центровка с кнопочным рядом
 - [Phase 04.1]: [4.1-16] Для финала (18): футер теперь 72px (не 48px) — baseline op-05/epoch-end и footer-геометрия регенерируются; README.md:20 (h-56→300px) и DESIGN §4 — docs-sync плана 18
 
+- [Phase 04.1]: [4.1-17] Лосс-чарт — непрерывная полилиния всей истории (блок 7.2): точки завершённых эпох соединены между собой и с линией текущей эпохи, стык после тихого прыжка эпохи без разрыва; инвариант «график = движок» юнит-гейтом ≤1e-9 (потери из epochLossPoints/completedEpochs — второго источника чисел нет); testid loss-line/loss-dot сохранены
+- [Phase 04.1]: [4.1-17] Таблица «Примеров» (блоки 8.1–8.3): колонная сетка одной таблицей (table-row; legacy .sample-row{display:flex} был корнем расцентровки колонок — Rule 1, table-layout:fixed не лечил и резал бы float-входы спирали); чёрная обводка снизу ячеек убрана; доскролл до активной строки в обе стороны (toPass rect + trackPageErrors; клик от завершённого сэмпла стартует следующую эпоху — контракт nextSampleStart); reduced-motion instant — human_judgment (не эмулируется Playwright)
+- [Phase 04.1]: [4.1-17] Absence ✓ — только подтверждение removal 4.1-13 (док-комментарии ExamplesPanel синхронизированы; повторной реализации нет); остаток stale ✓-док-комментариев вне файлов плана (datasetColumns.test.ts:7–8, ScatterView.tsx:38) — наблюдение для docs-sync/UAT
+
 ### Pending Todos
 
 - `.planning/todos/pending/deferred-h2-h3-validation.md` — отложенный этап H2/H3 (сбор данных + вердикт). **Активация: только явный запрос владельца, после завершения разработки; в планы фаз не включать** (D-24).
@@ -292,6 +297,6 @@ Recent decisions affecting current work:
 
 ## Session Continuity
 
-Last session: 2026-12-17T19:08:59.000Z
-Stopped at: Completed 4.1-16-SUMMARY.md (next: plan 4.1-17, волна 17)
+Last session: 2026-12-17T19:25:31.000Z
+Stopped at: Completed 4.1-17-SUMMARY.md (next: plan 4.1-18 — финал gap-цикла)
 Resume file: None
