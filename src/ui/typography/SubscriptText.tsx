@@ -1,8 +1,11 @@
 import type { ReactNode } from 'react'
 
-const SUBSCRIPT_RE = /([A-Za-z])(\d+)/g
+const SUBSCRIPT_RE = /([A-Za-z])(\d+(?:,\d+)*)/g
 
-/** План Б §5.5: ASCII-индексы из трейса (z1, W2) рендерятся как z<sub>1</sub>, W<sub>2</sub>. */
+/** План Б §5.5: ASCII-индексы из трейса (z1, W2) рендерятся как z<sub>1</sub>, W<sub>2</sub>.
+ *  Группа индекса — цифры с запятыми МЕЖДУ цифрами целиком (план 4.1-14,
+ *  блок 2.4: нотация узлов w1,1 → w<sub>1,1</sub>); хвостовая запятая (список
+ *  «x1, x2») не съедается — остаётся в базовой строке. */
 export function SubscriptText({ text }: { text: string }) {
   const parts: ReactNode[] = []
   let last = 0

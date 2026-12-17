@@ -90,9 +90,21 @@ function ariaOf(nodes: RenderNodeLookup, node: GraphNode, value: number | undefi
   return `Значение ${node.label} = ${v}`
 }
 
-/** Сабскрипт-содержимое подписи (tspan-фрагменты для вставки внутрь <text>). */
+/** Подпись ∂ под узлом — цель-именованная (блок 2.4 re-ревью 2026-12-15,
+ *  план 4.1-14): спек-данные gradLabel; дефолт value-узлов — «∂» + label
+ *  (∂x, ∂w1,1, ∂ŷ). У op-узлов с grad-биндингом gradLabel обязателен в спеке
+ *  (гейт сценарных тестов) — здесь читается как есть. */
+function gradLabelOf(nodes: RenderNodeLookup, node: GraphNode): string {
+  return renderNodeOf(nodes, node.id)?.gradLabel ?? `∂${node.label}`
+}
+
+/** Сабскрипт-содержимое подписи (tspan-фрагменты для вставки внутрь <text>).
+ *  Группа индекса — цифры с запятыми между ними (план 4.1-14, блок 2.4:
+ *  w1,1 → w + sub «1,1»); хвостовая запятая не входит (список «x1, x2»).
+ *  Опциональный префикс ∂ — подписи ∂ именуются целью (∂w1,1 → «∂w» +
+ *  sub «1,1»). */
 function subLabelContent(text: string): React.ReactNode {
-  const m = /^([A-Za-zŷη])(\d)(.*)$/.exec(text)
+  const m = /^([∂]?[A-Za-zŷη])(\d+(?:,\d+)*)(.*)$/.exec(text)
   if (!m) return text
   return (
     <>
@@ -277,7 +289,7 @@ export function ComputationGraph({ record }: { record: StepRecord | null }) {
           className="graph-canvas"
           style={{ transform: `scale(${zoom})`, transformOrigin: '0 0' }}
           role="img"
-          aria-label={`Граф вычислений ${spec.shapeLabel ?? netShapeOf(spec)}: константы x, параметры W и b, операции слоёв; живое значение — на узле, градиент ∂L/∂· — под узлом после backward`}
+          aria-label={`Граф вычислений ${spec.shapeLabel ?? netShapeOf(spec)}: константы x, параметры W и b, операции слоёв; живое значение — на узле, подпись ∂ цели (∂z, ∂ŷ, ∂w1,1) — под узлом после backward`}
         >
         {/* рамки-нейроны (2.1-03): фон-контейнер ПОД рёбрами и узлами;
             двойной клик по рамке — коллапс, заголовок — кнопка (a11y) */}
@@ -389,7 +401,7 @@ export function ComputationGraph({ record }: { record: StepRecord | null }) {
                 </text>
                 {grad !== undefined && (
                   <text x={node.x} y={node.y + r + 24} textAnchor="middle" data-testid="node-grad" className="node-grad">
-                    ∂ = {formatKey(grad)}
+                    {subLabelContent(`${gradLabelOf(renderNodeById, node)} = ${formatKey(grad)}`)}
                   </text>
                 )}
                 {clickable && (
@@ -421,7 +433,7 @@ export function ComputationGraph({ record }: { record: StepRecord | null }) {
               </text>
               {grad !== undefined && (
                 <text x={node.x} y={node.y + NODE_H / 2 + 14} textAnchor="middle" data-testid="node-grad" className="node-grad">
-                  ∂ = {formatKey(grad)}
+                  {subLabelContent(`${gradLabelOf(renderNodeById, node)} = ${formatKey(grad)}`)}
                 </text>
               )}
               {clickable && (

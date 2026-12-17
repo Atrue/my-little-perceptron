@@ -81,7 +81,13 @@ const L1_SYM = { z: 'z', h: 'ŷ', w: 'W', b: 'b' } as const
 /**
  * Узлы графа урока 1 (8; re-ревью 2026-12-15 — рамка «Лосс» и узел-алиас z
  * удалены, «∂» — единственный потребитель ŷ/y): вход x, веса W/b, операции
- * «·»/«+», прогноз ŷ, метка y, станция «∂» (∂L/∂ŷ, D-64 п.5).
+ * «·»/«+», прогноз ŷ, метка y, станция «∂» (∂L/∂ŷ, D-64 п.5). Нотация меток —
+ * канон владельца (блок 2.4 re-ревью 2026-12-15, план 4.1-14): элементы —
+ * нижний индекс с запятой, 1-based, без скобок — w1,1/b1 (ASCII, субскрипт
+ * делает рендер); ids/drill-рефы/биндинги не меняются. Клики op-станциям
+ * возвращены (блок 2.2): «·»/«+» → реф z, «∂» → реф ∂L/∂ŷ. Подписи ∂ под
+ * узлами именуются целью (gradLabel): op — явно (∂z/∂ŷ), value — дефолт
+ * рендера «∂» + label.
  * Grad-гейты — индексы ПРЕЗЕНТАЦИОННЫХ шагов цепочки (0-based; ревью
  * 2026-12-15, «значения не обгоняют волну»): ∂z на «+» — шаг 5 («+»-hop),
  * ∂ на «·»/W/b/x — шаг 6 (веер), ∂ŷ на ŷ — шаг 4 (приход), значение ŷ —
@@ -89,13 +95,13 @@ const L1_SYM = { z: 'z', h: 'ŷ', w: 'W', b: 'b' } as const
  */
 const LESSON1_NODES: readonly RenderNode[] = [
   { id: 'x[0]', kind: 'value', role: 'const', label: 'x', col: 0, row: 3, value: inB(0), grad: inB(0, 6), click: { drill: 'x[0]' } },
-  { id: 'W[0]', kind: 'value', role: 'param', label: 'W[0,0]', col: 1, row: 2, value: wB(0, 0), grad: wB(0, 0, 6), click: { drill: 'W[0]' } },
-  { id: 'op:matvec', kind: 'op', role: 'op', label: '·', col: 2, row: 4, value: dot(0, 0, 0), grad: ten('zPost', 0, 0, 6) },
-  { id: 'b[0]', kind: 'value', role: 'param', label: 'b[0]', col: 2, row: 6, value: bB(0, 0), grad: bB(0, 0, 6), click: { drill: 'b[0]' } },
-  { id: 'op:add', kind: 'op', role: 'op', label: '+', col: 3, row: 4, value: ten('zPost', 0, 0, 1), grad: ten('zPost', 0, 0, 5) },
+  { id: 'W[0]', kind: 'value', role: 'param', label: 'w1,1', col: 1, row: 2, value: wB(0, 0), grad: wB(0, 0, 6), click: { drill: 'W[0]' } },
+  { id: 'op:matvec', kind: 'op', role: 'op', label: '·', col: 2, row: 4, value: dot(0, 0, 0), grad: ten('zPost', 0, 0, 6), gradLabel: '∂z', click: { drill: 'z' } },
+  { id: 'b[0]', kind: 'value', role: 'param', label: 'b1', col: 2, row: 6, value: bB(0, 0), grad: bB(0, 0, 6), click: { drill: 'b[0]' } },
+  { id: 'op:add', kind: 'op', role: 'op', label: '+', col: 3, row: 4, value: ten('zPost', 0, 0, 1), grad: ten('zPost', 0, 0, 5), gradLabel: '∂z', click: { drill: 'z' } },
   { id: 'ŷ', kind: 'value', role: 'computed', label: 'ŷ', col: 5, row: 4, value: ten('h', 0, 0, 2), grad: ten('h', 0, 0, 4), click: { drill: 'ŷ' } },
   { id: 'y', kind: 'value', role: 'const', label: 'y', col: 5, row: 6, value: { kind: 'target' }, click: { drill: 'y' } },
-  { id: 'op:mse-grad', kind: 'op', role: 'op', label: '∂', col: 7, row: 6, value: gradB('h', 0, 0, 3), click: { drill: '∂L/∂ŷ' } },
+  { id: 'op:mse-grad', kind: 'op', role: 'op', label: '∂', col: 7, row: 6, value: gradB('h', 0, 0, 3), gradLabel: '∂ŷ', click: { drill: '∂L/∂ŷ' } },
 ]
 
 const LESSON1_EDGES: readonly RenderEdge[] = [

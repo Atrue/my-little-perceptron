@@ -272,8 +272,15 @@ const BASE_ROWS = [0, 4, 8] as const
  * строках 0/4/8 (первый) и 1/5/9 (второй); выходной нейрон в строке 5.
  * b-узлы — в колонке своих «·», под ними; update вне графа; backward-опа
  * лосс-градиента — зеркало MSE-уроков (D-64 п.5, A1): узел-метка y под ŷ и
- * станция «∂» правее; рамка «Лосс» (UAT 2026-12-03 №10) — шесть станций
- * BCE-цепи в строке ŷ, «∂» сдвинута правее лосс-рамки (col 25, ниже потока).
+ * станция «∂» правее. Нотация меток — канон владельца (блок 2.4 re-ревью
+ * 2026-12-15, план 4.1-14): элементные метки внутри рамок нейронов — те же,
+ * что у линейных уроков (у каждого нейрона свои w1,1/w2,1…/b1 — различение
+ * несёт рамка «Нейрон N»); z/a слоёв — z1,1/z2,3-стиль (слой,нейрон), 1-based
+ * без скобок; ids/drill-рефы/биндинги не меняются. Клики op-станциям
+ * возвращены (блок 2.2): «·»/«+» → реф z-результата (z1[j]/z2[j]/z3 по
+ * словарю записи), tanh → реф a, σ → реф ŷ, «∂» → реф ∂L/∂ŷ. Подписи ∂ под
+ * узлами именуются целью (gradLabel): op — явно (∂z1,1…/∂a1,1…/∂ŷ), value —
+ * дефолт рендера «∂» + label.
  * Grad-биндинги — гейт волны ∂ (UAT 2026-12-03 №8) по слоям от выхода:
  * ŷ/σ 10, z3-семейство 11, b3 12, a2/W3 13, z2-семейство 14, b2 15,
  * a1/W2 16, z1-семейство 17, b1 18, x/W1 19.
@@ -286,7 +293,9 @@ const SPIRAL_NODES: readonly RenderNode[] = [
       id: W1_IDS[j * 2]!,
       kind: 'value',
       role: 'param',
-      label: `W1[${String(j)},0]`,
+      // элементная метка веса внутри рамки нейрона (вход 1, нейрон 1) —
+      // различение нейронов несёт заголовок рамки «Нейрон N» (блок 2.4)
+      label: 'w1,1',
       col: 1,
       row: base,
       value: wB(0, j * 2),
@@ -297,7 +306,7 @@ const SPIRAL_NODES: readonly RenderNode[] = [
       id: W1_IDS[j * 2 + 1]!,
       kind: 'value',
       role: 'param',
-      label: `W1[${String(j)},1]`,
+      label: 'w2,1',
       col: 1,
       row: base + 1,
       value: wB(0, j * 2 + 1),
@@ -313,12 +322,14 @@ const SPIRAL_NODES: readonly RenderNode[] = [
       row: base,
       value: dot(0, j, 0),
       grad: ten('zPost', 0, j, 17),
+      gradLabel: `∂z1,${String(j + 1)}`,
+      click: { drill: `z1[${String(j)}]` },
     },
     {
       id: B1_IDS[j]!,
       kind: 'value',
       role: 'param',
-      label: `b1[${String(j)}]`,
+      label: 'b1',
       col: 2,
       row: base + 1,
       value: bB(0, j),
@@ -334,8 +345,10 @@ const SPIRAL_NODES: readonly RenderNode[] = [
       row: base,
       value: ten('zPost', 0, j, 1),
       grad: ten('zPost', 0, j, 17),
+      gradLabel: `∂z1,${String(j + 1)}`,
+      click: { drill: `z1[${String(j)}]` },
     },
-    { id: `z1[${String(j)}]`, kind: 'value', role: 'computed', label: `z1[${String(j)}]`, col: 4, row: base, value: ten('zPost', 0, j, 1), grad: ten('zPost', 0, j, 17) },
+    { id: `z1[${String(j)}]`, kind: 'value', role: 'computed', label: `z1,${String(j + 1)}`, col: 4, row: base, value: ten('zPost', 0, j, 1), grad: ten('zPost', 0, j, 17) },
     {
       id: `op:tanh1[${String(j)}]`,
       kind: 'op',
@@ -345,15 +358,18 @@ const SPIRAL_NODES: readonly RenderNode[] = [
       row: base,
       value: ten('h', 0, j, 2),
       grad: ten('h', 0, j, 16),
+      gradLabel: `∂a1,${String(j + 1)}`,
+      click: { drill: `a1[${String(j)}]` },
     },
-    { id: `a1[${String(j)}]`, kind: 'value', role: 'computed', label: `a1[${String(j)}]`, col: 6, row: base, value: ten('h', 0, j, 2), grad: ten('h', 0, j, 16), click: { drill: `a1[${String(j)}]` } },
+    { id: `a1[${String(j)}]`, kind: 'value', role: 'computed', label: `a1,${String(j + 1)}`, col: 6, row: base, value: ten('h', 0, j, 2), grad: ten('h', 0, j, 16), click: { drill: `a1[${String(j)}]` } },
   ]),
   ...BASE_ROWS.flatMap((base, j): RenderNode[] => [
     ...[0, 1, 2].map((m): RenderNode => ({
       id: W2_IDS[j * 3 + m]!,
       kind: 'value',
       role: 'param',
-      label: `W2[${String(j)},${String(m)}]`,
+      // вход m+1 нейрона второго слоя; нейрон внутри своей рамки — «1»
+      label: `w${String(m + 1)},1`,
       col: 7,
       row: base + m,
       value: wB(1, j * 3 + m),
@@ -369,12 +385,14 @@ const SPIRAL_NODES: readonly RenderNode[] = [
       row: base + 1,
       value: dot(1, j, 3),
       grad: ten('zPost', 1, j, 14),
+      gradLabel: `∂z2,${String(j + 1)}`,
+      click: { drill: `z2[${String(j)}]` },
     },
     {
       id: B2_IDS[j]!,
       kind: 'value',
       role: 'param',
-      label: `b2[${String(j)}]`,
+      label: 'b1',
       col: 8,
       row: base + 2,
       value: bB(1, j),
@@ -390,8 +408,10 @@ const SPIRAL_NODES: readonly RenderNode[] = [
       row: base + 1,
       value: ten('zPost', 1, j, 4),
       grad: ten('zPost', 1, j, 14),
+      gradLabel: `∂z2,${String(j + 1)}`,
+      click: { drill: `z2[${String(j)}]` },
     },
-    { id: `z2[${String(j)}]`, kind: 'value', role: 'computed', label: `z2[${String(j)}]`, col: 10, row: base + 1, value: ten('zPost', 1, j, 4), grad: ten('zPost', 1, j, 14) },
+    { id: `z2[${String(j)}]`, kind: 'value', role: 'computed', label: `z2,${String(j + 1)}`, col: 10, row: base + 1, value: ten('zPost', 1, j, 4), grad: ten('zPost', 1, j, 14) },
     {
       id: `op:tanh2[${String(j)}]`,
       kind: 'op',
@@ -401,31 +421,33 @@ const SPIRAL_NODES: readonly RenderNode[] = [
       row: base + 1,
       value: ten('h', 1, j, 5),
       grad: ten('h', 1, j, 13),
+      gradLabel: `∂a2,${String(j + 1)}`,
+      click: { drill: `a2[${String(j)}]` },
     },
-    { id: `a2[${String(j)}]`, kind: 'value', role: 'computed', label: `a2[${String(j)}]`, col: 12, row: base + 1, value: ten('h', 1, j, 5), grad: ten('h', 1, j, 13), click: { drill: `a2[${String(j)}]` } },
+    { id: `a2[${String(j)}]`, kind: 'value', role: 'computed', label: `a2,${String(j + 1)}`, col: 12, row: base + 1, value: ten('h', 1, j, 5), grad: ten('h', 1, j, 13), click: { drill: `a2[${String(j)}]` } },
   ]),
   ...W3_IDS.map((id, m): RenderNode => ({
     id,
     kind: 'value',
     role: 'param',
-    label: `W3[0,${String(m)}]`,
+    label: `w${String(m + 1)},1`,
     col: 13,
     row: m === 0 ? 3 : m === 1 ? 4 : 6,
     value: wB(2, m),
     grad: wB(2, m, 13),
     click: { drill: id },
   })),
-  { id: 'op:matvec3', kind: 'op', role: 'op', label: '·', col: 14, row: 5, value: dot(2, 0, 6), grad: ten('zPost', 2, 0, 11) },
-  { id: 'b3[0]', kind: 'value', role: 'param', label: 'b3[0]', col: 14, row: 7, value: bB(2, 0), grad: bB(2, 0, 12), click: { drill: 'b3[0]' } },
-  { id: 'op:add3', kind: 'op', role: 'op', label: '+', col: 15, row: 5, value: ten('zPost', 2, 0, 7), grad: ten('zPost', 2, 0, 11) },
-  { id: 'z3', kind: 'value', role: 'computed', label: 'z3', col: 16, row: 5, value: ten('zPost', 2, 0, 7), grad: ten('zPost', 2, 0, 11) },
-  { id: 'op:sigmoid', kind: 'op', role: 'op', label: 'σ', col: 17, row: 5, value: ten('h', 2, 0, 8), grad: ten('h', 2, 0, 9) },
+  { id: 'op:matvec3', kind: 'op', role: 'op', label: '·', col: 14, row: 5, value: dot(2, 0, 6), grad: ten('zPost', 2, 0, 11), gradLabel: '∂z3,1', click: { drill: 'z3' } },
+  { id: 'b3[0]', kind: 'value', role: 'param', label: 'b1', col: 14, row: 7, value: bB(2, 0), grad: bB(2, 0, 12), click: { drill: 'b3[0]' } },
+  { id: 'op:add3', kind: 'op', role: 'op', label: '+', col: 15, row: 5, value: ten('zPost', 2, 0, 7), grad: ten('zPost', 2, 0, 11), gradLabel: '∂z3,1', click: { drill: 'z3' } },
+  { id: 'z3', kind: 'value', role: 'computed', label: 'z3,1', col: 16, row: 5, value: ten('zPost', 2, 0, 7), grad: ten('zPost', 2, 0, 11) },
+  { id: 'op:sigmoid', kind: 'op', role: 'op', label: 'σ', col: 17, row: 5, value: ten('h', 2, 0, 8), grad: ten('h', 2, 0, 9), gradLabel: '∂ŷ', click: { drill: 'ŷ' } },
   { id: 'ŷ', kind: 'value', role: 'computed', label: 'ŷ', col: 18, row: 5, value: ten('h', 2, 0, 8), grad: ten('h', 2, 0, 10), click: { drill: 'ŷ' } },
   { id: 'y', kind: 'value', role: 'const', label: 'y', col: 18, row: 7, value: { kind: 'target' }, click: { drill: 'y' } },
   // станция «∂» (∂L/∂ŷ, D-64 п.5) — единственный потребитель ŷ/y после
   // удаления рамки «Лосс» (re-ревью 2026-12-15); гейты — презентационные
   // шаги: значение «∂» на шаге 9 (клик «∂», лосс молча), приход на ŷ — 10
-  { id: 'op:bce-grad', kind: 'op', role: 'op', label: '∂', col: 20, row: 7, value: gradB('h', 2, 0, 9), click: { drill: '∂L/∂ŷ' } },
+  { id: 'op:bce-grad', kind: 'op', role: 'op', label: '∂', col: 20, row: 7, value: gradB('h', 2, 0, 9), gradLabel: '∂ŷ', click: { drill: '∂L/∂ŷ' } },
 ]
 
 /** Рёбра спирали: операнд → операция → операция (без пересадок, 2.1-01). */
