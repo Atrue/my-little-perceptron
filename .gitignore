@@ -12,6 +12,9 @@ dist
 dist-ssr
 *.local
 
+# Generated health endpoint (prebuild hook: scripts/write-healthz.mjs)
+public/healthz.json
+
 # Editor directories and files
 .vscode/*
 !.vscode/extensions.json
