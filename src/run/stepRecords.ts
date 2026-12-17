@@ -263,6 +263,7 @@ export function buildStepPresentation(
     index: stepIndex,
     phase: step.phase,
     formula: step.formula,
+    formulas: step.formulas,
     narrative: { ru: step.narrative },
   }
 }

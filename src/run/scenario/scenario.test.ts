@@ -4,6 +4,7 @@ import { nodeGrad } from '../../ui/graph/graphHint'
 import { resolveRef } from '../../ui/numbers/resolve'
 import { getRun, swapLesson } from '../run'
 import { buildStepRecord } from '../stepRecords'
+import { ETALON_LESSON1_SAMPLE_1 } from '../etalon-constants'
 import { LESSON1_SCENARIO, LESSON2_SCENARIO, SPIRAL_SCENARIO, spiralSamples } from './index'
 import type { RenderNode, ScenarioModel, ScenarioRender } from './types'
 
@@ -805,6 +806,101 @@ describe('Нотация узлов и клики op-станций (план 4.
         expect(n.gradLabel?.startsWith('∂'), `${spec.id}/${n.id}: gradLabel начинается с ∂`).toBe(true)
         expect(n.gradLabel, `${spec.id}/${n.id}: цель-именованная, не безымянное «∂»`).not.toBe('∂')
       }
+    }
+  })
+})
+
+/**
+ * Гейты нотации формул панели (re-ревью 2026-12-15, блок 5, план 4.1-15):
+ * формулы шагов/операций трёх уроков — построчно (formulas, formula =
+ * formulas[0] — первичная строка ленты/пилюль), градиенты именуются целью
+ * («∂L/» из имён убран — ∂ŷ/∂z/∂w1,1/∂b1), степень — явная «^2» с LHS
+ * (глифов «²» и pow()/** нет), канон множителей «локальная · входящий»
+ * (формулы веера заканчиваются входящим ∂z), транспонирование «ᵀ» спирали
+ * сохранено. Движковые ключи записи (∂L/∂·-симы grads/ref) не тронуты —
+ * гейт смотрит ТОЛЬКО поля формул спеков.
+ */
+describe('Нотация формул: построчно, имена = нодам, ^2 с LHS, канон множителей (план 4.1-15, блок 5)', () => {
+  const SPECS = [LESSON1_SCENARIO, LESSON2_SCENARIO, SPIRAL_SCENARIO] as const
+
+  it.each(SPECS)('$id: у каждого шага formulas.length ≥ 1 и formula = formulas[0] (первичная строка ленты)', (spec) => {
+    for (const s of spec.render.steps) {
+      expect(s.formulas.length, `${spec.id}/${s.id}: хотя бы одна строка формулы`).toBeGreaterThanOrEqual(1)
+      expect(s.formula, `${spec.id}/${s.id}: formula = formulas[0]`).toBe(s.formulas[0])
+      for (const line of s.formulas) {
+        expect(line.includes('='), `${spec.id}/${s.id}: строка «${line}» — равенство с LHS`).toBe(true)
+      }
+    }
+    for (const o of spec.ops) {
+      expect(o.formula.trim().length, `${spec.id}/${o.op}: первичная формула непуста`).toBeGreaterThan(0)
+      if (o.formulas !== undefined) {
+        expect(o.formula, `${spec.id}/${o.op}: formula = formulas[0]`).toBe(o.formulas[0])
+      }
+    }
+  })
+
+  it.each(SPECS)('$id: ни одна формула шагов/операций не несёт старый префикс-цели «∂L/» (градиент именуется целью)', (spec) => {
+    for (const s of spec.render.steps) {
+      for (const line of s.formulas) {
+        expect(line.includes('∂L/'), `${spec.id}/${s.id}: строка «${line}» без «∂L/»`).toBe(false)
+      }
+    }
+    for (const o of spec.ops) {
+      expect(o.formula.includes('∂L/'), `${spec.id}/${o.op}: формула «${o.formula}» без «∂L/»`).toBe(false)
+    }
+  })
+
+  it.each(SPECS)('$id: степень — явная «^2» с LHS; глифов «²» и pow()/** в формулах нет (решение 6 блока 1)', (spec) => {
+    const allLines = [...spec.render.steps.flatMap((s) => s.formulas), ...spec.ops.map((o) => o.formula)]
+    for (const line of allLines) {
+      expect(line.includes('²'), `${spec.id}: «${line}» без верхнего индекса «²»`).toBe(false)
+      expect(line.includes('pow('), `${spec.id}: «${line}» без pow(`).toBe(false)
+      expect(line.includes('**'), `${spec.id}: «${line}» без **`).toBe(false)
+    }
+    const mse = spec.ops.find((o) => o.op === 'mse')
+    if (spec.loss.kind === 'mse') {
+      expect(mse?.formula, `${spec.id}: mse — LHS-равенство с явной «^2»`).toBe('L = (ŷ − y)^2')
+    }
+    if (spec.loss.kind === 'bce') {
+      const bce = spec.ops.find((o) => o.op === 'bce')
+      expect(bce?.formula.startsWith('L ='), `${spec.id}: BCE — LHS-равенство`).toBe(true)
+    }
+  })
+
+  it('урок 1/2: канон веера — обе строки заканчиваются входящим «∂z»; add-grad «∂b1 = ∂z»; «∂»-шаг «∂ŷ = …»', () => {
+    for (const spec of [LESSON1_SCENARIO, LESSON2_SCENARIO] as const) {
+      const fan = spec.ops.find((o) => o.op === 'matvec-grad')
+      expect(fan?.formulas, `${spec.id}: веер — две строки`).toEqual(['∂w1,1 = x · ∂z', '∂x = W · ∂z'])
+      expect(fan?.formulas.every((line) => line.endsWith('∂z')), `${spec.id}: обе строки веера заканчиваются входящим ∂z`).toBe(true)
+      const addGrad = spec.ops.find((o) => o.op === 'add-grad')
+      expect(addGrad?.formula, `${spec.id}: add-grad`).toBe('∂b1 = ∂z')
+      const mseGrad = spec.ops.find((o) => o.op === 'mse-grad')
+      expect(mseGrad?.formula, `${spec.id}: «∂»-шаг`).toBe('∂ŷ = 2 · (ŷ − y)')
+    }
+  })
+
+  it('спираль: слоевые matvec-grad — пары «∂W…»/«∂a…» с «ᵀ», обе строки заканчиваются входящим ∂z…; tanh-grad — «(1 − a…^2) · ∂a…»', () => {
+    const ops = SPIRAL_SCENARIO.ops
+    const matvecGrads = ops.filter((o) => o.op === 'matvec-grad')
+    expect(matvecGrads.map((o) => o.formulas)).toEqual([
+      ['∂W3 = a2ᵀ · ∂z3', '∂a2 = W3ᵀ · ∂z3'],
+      ['∂W2 = a1ᵀ · ∂z2', '∂a1 = W2ᵀ · ∂z2'],
+      ['∂W1 = xᵀ · ∂z1', '∂x = W1ᵀ · ∂z1'],
+    ])
+    for (const o of matvecGrads) {
+      expect(o.formulas?.every((line) => line.endsWith('∂z3') || line.endsWith('∂z2') || line.endsWith('∂z1')), `${o.op} L${String(o.layer)}: строки заканчиваются входящим ∂z`).toBe(true)
+    }
+    expect(ops.find((o) => o.op === 'tanh-grad' && o.layer === 2)?.formula).toBe('∂z2 = (1 − a2^2) · ∂a2')
+    expect(ops.find((o) => o.op === 'tanh-grad' && o.layer === 1)?.formula).toBe('∂z1 = (1 − a1^2) · ∂a1')
+    expect(ops.find((o) => o.op === 'sigmoid-grad')?.formula, 'канон «локальная · входящий»').toBe('∂z3 = ŷ(1 − ŷ) · ∂ŷ')
+    expect(ops.find((o) => o.op === 'bce-grad')?.formula).toBe('∂ŷ = −(y − ŷ)/(ŷ(1 − ŷ))')
+    expect(ops.find((o) => o.op === 'sgd')?.formula).toBe('W = W − η · ∂w1,1')
+  })
+
+  it('эталон-константы несут ту же нотацию формул/нарративов (числа не тронуты — гейт etalon.test)', () => {
+    for (let k = 0; k < LESSON1_SCENARIO.ops.length; k++) {
+      expect(ETALON_LESSON1_SAMPLE_1[k]!.formula).toBe(LESSON1_SCENARIO.ops[k]!.formula)
+      expect(ETALON_LESSON1_SAMPLE_1[k]!.narrative).toBe(LESSON1_SCENARIO.ops[k]!.narrative)
     }
   })
 })
