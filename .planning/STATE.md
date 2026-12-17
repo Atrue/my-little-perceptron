@@ -4,16 +4,16 @@ milestone: v1.3
 current_phase: "04.1"
 current_phase_name: Правки UX walkthrough (INSERTED 2026-11-25, D-64)
 status: executing
-stopped_at: Completed 4.1-14-SUMMARY.md (gap-цикл re-ревью 2026-12-15; далее — планы 15–18)
-last_updated: "2026-12-17T18:24:33.000Z"
+stopped_at: Completed 4.1-15-SUMMARY.md (gap-цикл re-ревью 2026-12-15; далее — планы 16–18)
+last_updated: "2026-12-17T18:57:00.000Z"
 last_activity: 2026-12-17
-last_activity_desc: 4.1-14 исполнен — граф без тултипов, клики op-станций, представитель подсветки при коллапсе, нотация узлов w₁,₁/b₁
-state_head: 2f88e7b733e2994b756d9623d86e9756f988cff1
+last_activity_desc: 4.1-15 исполнен — формулы панели построчно «имя = ноде» (^2, подстановка, мост токенизатора), etalon-нарративы синхронизированы (числа бит-идентичны)
+state_head: 13dd679f1a13b47f3fe54ba22e8a2c95c4810f45
 progress:
   total_phases: 8
   completed_phases: 7
   total_plans: 62
-  completed_plans: 58
+  completed_plans: 59
 ---
 
 # Project State
@@ -28,9 +28,9 @@ See: .planning/PROJECT.md (updated 2026-11-25)
 ## Current Position
 
 Phase: 04.1 (Правки UX walkthrough (INSERTED 2026-11-25, D-64)) — EXECUTING (gap-цикл 14–18)
-Plan: 14 of 18 — complete
+Plan: 15 of 18 — complete
 Status: Executing
-Last activity: 2026-12-17 — 4.1-14 executed (граф: тултипы вниз, клики op-станций, коллапс-представитель, нотация w₁,₁/b₁)
+Last activity: 2026-12-17 — 4.1-15 executed (панель: формулы построчно «имя = ноде», подстановка, ^2)
 
 Progress: [███████▌--] 87% (7/8 фаз v1.3+4.1)
 
@@ -108,6 +108,7 @@ Progress: [███████▌--] 87% (7/8 фаз v1.3+4.1)
 | Phase 04.1 P11 | 28 min | 3 tasks | 22 files |
 | Phase 04.1 P12 | 12 min | 3 tasks | 7 files |
 | Phase 04.1 P14 | 14 min | 3 tasks | 13 files |
+| Phase 04.1 P15 | 28 min | 3 tasks | 15 files |
 
 ## Accumulated Context
 
@@ -250,6 +251,12 @@ Recent decisions affecting current work:
 - [Phase 04.1]: [4.1-14] Нотация узлов — канон владельца (блок 2.4): элементы 1-based с запятой без скобок (ASCII в спеках 'w1,1'/'b1'/'z1,1', субскрипт-рендер SubscriptText + tspan [\d,]+); RenderNode.gradLabel — подписи ∂ именуются целью (∂z/∂a/∂ŷ); клики всем op-станциям трёх уроков (click.drill реф результата опы); ids/drill-рефы/биндинги/эталон не тронуты (walk 7/7/21, etalon-диф 0)
 - [Phase 04.1]: [4.1-14] Отклонения (Rules 1–3): σ-станция спирали — drill 'ŷ' (∂L/∂ŷ не резолвится из записи шага σ); нарративы спеков и e2e-литерал 'W[0,0]' НЕ тронуты и отложены в план 15 — нарративы пинятся дословно в etalon-constants, синхронизировать только вместе с нотацией формул панели (перегенерация etalon-нарративов)
 
+- [Phase 04.1]: [4.1-15] Формулы панели построчно (блок 5.2): ScenarioStepMeta.formulas[] — каждая формула веера на своей строке; имена = нодам (∂ŷ/∂z/∂w₁,₁/∂b₁, «∂L/» убран из формул панели), канон множителей «локальная · входящий» (∂w₁,₁ = x · ∂z; спиральные пары ∂W3 = a2ᵀ · ∂z3 по канону), степень — «^2» с LHS
+- [Phase 04.1]: [4.1-15] Строка подстановки (блок 5.1) — formulaSubstitution.ts чистая модель из записи шага («z = 1 · −4 = −4»), всегда видима следующей после формулы строкой; ховеры op-sym панели сохранены; e2e-пины переписаны на ascii-цели (dyhat/db1/dw11), fanLines=2
+- [Phase 04.1]: [4.1-15] Мост нотации в formulaTokens: новые глифы (∂z/∂w1,1-стиль) longest-match резолвятся в рефы/ascii/changed записи; isResult = статья outputs (итог ленты = строка 1 веера); StepRecord.formulas? в tensor/trace/types — контейнер построчных формул записи
+- [Phase 04.1]: [4.1-15] etalon-constants formula/narrative строки синхронизированы с нотацией (ожидаемый шаг моста: числа бит-идентичны, gradcheck ДО констант в истории коммитов); drill-рефы = движковые ключи записи — dir-wide zero-grep «∂L/∂» недостижим (scoped по полям формул); tsc -b строже tsc --noEmit (e2e webServer-гейт) — типы под -b
+- [Phase 04.1]: Панель стабильна после 14+15: пилюли ленты несут цель-именованные LHS (∂ŷ/∂b₁/∂w₁,₁/W) — субскрипт-рендер учтён планом 16 (фикс-высота пилюль); визуальная приёмка блока 5 — на UAT-проходке владельца
+
 ### Pending Todos
 
 - `.planning/todos/pending/deferred-h2-h3-validation.md` — отложенный этап H2/H3 (сбор данных + вердикт). **Активация: только явный запрос владельца, после завершения разработки; в планы фаз не включать** (D-24).
@@ -279,6 +286,6 @@ Recent decisions affecting current work:
 
 ## Session Continuity
 
-Last session: 2026-12-17T18:24:33.000Z
-Stopped at: Completed 4.1-14-SUMMARY.md (next: plan 4.1-15, волна 15)
+Last session: 2026-12-17T18:57:00.000Z
+Stopped at: Completed 4.1-15-SUMMARY.md (next: plan 4.1-16, волна 16)
 Resume file: None
