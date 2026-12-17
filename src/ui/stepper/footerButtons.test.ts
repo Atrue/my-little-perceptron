@@ -11,7 +11,9 @@ import { footerButtons, type FooterControlSpec } from './footerButtons'
  * (границы прогона ведут себя как «продолжить»), «Следующая эпоха» всегда
  * quiet (№9: не меняет цвет). «Шаг» — единственный primary (kit default).
  * У каждой кнопки — привязанная клавиша (№6): Space/N/E/R на кнопках,
- * L — у lecture-toggle (в aria-метке рендера).
+ * L — у lecture-toggle (в aria-метке рендера). Kbd-чипы рендерятся СНАРУЖИ
+ * кнопок — колонкой ПОД ними (блок 6.3 re-ревью 2026-12-15); сами kbd-поля
+ * остаются данными ЭТОЙ модели — контрактом рендера.
  */
 
 const testidsOf = (specs: FooterControlSpec[]): string[] => specs.map((s) => s.testid)
@@ -76,5 +78,11 @@ describe('footerButtons — контракт кнопок футера (UAT 2026
       ['btn-epoch-next', 'nextEpochStart'],
       ['btn-next', 'advance'],
     ])
+  })
+
+  it('(ж) kbd-поля — контракт рендера (6.3 re-ревью 2026-12-15): непустая подпись у каждой кнопки — чип выводится СНАРУЖИ, колонкой ПОД кнопкой', () => {
+    for (const button of buttonsOf(footerButtons())) {
+      expect(button.kbd?.length ?? 0, `${button.testid} — kbd-поле непустое (рендер вывесит чип под кнопкой)`).toBeGreaterThan(0)
+    }
   })
 })

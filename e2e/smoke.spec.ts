@@ -20,7 +20,8 @@ import { LESSON1_SCENARIO, LESSON2_SCENARIO, LESSON_CATALOG, SPIRAL_SCENARIO, ty
  * (1) первый «Шаг»: интерактивная формула z = W·x (п.8) символами op-sym,
  *     число движка в тултипе символа — пин ETALON_LESSON1_SAMPLE_1
  *     (сэмпл 1: x = −4 → z = 1·(−4) = −4), индикатор «шаг 2», drill;
- *     Kbd-чипы НА кнопках (Space на «Шаге», Esc на «← к шагу»);
+ *     Kbd-чип футера ПОД «Шагом» (sibling, блок 6.3 re-ревью 2026-12-15),
+ *     Esc на «← к шагу» — внутри drill-кнопки;
  * (2) полная эпоха 1 пошагово (10 × 7 кликов): DOM без NaN/Infinity/undefined,
  *     клик №3 = лосс-шаг «до L» (forward-подсветка станций рамки «Лосс»),
  *     клик №4 = mse-grad (backward), в конце — экран завершения эпохи;
@@ -342,15 +343,18 @@ test('1) первый «Шаг» исполняет matvec движка: инт�
   await expect(hint).toBeHidden()
   await firstSymbol.click()
   await expect(page.getByTestId('drill-panel')).toBeVisible()
-  // Kbd-чипы — НА кнопках (п.7): «Шаг» несёт Space, «← к шагу» — Esc;
-  // Esc с открытого drill закрывает (глобальный хендлер футера)
-  await expect(page.getByTestId('btn-next'), '«Шаг» несёт Kbd-чип Space').toContainText('Space')
-  // двухстрочная композиция (№6): лейбл — первый узел кнопки, Kbd-чип подписи
-  // — второй (строка ПОД названием)
+  // Kbd-чип — ПОД кнопкой, СНАРУЖИ (блок 6.3 re-ревью 2026-12-15):
+  // кнопка = только лейбл, чип — sibling после неё; Esc с открытого drill
+  // закрывает (глобальный хендлер футера)
+  await expect(page.getByTestId('btn-next'), 'кнопка «Шаг» не содержит чип (6.3)').not.toContainText('Space')
   const btnNextNodes = await page
     .getByTestId('btn-next')
     .evaluate((el) => [...el.children].map((child) => child.tagName))
-  expect(btnNextNodes, 'лейбл сверху, Kbd-чип — второй узел кнопки (№6)').toEqual(['SPAN', 'KBD'])
+  expect(btnNextNodes, 'лейбл — единственный узел кнопки (6.3)').toEqual(['SPAN'])
+  await expect(
+    page.locator('[data-testid="btn-next"] + kbd'),
+    '«Шаг» несёт Kbd-чип Space ПОД кнопкой (sibling после кнопки)',
+  ).toHaveText('Space')
   await expect(page.getByTestId('drill-back'), '«← к шагу» несёт Kbd-чип Esc').toContainText('Esc')
   await page.keyboard.press('Escape')
   await expect(page.getByTestId('drill-panel')).toBeHidden()
@@ -1884,11 +1888,47 @@ test('41) сводный гейт каркаса и селекторной ги�
   await expect(page.getByTestId('btn-sample-next')).toBeVisible()
   await expect(page.getByTestId('btn-epoch-next')).toBeVisible()
   await expect(page.getByTestId('toggle-lecture')).toBeVisible()
-  // габарит футера (№6): двухстрочные кнопки (лейбл + Kbd) укладываются в
-  // статус-бар 48px — высота не раздувается; бейдж фазы — только в футере (№5)
-  const footerHeight = await page.locator('footer').evaluate((el) => el.getBoundingClientRect().height)
-  expect(footerHeight, 'высота футера 48px — двухстрочные контролы не раздувают статус-бар').toBeCloseTo(48, 0)
-  await expect(page.locator('header [data-testid="phase-badge"]'), 'бейдж фазы переехал в футер (№5)').toHaveCount(0)
+  // Футер после re-ревью 2026-12-15 (блок 6.3): фазный бейдж — САМЫЙ ПЕРВЫЙ
+  // элемент левого края (вторая перевозка: шапка → рядом с «Шагом» 4.1-09 →
+  // левый край), Kbd-чипы ПОД кнопками (снаружи), отступ контролов от
+  // границы футера, лекция — высота кнопок (единый ряд одной высоты)
+  await expect(page.locator('header [data-testid="phase-badge"]'), 'бейдж фазы не в шапке (№5)').toHaveCount(0)
+  const footerBox = await page.locator('footer').evaluate((el) => el.getBoundingClientRect().height)
+  expect(footerBox, 'высота футера — измеримая величина под «кнопка + Kbd под ней» (72px на xl)').toBeCloseTo(72, 0)
+  const footerLayout = await page.locator('footer').evaluate((footer) => {
+    const badge = footer.querySelector('[data-testid="phase-badge"]')
+    const indicator = footer.querySelector('[data-testid="step-indicator"]')
+    const next = footer.querySelector('[data-testid="btn-next"]')
+    const lecture = footer.querySelector('[data-testid="toggle-lecture"]')
+    if (badge === null || indicator === null || next === null || lecture === null) {
+      throw new Error('футер: не найдены бейдж/индикатор/кнопки')
+    }
+    const fb = footer.getBoundingClientRect()
+    const bb = badge.getBoundingClientRect()
+    const ib = indicator.getBoundingClientRect()
+    const nb = next.getBoundingClientRect()
+    const chip = next.nextElementSibling
+    const kb = chip?.getBoundingClientRect() ?? null
+    const lb = lecture.getBoundingClientRect()
+    const group = next.closest('[role="group"]')
+    const gb = group?.getBoundingClientRect() ?? null
+    return {
+      badgeFirst: footer.firstElementChild === badge,
+      badgeLeftOfIndicator: bb.left < ib.left,
+      kbdIsSiblingChip: chip !== null && chip.tagName === 'KBD' && next.querySelector('kbd') === null,
+      kbdBelowButton: kb !== null && kb.top >= nb.bottom - 0.5,
+      lectureHeightEqualsButtons: Math.abs(lb.height - nb.height) <= 0.5,
+      groupTopGap: gb === null ? -1 : gb.top - fb.top,
+      groupBottomGap: gb === null ? -1 : fb.bottom - gb.bottom,
+    }
+  })
+  expect(footerLayout.badgeFirst, 'бейдж фазы — самый первый элемент футера (блок 6.3)').toBe(true)
+  expect(footerLayout.badgeLeftOfIndicator, 'бейдж — левый край, левее индикатора позиции').toBe(true)
+  expect(footerLayout.kbdIsSiblingChip, 'Kbd-чип — sibling ПОД кнопкой, не внутри (блок 6.3)').toBe(true)
+  expect(footerLayout.kbdBelowButton, 'чип клавиши расположен ниже кнопки').toBe(true)
+  expect(footerLayout.lectureHeightEqualsButtons, 'лекция — та же высота, что кнопки контролов (блок 6.3)').toBe(true)
+  expect(footerLayout.groupTopGap, 'отступ контролов от верхней границы футера').toBeGreaterThanOrEqual(2)
+  expect(footerLayout.groupBottomGap, 'отступ контролов от нижней границы футера (не сливаются с краем)').toBeGreaterThanOrEqual(2)
 
   // Каркас (UAT 2026-12-03 №2/№3): плоская сетка main — 12 колонок × 2 трека
   // (grid-template-rows: minmax(0,1fr) auto). (а) граф и панель — ячейки
