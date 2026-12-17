@@ -1,4 +1,4 @@
-import { useLayoutEffect, useRef } from 'react'
+import { useEffect, useLayoutEffect, useRef } from 'react'
 import { useRunSlice } from '../../run/useRunSlice'
 import { formatKey } from '../../format'
 import { Card, CardAction, CardHeader, CardTitle } from '../kit'
@@ -20,7 +20,8 @@ import { useScenario } from '../scenario/ScenarioProvider'
  * transition 250 мс; deps [sampleIndex] — цель = геометрия структуры).
  * Таблица скроллится внутри карточки (высоты — от каркаса main, нижний
  * трек xl:h-[300px] — блок 6.1 re-ревью 2026-12-15); строки — индикаторы,
- * НЕ навигация (forward-only, D-62).
+ * НЕ навигация (forward-only, D-62). Смена примера доскроллит до активной
+ * строки (блок 8.3 re-ревью 2026-12-15; reduced-motion — мгновенно).
  * testid samples-panel/sample-row и классы вердиктов сохранены — контракт
  * e2e. Данные — только опубликованные срезы прогона (sampleHistory
  * текущего runId+epoch); новых вычислений нет.
@@ -57,6 +58,19 @@ export function ExamplesPanel() {
     halo.style.opacity = '1'
     halo.style.height = `${String(row.offsetHeight)}px`
     halo.style.transform = `translateY(${String(row.offsetTop)}px)`
+  }, [sampleIndex])
+
+  // доскролл к активной строке (блок 8.3 re-ревью 2026-12-15): смена примера —
+  // активная строка всегда видима; reduced-motion — мгновенно (прецедент
+  // автоскролла ленты StepperBand, D-26-era). Чтение DOM — только в эффекте;
+  // гало выше не задублировано (его позиция — offsetTop, не скролл)
+  useEffect(() => {
+    const wrap = wrapRef.current
+    if (wrap === null) return
+    const row = wrap.querySelector(`[data-index="${String(sampleIndex)}"]`)
+    if (row === null) return
+    const reduce = window.matchMedia('(prefers-reduced-motion: reduce)').matches
+    row.scrollIntoView({ block: 'nearest', behavior: reduce ? 'instant' : 'smooth' })
   }, [sampleIndex])
 
   return (
