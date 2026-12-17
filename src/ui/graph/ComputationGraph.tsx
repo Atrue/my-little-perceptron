@@ -7,9 +7,8 @@ import type { StepRecord } from '../../tensor'
 import { formatKey } from '../../format'
 import { NODE_H, NODE_W, valueOverY, type GraphNode } from './geometry'
 import { FRAME_TITLE_H } from './frames'
-import { bindingGrad, bindingValue, nodeGrad, nodeHint, nodeValue, renderNodeOf, type RenderNodeLookup } from './graphHint'
+import { bindingGrad, bindingValue, nodeGrad, nodeValue, renderNodeOf, type RenderNodeLookup } from './graphHint'
 import { Button } from '../kit'
-import { NumberHint } from '../numbers/NumberHint'
 import { useScenario } from '../scenario/ScenarioProvider'
 
 /**
@@ -23,8 +22,11 @@ import { useScenario } from '../scenario/ScenarioProvider'
  * круг (операции по-элементно); текущее живое значение — НАД каждым узлом
  * на стабильной позиции (D-64 п.2/9: «н/д» — тот же слот, позиция не прыгает;
  * внутри квадрата — только метка символа), после backward-шагов под узлом —
- * градиент (∂L/∂·). Рёбра операнд→оп→результат показывают движение значения;
- * hover — fwd/bwd числа источника. На шаге sgd амбером подсвечиваются
+ * градиент (∂L/∂·). Рёбра операнд→оп→результат показывают движение значения.
+ * Тултипов на графе нет (блок 2.3 re-ревью 2026-12-15): ни узлы, ни рёбра не
+ * открывают всплывающих слоёв — числа живут НАД/ПОД узлами и в drill по
+ * клику; ховеры символов формулы панели не затронуты (D-64 п.8). На шаге sgd
+ * амбером подсвечиваются
  * параметры (значения обновляются живым прогоном). Автоскролл (D-64 п.12):
  * якорь группы вне видимой области канвы — плавная прокрутка к узлу.
  *
@@ -146,9 +148,6 @@ export function ComputationGraph({ record }: { record: StepRecord | null }) {
   // версия прогона: перерисовка на каждую операцию (параметры мутируются на месте)
   const version = useRunSlice((r) => r.version)
   const [zoom, setZoom] = useState(1)
-  // 2.1-02 (фикс 2): hover/focus hit-ребра открывает его тултип в ВЕРХНЕМ
-  // слое SVG (после узлов — paint order) — не перекрывается узлами/звеньями
-  const [hoveredEdge, setHoveredEdge] = useState<string | null>(null)
   // 2.1-03 (фикс 4): коллапс рамок-нейронов — локальный UI-state, по умолчанию
   // все рамки раскрыты; переключение — двойной клик по рамке/блоку или
   // Enter/Space на заголовке рамки (a11y). Фаза 3 (точка 2 D-47, движок
@@ -303,7 +302,6 @@ export function ComputationGraph({ record }: { record: StepRecord | null }) {
           const to = anchorWithCollapse(e.to, 'left')
           const active = activeGroup?.edges.has(e.id) === true
           const flowIndex = flowIndexOf.get(e.id) ?? 0
-          const src = nodeById.get(e.from)!
           const fwd = nodeValue(renderNodeById, e.from)
           const mx = (from.x + to.x) / 2
           const d = `M ${from.x} ${from.y} C ${mx} ${from.y}, ${mx} ${to.y}, ${to.x} ${to.y}`
@@ -319,18 +317,6 @@ export function ComputationGraph({ record }: { record: StepRecord | null }) {
               <path d={d} className="diag-edge-casing" style={{ stroke: 'var(--color-tertiary)' }} />
               <path d={d} className="diag-edge" style={{ stroke: fwd !== undefined && fwd < 0 ? 'var(--color-neg)' : 'var(--color-pos)' }} />
               <path d={d} className="diag-flow" />
-              <path
-                d={d}
-                className="diag-hit"
-                style={{ stroke: 'transparent', strokeWidth: 14, fill: 'none' }}
-                tabIndex={0}
-                role="button"
-                aria-label={`Ребро ${src.label} → ${nodeById.get(e.to)!.label}`}
-                onMouseEnter={() => setHoveredEdge(e.id)}
-                onMouseLeave={() => setHoveredEdge(null)}
-                onFocus={() => setHoveredEdge(e.id)}
-                onBlur={() => setHoveredEdge(null)}
-              />
             </g>
           )
         })}
@@ -385,20 +371,18 @@ export function ComputationGraph({ record }: { record: StepRecord | null }) {
                   </text>
                 )}
                 {clickable && (
-                  <NumberHint hint={nodeHint(renderNodeById, node.id)}>
-                    <circle
-                      cx={node.x}
-                      cy={node.y}
-                      r={r + 5}
-                      className="diag-hit"
-                      style={{ fill: 'transparent' }}
-                      role="button"
-                      tabIndex={0}
-                      aria-label={ariaOf(renderNodeById, node, value)}
-                      onClick={() => runClick(node)}
-                      onKeyDown={onActivate(() => runClick(node))}
-                    />
-                  </NumberHint>
+                  <circle
+                    cx={node.x}
+                    cy={node.y}
+                    r={r + 5}
+                    className="diag-hit"
+                    style={{ fill: 'transparent' }}
+                    role="button"
+                    tabIndex={0}
+                    aria-label={ariaOf(renderNodeById, node, value)}
+                    onClick={() => runClick(node)}
+                    onKeyDown={onActivate(() => runClick(node))}
+                  />
                 )}
               </motion.g>
             )
@@ -419,21 +403,19 @@ export function ComputationGraph({ record }: { record: StepRecord | null }) {
                 </text>
               )}
               {clickable && (
-                <NumberHint hint={nodeHint(renderNodeById, node.id)}>
-                  <rect
-                    x={node.x - NODE_W / 2 - 3}
-                    y={node.y - NODE_H / 2 - 3}
-                    width={NODE_W + 6}
-                    height={NODE_H + 6}
-                    className="diag-hit"
-                    style={{ fill: 'transparent' }}
-                    role="button"
-                    tabIndex={0}
-                    aria-label={ariaOf(renderNodeById, node, value)}
-                    onClick={() => runClick(node)}
-                    onKeyDown={onActivate(() => runClick(node))}
-                  />
-                </NumberHint>
+                <rect
+                  x={node.x - NODE_W / 2 - 3}
+                  y={node.y - NODE_H / 2 - 3}
+                  width={NODE_W + 6}
+                  height={NODE_H + 6}
+                  className="diag-hit"
+                  style={{ fill: 'transparent' }}
+                  role="button"
+                  tabIndex={0}
+                  aria-label={ariaOf(renderNodeById, node, value)}
+                  onClick={() => runClick(node)}
+                  onKeyDown={onActivate(() => runClick(node))}
+                />
               )}
             </motion.g>
           )
@@ -515,33 +497,6 @@ export function ComputationGraph({ record }: { record: StepRecord | null }) {
             )}
           </g>
         )}
-        {/* 2.1-02 (фикс 2): верхний слой тултипов рёбер — ПОСЛЕ узлов
-            (SVG paint order), не перекрывается узлами/звеньями; видимость —
-            hoveredEdge (hover/focus hit-ребра) */}
-        <g className="g-tip-layer" data-testid="g-tip-layer">
-          {edges.map((e) => {
-            if (hoveredEdge !== e.id) return null
-            const from = anchorWithCollapse(e.from, 'right')
-            const to = anchorWithCollapse(e.to, 'left')
-            const src = nodeById.get(e.from)!
-            const fwd = nodeValue(renderNodeById, e.from)
-            const bwd = nodeGrad(renderNodeById, e.from)
-            const mx = (from.x + to.x) / 2
-            return (
-              <g key={e.id} className="g-tip visible" transform={`translate(${mx}, ${(from.y + to.y) / 2 - 30})`}>
-                <rect x={-78} y={-14} width={156} height={bwd === undefined ? 20 : 34} rx={6} />
-                <text y={0} className="g-tip-fwd">
-                  {subLabelContent(src.label)} = {fwd === undefined ? 'н/д' : formatKey(fwd)}
-                </text>
-                {bwd !== undefined && (
-                  <text y={14} className="g-tip-bwd">
-                    ∂L/∂{src.label} = {formatKey(bwd)}
-                  </text>
-                )}
-              </g>
-            )
-          })}
-        </g>
         </svg>
       </div>
     </div>

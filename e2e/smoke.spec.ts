@@ -49,9 +49,10 @@ import { LESSON1_SCENARIO, LESSON2_SCENARIO, LESSON_CATALOG, SPIRAL_SCENARIO, ty
  * (13) граф: значения НАД узлами (bbox-гейт), однохопные рёбра backward-шагов
  *     mse-grad/add-grad/matvec-grad (data-edge-список), автоскролл к якорю при
  *     зуме 150% (геометрия ×
- *     zoom, п.12), y-узел с числом метки, hover рёбер — fwd/bwd-тултип,
- *     hover узла — NumberHint порталом; 6-й клик sgd — веса обновились,
- *     рёбер нет (update без анимации — п.3);
+ *     zoom, п.12), y-узел с числом метки, тултипов на графе нет (блок 2.3
+ *     re-ревью 2026-12-15, план 14): ни слоя рёберных подписей, ни
+ *     number-hint порталов — hover ребра/узла ничего не открывает; 6-й клик
+ *     sgd — веса обновились, рёбер нет (update без анимации — п.3);
  * (15) «Результ» удалён (п.10): LOSS-метрика шапки «Лосса» — «LOSS н/д» до
  *     шагов, число = lossAfter сводки после тихого прыжка; футер —
  *     индикатор + контролы, LR-метрик нет.
@@ -75,7 +76,9 @@ import { LESSON1_SCENARIO, LESSON2_SCENARIO, LESSON_CATALOG, SPIRAL_SCENARIO, ty
  *     двойной клик — коллапс в блок с живым числом (z / L), заголовок
  *     раскрывает;
  * (17) пилот D-40: radix Tooltip — enter/exit kit-тултипа под reduce
- *     (animation-name === none, Pitfall 4), «дождь», «края», touch-тап →
+ *     (animation-name === none, Pitfall 4); ховеры СИМВОЛОВ ПАНЕЛИ — живой
+ *     контракт (D-64 п.8); тултипов на графе нет (2.3, план 14) — «дождь» и
+ *     «края» по узлам канвы — absence-гейты портала number-hint; touch-тап →
  *     drill без тултипа;
  * (18) коллапс прерываем (точка 2 D-47, движок D-50 = motion): per-point
  *     ассерты конечных состояний (Pitfall 5), interrupt-restart тройным
@@ -607,7 +610,7 @@ test('12) граф: «н/д»-слоты стабильны, станция «�
   await expect(indicator, 'клик 8 — граница сэмпла бесшовна: пример 2, шаг 1').toHaveText('Эпоха 1 · пример 2 · шаг 1')
 })
 
-test('13) граф: значения НАД узлами, однохопные рёбра backward-шагов, автоскролл к якорю, hover, sgd без рёбер', async ({
+test('13) граф: значения НАД узлами, однохопные рёбра backward-шагов, автоскролл к якорю, тултипов нет, sgd без рёбер', async ({
   page,
 }) => {
   await page.goto('/lesson-1-line')
@@ -695,9 +698,14 @@ test('13) граф: значения НАД узлами, однохопные �
   await expect(grads, 'градиенты под узлами после backward (все узлы графа урока 1)').toHaveCount(L1_GRAD_NODES)
   await expect(grads.filter({ hasText: '∂ =' }).first()).toBeVisible()
 
-  // тултипы сняты с графа (замечание 2.3 ревью 2026-12-15): ни слоя рёберных
-  // тултипов, ни NumberHint-порталов при hover — числа только НАД/ПОД узлами
-  await expect(page.getByTestId('g-tip-layer'), 'слой тултипов рёбер — план 14 (тк 2.3: тултипы снимаются с графа в 14)').toBeAttached()
+  // тултипы сняты с графа (замечание 2.3 ревью 2026-12-15, план 14): слоя
+  // рёберных тултипов не существует, hover ребра ничего не открывает —
+  // числа только НАД/ПОД узлами и в drill по клику
+  const tooltipErrors = trackPageErrors(page)
+  await expect(page.getByTestId('g-tip-layer'), 'слоя тултипов рёбер нет (план 14)').toHaveCount(0)
+  await page.locator('.diag-edge-g').first().hover()
+  await expect(page.getByTestId('number-hint'), 'hover ребра ничего не открывает').toHaveCount(0)
+  expect(tooltipErrors(), 'снятие тултипов не роняет страницу').toEqual([])
 
   // 8-й клик — sgd: update-узла на графе нет (2.1-01), параметры подсвечены
   // и обновились живым прогоном (W[0]); рёбер потока нет — update
@@ -861,7 +869,7 @@ test('16) рамки спирали: 7 нейронов (рамка «Лосс»
   await expect(svg.locator('g[data-frame="loss"]')).toHaveCount(0)
 })
 
-test('17) пилот D-40: radix Tooltip — enter/exit kit-тултипа под reduce (animation-name), «дождь», «края», touch-тап → drill без тултипа', async ({
+test('17) пилот D-40: radix Tooltip — enter/exit kit-тултипа под reduce (animation-name), touch-тап → drill без тултипа; тултипов на графе нет (2.3, план 14) — «дождь» и «края» по узлам канвы как absence-гейты', async ({
   page,
   browser,
 }) => {
@@ -881,23 +889,25 @@ test('17) пилот D-40: radix Tooltip — enter/exit kit-тултипа по�
   await page.keyboard.press('Escape')
   await expect(hint).toBeHidden()
 
-  // (б) «дождь» (критерий пилота, RESEARCH §3.3): курсор по узлам графа
-  // подряд не оставляет открытых тултипов (restMs-компенсация delayDuration)
+  // (б) «дождь» — absence-гейт (2.3, план 14): курсор по узлам графа подряд
+  // не открывает НИКАКИХ всплывающих слоёв — портал number-hint от узлов
+  // канвы не появляется (ховеры символов панели — отдельный контракт, п.8)
+  const rainErrors = trackPageErrors(page)
   const nodeHits = page.locator('svg .g-node .diag-hit, svg .g-op .diag-hit')
   const hitCount = await nodeHits.count()
   expect(hitCount).toBeGreaterThanOrEqual(3)
-  await nodeHits.nth(0).hover()
-  await expect(page.getByTestId('number-hint')).toBeVisible()
-  for (let i = 1; i < 3; i++) await nodeHits.nth(i).hover()
+  for (let i = 0; i < 3; i++) await nodeHits.nth(i).hover()
   await page.getByTestId('step-indicator').hover()
-  await expect(page.getByTestId('number-hint'), 'дождь: открытых тултипов нет').toHaveCount(0)
+  await expect(page.getByTestId('number-hint'), 'дождь: узлы графа не открывают тултипов').toHaveCount(0)
+  expect(rainErrors(), 'absence-гейт «дождя» без ошибок страницы').toEqual([])
 
-  // (в) «края»: после mse станции несут числа (тест 13) — доводим прогон до
-  // шага 5 и берём самый правый якорь с живым значением: тултип целиком
-  // внутри viewport (flip/shift = avoidCollisions у radix)
+  // (в) «края» — absence-гейт у правого края (2.3, план 14): после mse
+  // станции несут числа (тест 13) — доводим прогон до шага 5 и берём самый
+  // правый узел с живым значением: и он не открывает портала
   while (!(await page.getByTestId('step-indicator').textContent()).includes('шаг 5')) {
     await page.getByTestId('btn-next').click()
   }
+  const edgeErrors = trackPageErrors(page)
   const rightmost = await nodeHits.evaluateAll((els) => {
     let best = -1
     let bestX = -1
@@ -916,15 +926,8 @@ test('17) пилот D-40: radix Tooltip — enter/exit kit-тултипа по�
   })
   expect(rightmost, 'есть живой узел у правого края').toBeGreaterThanOrEqual(0)
   await nodeHits.nth(rightmost).hover()
-  await expect(page.getByTestId('number-hint')).toBeVisible()
-  const box = await page.getByTestId('number-hint').boundingBox()
-  expect(box, 'boundingBox тултипа измерим').toBeTruthy()
-  const vp = page.viewportSize()!
-  expect(box!.x, 'тултип не обрезан слева/справа').toBeGreaterThanOrEqual(0)
-  expect(box!.x + box!.width, 'тултип не обрезан справа').toBeLessThanOrEqual(vp.width)
-  expect(box!.y, 'тултип не обрезан сверху').toBeGreaterThanOrEqual(0)
-  expect(box!.y + box!.height, 'тултип не обрезан снизу').toBeLessThanOrEqual(vp.height)
-  await page.getByTestId('step-indicator').hover()
+  await expect(page.getByTestId('number-hint'), 'края: портал number-hint не появляется от узлов графа').toHaveCount(0)
+  expect(edgeErrors(), 'absence-гейт «краёв» без ошибок страницы').toEqual([])
 
   // (г) «touch» (LOCKED R5 §2c к3): тап по числу открывает drill, тултипа нет
   const touchCtx = await browser.newContext({
