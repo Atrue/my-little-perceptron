@@ -95,7 +95,7 @@ describe('formulaTokens — интерактивные символы форму
         const lines = spec.ops[i]!.formulas ?? [record.formula]
         const changedSyms: { sym: string; base: string }[] = []
         const distinctAscii = new Set<string>()
-        let distinctSyms = new Set<string>()
+        const distinctSyms = new Set<string>()
         for (const line of lines) {
           // (а) токены собираются без исключений
           const tokens = formulaTokens(record, line)
@@ -109,8 +109,10 @@ describe('formulaTokens — интерактивные символы форму
           expect(syms.length, `${step}: (в) ≤ ${String(KEY_SYMBOL_CAP)} символов на строку`).toBeLessThanOrEqual(KEY_SYMBOL_CAP)
           changedSyms.push(...syms.filter((t) => t.changed).map((t) => ({ sym: t.sym, base: t.base })))
           // (д) ascii-слаги разных символов формулы уникальны
-          distinctSyms = distinctSyms.union(new Set(syms.map((t) => t.sym)))
-          for (const sym of distinctSyms) distinctAscii.add(symToAscii(sym))
+          for (const s of syms.map((t) => t.sym)) {
+            distinctSyms.add(s)
+            distinctAscii.add(symToAscii(s))
+          }
           // testid-слаг каждого sym-токена непустой и ASCII-safe
           for (const t of syms) {
             expect(t.ascii, `${step}: слаг «${t.sym}» — ASCII`).toMatch(/^[A-Za-z0-9-]+$/)

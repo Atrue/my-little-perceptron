@@ -871,7 +871,7 @@ describe('Нотация формул: построчно, имена = нода
     for (const spec of [LESSON1_SCENARIO, LESSON2_SCENARIO] as const) {
       const fan = spec.ops.find((o) => o.op === 'matvec-grad')
       expect(fan?.formulas, `${spec.id}: веер — две строки`).toEqual(['∂w1,1 = x · ∂z', '∂x = W · ∂z'])
-      expect(fan?.formulas.every((line) => line.endsWith('∂z')), `${spec.id}: обе строки веера заканчиваются входящим ∂z`).toBe(true)
+      expect(fan?.formulas?.every((line) => line.endsWith('∂z')), `${spec.id}: обе строки веера заканчиваются входящим ∂z`).toBe(true)
       const addGrad = spec.ops.find((o) => o.op === 'add-grad')
       expect(addGrad?.formula, `${spec.id}: add-grad`).toBe('∂b1 = ∂z')
       const mseGrad = spec.ops.find((o) => o.op === 'mse-grad')

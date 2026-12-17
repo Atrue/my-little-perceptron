@@ -79,6 +79,7 @@ export function substitutionLine(record: StepRecord, formula: string): string | 
   const eqIndex = tokens.findIndex((t) => t.kind === 'text' && t.text.includes('='))
   if (eqIndex < 0) return null
   const eqToken = tokens[eqIndex]!
+  if (eqToken.kind !== 'text') return null
   const eqPos = eqToken.text.indexOf('=')
   const postEq = eqToken.text.slice(eqPos + 1)
   const rhs: FormulaToken[] = postEq.length > 0 ? [{ kind: 'text', text: postEq }, ...tokens.slice(eqIndex + 1)] : tokens.slice(eqIndex + 1)
