@@ -4,16 +4,16 @@ milestone: v1.3
 current_phase: "04.1"
 current_phase_name: Правки UX walkthrough (INSERTED 2026-11-25, D-64)
 status: executing
-stopped_at: Completed 4.1-13-SUMMARY.md (gap-цикл ревью 2026-12-15; далее — планы 14–18)
-last_updated: "2026-12-17T17:47:28.935Z"
-last_activity: 2026-12-16
-last_activity_desc: 4.1-13 исполнен — семантика шага переработана (модель-цепочка 8/8/21), рамка лосса/экран эпохи/вердикт вниз
-state_head: 83d6017957789f4fda7500d667f31f6fc77222bf
+stopped_at: Completed 4.1-14-SUMMARY.md (gap-цикл re-ревью 2026-12-15; далее — планы 15–18)
+last_updated: "2026-12-17T18:24:33.000Z"
+last_activity: 2026-12-17
+last_activity_desc: 4.1-14 исполнен — граф без тултипов, клики op-станций, представитель подсветки при коллапсе, нотация узлов w₁,₁/b₁
+state_head: 2f88e7b733e2994b756d9623d86e9756f988cff1
 progress:
   total_phases: 8
   completed_phases: 7
   total_plans: 62
-  completed_plans: 57
+  completed_plans: 58
 ---
 
 # Project State
@@ -27,10 +27,10 @@ See: .planning/PROJECT.md (updated 2026-11-25)
 
 ## Current Position
 
-Phase: 04.1 (Правки UX walkthrough (INSERTED 2026-11-25, D-64)) — READY TO EXECUTE
-Plan: 12 of 12
-Status: Ready to execute
-Last activity: 2026-12-03 — Phase 04.1 execution started
+Phase: 04.1 (Правки UX walkthrough (INSERTED 2026-11-25, D-64)) — EXECUTING (gap-цикл 14–18)
+Plan: 14 of 18 — complete
+Status: Executing
+Last activity: 2026-12-17 — 4.1-14 executed (граф: тултипы вниз, клики op-станций, коллапс-представитель, нотация w₁,₁/b₁)
 
 Progress: [███████▌--] 87% (7/8 фаз v1.3+4.1)
 
@@ -107,6 +107,7 @@ Progress: [███████▌--] 87% (7/8 фаз v1.3+4.1)
 | Phase 04.1 P10 | 36 min | 3 tasks | 20 files |
 | Phase 04.1 P11 | 28 min | 3 tasks | 22 files |
 | Phase 04.1 P12 | 12 min | 3 tasks | 7 files |
+| Phase 04.1 P14 | 14 min | 3 tasks | 13 files |
 
 ## Accumulated Context
 
@@ -244,6 +245,11 @@ Recent decisions affecting current work:
 - [Phase 04.1]: Подсветка backward = станция шага + рёбра одного хопа (входящие + исходящие) — coneEdges/resultEdges удалены; forward/loss-правила не тронуты
 - [Phase 04.1]: Gap-цикл UAT 2026-12-03 закрыт (D-65, планы 4.1-08…12): лосс-шаг «до L» — полноценный предъявляемый шаг (суперсессия D-64 п.5), сетка каркаса 12×2 (суперсессия 8+4 D-64 п.10), футер с картой Space/N/E/R/L и фазным бейджем, рамка «Лосс» с lossChain (суперсессия изображения D-32), backward однохопен/расщеплён (walk 7/7/21, эталон 7 записей); гейты: e2e ×2 бит-идентично 42/42, NFR-01 3.147 мкс/шаг (запас ×31 781), сетка 0.586 мс, test 310/310, lint 0, oxlint freeze; доки синхронны (DOCS-01, DESIGN §4/§9a, глоссарий, README) — 10 визуальных замечаний владельца маршрутизированы gap-планами 08–11; план 12 — гейты закрытия фазы-цикла и docs-sync по grep-гейтам факта; клавиши N/E/R/L — дискреция исполнителя (латинские мнемоники, модификатор-guard, конфликтов с UX-02 нет); указатель на суперседенную §Layout 4.1-UI-SPEC.md — в записи D-65
 
+- [Phase 04.1]: [4.1-14] Тултипы сняты с графа целиком (узлы + рёбра, блок 2.3): hoveredEdge/hit-path рёбер, NumberHint-обёртки клик-таргетов, nodeHint, слой рёберных подсказок и .g-tip удалены; e2e-13 перебит на absence-гейт (hover узла/ребра ничего не открывает, trackPageErrors); ховеры op-sym панели сохранены (D-64 п.8, владелец)
+- [Phase 04.1]: [4.1-14] Подсветка активного шага при коллапсе — inventory.visibleRepresentative (блок 3.1): член свёрнутой рамки → представитель = id рамки (коллапс-блок: класс .active + гало к cx/cy из frames); невидимые узлы групп не подсвечиваются by construction; чистая модель с юнит-гейтом (коллапс/раскрытие/детерминизм)
+- [Phase 04.1]: [4.1-14] Нотация узлов — канон владельца (блок 2.4): элементы 1-based с запятой без скобок (ASCII в спеках 'w1,1'/'b1'/'z1,1', субскрипт-рендер SubscriptText + tspan [\d,]+); RenderNode.gradLabel — подписи ∂ именуются целью (∂z/∂a/∂ŷ); клики всем op-станциям трёх уроков (click.drill реф результата опы); ids/drill-рефы/биндинги/эталон не тронуты (walk 7/7/21, etalon-диф 0)
+- [Phase 04.1]: [4.1-14] Отклонения (Rules 1–3): σ-станция спирали — drill 'ŷ' (∂L/∂ŷ не резолвится из записи шага σ); нарративы спеков и e2e-литерал 'W[0,0]' НЕ тронуты и отложены в план 15 — нарративы пинятся дословно в etalon-constants, синхронизировать только вместе с нотацией формул панели (перегенерация etalon-нарративов)
+
 ### Pending Todos
 
 - `.planning/todos/pending/deferred-h2-h3-validation.md` — отложенный этап H2/H3 (сбор данных + вердикт). **Активация: только явный запрос владельца, после завершения разработки; в планы фаз не включать** (D-24).
@@ -273,6 +279,6 @@ Recent decisions affecting current work:
 
 ## Session Continuity
 
-Last session: 2026-12-07T10:25:41.517Z
-Stopped at: Completed 4.1-12-PLAN.md
+Last session: 2026-12-17T18:24:33.000Z
+Stopped at: Completed 4.1-14-SUMMARY.md (next: plan 4.1-15, волна 15)
 Resume file: None
