@@ -5,15 +5,15 @@ current_phase: "04.1"
 current_phase_name: Правки UX walkthrough (INSERTED 2026-11-25, D-64)
 status: executing
 stopped_at: Completed 4.1-13-SUMMARY.md (gap-цикл ревью 2026-12-15; далее — планы 14–18)
-last_updated: "2026-12-16T09:30:00Z"
+last_updated: "2026-12-17T17:47:28.935Z"
 last_activity: 2026-12-16
 last_activity_desc: 4.1-13 исполнен — семантика шага переработана (модель-цепочка 8/8/21), рамка лосса/экран эпохи/вердикт вниз
-state_head: c4138be72170f5c792b7e05332d90321f6826b0a
+state_head: 83d6017957789f4fda7500d667f31f6fc77222bf
 progress:
   total_phases: 8
   completed_phases: 7
-  total_plans: 56
-  completed_plans: 56
+  total_plans: 62
+  completed_plans: 57
 ---
 
 # Project State
@@ -27,9 +27,9 @@ See: .planning/PROJECT.md (updated 2026-11-25)
 
 ## Current Position
 
-Phase: 04.1 (Правки UX walkthrough (INSERTED 2026-11-25, D-64)) — EXECUTING
+Phase: 04.1 (Правки UX walkthrough (INSERTED 2026-11-25, D-64)) — READY TO EXECUTE
 Plan: 12 of 12
-Status: Phase complete — ready for verification
+Status: Ready to execute
 Last activity: 2026-12-03 — Phase 04.1 execution started
 
 Progress: [███████▌--] 87% (7/8 фаз v1.3+4.1)
