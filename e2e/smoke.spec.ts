@@ -2072,6 +2072,19 @@ test('41) сводный гейт каркаса и селекторной ги�
   await step(page, L1_CLICKS)
   await expect(page.getByTestId('epoch-summary'), 'экрана эпохи нет — граница бесшовна').toHaveCount(0)
   await expect(page.getByTestId('loss-metric'), 'LOSS-метрика несёт lossAfter эпохи').toHaveText(/^LOSS [-−\d.]+/)
+  // Полилиния непрерывна (блок 7.2 re-ревью 2026-12-15, план 4.1-17): точки
+  // завершённых эпох — вершины единственной polyline «loss-line» (линия не
+  // рвётся на стыке эпох и не исчезает после прыжка); пины loss-dot живы
+  const dotCount = await page.getByTestId('loss-dot').count()
+  expect(dotCount, 'сессия несёт точки завершённых эпох').toBeGreaterThanOrEqual(2)
+  const dotCoords = await page.getByTestId('loss-dot').evaluateAll((dots) =>
+    dots.map((d) => `${d.getAttribute('cx')},${d.getAttribute('cy')}`),
+  )
+  const vertices = ((await page.getByTestId('loss-line').getAttribute('points')) ?? '').split(' ')
+  expect(vertices.length, 'полилиния несёт вершины всей лосс-истории').toBeGreaterThanOrEqual(dotCount)
+  for (const [k, c] of dotCoords.entries()) {
+    expect(vertices, `точка эпохи ${String(k + 1)} — вершина непрерывной полилинии (линия не рвётся)`).toContain(c)
+  }
   await page.screenshot({ path: 'e2e/screenshots/epoch-end.lecture.png' })
 })
 

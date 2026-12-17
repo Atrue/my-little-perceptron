@@ -14,6 +14,11 @@ export interface LossPoint {
 }
 
 export interface LossChartData {
+  /** Непрерывная полилиния всей лосс-истории (блок 7.2 re-ревью 2026-12-15):
+   *  точки завершённых эпох, соединённые рёбрами, продолженные линией
+   *  текущей эпохи. Производное от dots+line (тех же чисел прогона) — новых
+   *  вычислений нет (инвариант «график = движок»). */
+  historyLine: readonly LossPoint[]
   /** Линия лосса текущей эпохи (по сэмплам, от базы сессии). */
   line: readonly LossPoint[]
   /** Точки завершённых эпох (lossAfter на накопительной границе сессии). */
@@ -44,9 +49,17 @@ export function buildLossChartData(
   }))
   const base = geometry.samplesBefore
   const line: LossPoint[] = lossPoints.map((y, i) => ({ x: base + i + 1, y }))
+  // Непрерывная полилиния истории (блок 7.2): точки эпох соединены рёбрами
+  // между собой и с линией текущей эпохи — сортированное слияние dots+line
+  // (stable sort: при равных x на стыке эпох dot предшествует сэмплу линии).
+  // Числа — только lossAfter summaries и lossPoints: второго источника нет.
+  const historyLine = [...dots, ...line].sort((a, b) => a.x - b.x)
   const ys = [...dots.map((p) => p.y), ...line.map((p) => p.y)]
-  if (ys.length === 0) return { line, dots, runBounds: geometry.runBounds, yMin: 0, yMax: 0 }
+  if (ys.length === 0) {
+    return { historyLine, line, dots, runBounds: geometry.runBounds, yMin: 0, yMax: 0 }
+  }
   return {
+    historyLine,
     line,
     dots,
     runBounds: geometry.runBounds,

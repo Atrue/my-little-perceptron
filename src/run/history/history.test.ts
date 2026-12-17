@@ -128,6 +128,83 @@ describe('Геометрия сессии: sessionGeometryOf + buildLossChartDat
   })
 })
 
+describe('historyLine: непрерывная полилиния всей лосс-истории (блок 7.2, план 4.1-17)', () => {
+  /** Допуск инварианта «график = движок» (прецедент boundaryPlane-теста). */
+  const INV = 1e-9
+
+  it('точки эпох соединены: сортированное слияние dots+line по x монотонно; стык «dot эпохи → сэмпл новой эпохи» без разрыва', () => {
+    run.runEpoch() // эпоха 1 завершена: dot на границе SAMPLE_COUNT
+    run.advance() // старт эпохи 2 — лосс-точек ещё нет
+    for (let i = 0; i < 2 * OPS; i++) run.advance() // два сэмпла эпохи 2
+    const geometry = sessionGeometryOf(run.sampleHistory, run.completedEpochs.length, SPEC, {
+      runId: run.runId,
+      epoch: run.epoch,
+    })
+    const chart = buildLossChartData(run.epochLossPoints, run.completedEpochs, geometry, SPEC)
+    expect(chart.dots, 'одна завершённая эпоха').toHaveLength(1)
+    expect(chart.line, 'два сэмпла текущей эпохи').toHaveLength(2)
+    expect(chart.historyLine, 'полилиния = dot + линия текущей эпохи').toHaveLength(3)
+    const xs = chart.historyLine.map((p) => p.x)
+    for (let i = 1; i < xs.length; i++) {
+      expect(xs[i]!, 'соседние x монотонны').toBeGreaterThanOrEqual(xs[i - 1]!)
+    }
+    expect(xs).toEqual([SAMPLE_COUNT, SAMPLE_COUNT + 1, SAMPLE_COUNT + 2])
+    // стык соединён: вершина 0 — dot эпохи, вершина 1 — первый сэмпл линии
+    expect(chart.historyLine[0]!.x).toBe(chart.dots[0]!.x)
+    expect(chart.historyLine[1]!.x).toBe(chart.line[0]!.x)
+    expect(chart.historyLine[0]!.y).toBe(chart.dots[0]!.y)
+    expect(chart.historyLine[1]!.y).toBe(chart.line[0]!.y)
+  })
+
+  it('после прыжка эпохи линия не исчезает: historyLine — цепочка точек завершённых эпох (соседние эпохи соединены ребром)', () => {
+    runTwoEpochs()
+    run.advance() // эпоха 3 начата: точек текущей эпохи ещё нет
+    const geometry = sessionGeometryOf(run.sampleHistory, run.completedEpochs.length, SPEC, {
+      runId: run.runId,
+      epoch: run.epoch,
+    })
+    const chart = buildLossChartData(run.epochLossPoints, run.completedEpochs, geometry, SPEC)
+    expect(chart.line, 'линия новой эпохи чиста').toHaveLength(0)
+    expect(chart.dots).toHaveLength(2)
+    // полилиния несёт обе точки эпох — визуально соединены ребром dot0→dot1
+    expect(chart.historyLine).toEqual(chart.dots)
+    expect(chart.historyLine.map((p) => p.x)).toEqual([SAMPLE_COUNT, SAMPLE_COUNT * 2])
+    expect(chart.historyLine.map((p) => p.y)).toEqual([
+      run.completedEpochs[0]!.lossAfter,
+      run.completedEpochs[1]!.lossAfter,
+    ])
+  })
+
+  it('инвариант «график = движок»: числа historyLine — только lossAfter summaries / lossPoints (допуск 1e-9)', () => {
+    runTwoEpochs()
+    run.advance() // эпоха 3
+    for (let i = 0; i < OPS; i++) run.advance() // один сэмпл текущей эпохи
+    const geometry = sessionGeometryOf(run.sampleHistory, run.completedEpochs.length, SPEC, {
+      runId: run.runId,
+      epoch: run.epoch,
+    })
+    const chart = buildLossChartData(run.epochLossPoints, run.completedEpochs, geometry, SPEC)
+    const source = [...run.completedEpochs.map((s) => s.lossAfter), ...run.epochLossPoints]
+    expect(chart.historyLine).toHaveLength(run.completedEpochs.length + run.epochLossPoints.length)
+    for (const p of chart.historyLine) {
+      const fromRun = source.some((v) => Math.abs(v - p.y) <= INV)
+      expect(fromRun, `вершина y=${String(p.y)} — число движка (новых вычислений нет)`).toBe(true)
+    }
+    // значения на позициях точек эпох = lossAfter summaries
+    for (const dot of chart.dots) {
+      const vertex = chart.historyLine.find((p) => p.x === dot.x)
+      expect(vertex, `dot x=${String(dot.x)} — вершина полилинии`).toBeDefined()
+      expect(Math.abs(vertex!.y - dot.y)).toBeLessThanOrEqual(INV)
+    }
+    // значения на позициях сэмплов линии = lossPoints
+    for (const lp of chart.line) {
+      const vertex = chart.historyLine.find((p) => p.x === lp.x)
+      expect(vertex).toBeDefined()
+      expect(Math.abs(vertex!.y - lp.y)).toBeLessThanOrEqual(INV)
+    }
+  })
+})
+
 describe('История обучения: лосс и сводные эпох (UX-05)', () => {
   it('лосс-точки обеих эпох сохранены: сводные L до/после корректны', () => {
     runTwoEpochs()
