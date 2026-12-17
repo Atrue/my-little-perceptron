@@ -4,16 +4,16 @@ milestone: v1.3
 current_phase: "04.1"
 current_phase_name: Правки UX walkthrough (INSERTED 2026-11-25, D-64)
 status: executing
-stopped_at: Completed 4.1-15-SUMMARY.md (gap-цикл re-ревью 2026-12-15; далее — планы 16–18)
-last_updated: "2026-12-17T18:57:00.000Z"
+stopped_at: Completed 4.1-16-SUMMARY.md (gap-цикл re-ревью 2026-12-15; далее — планы 17–18)
+last_updated: "2026-12-17T19:08:59.000Z"
 last_activity: 2026-12-17
-last_activity_desc: 4.1-15 исполнен — формулы панели построчно «имя = ноде» (^2, подстановка, мост токенизатора), etalon-нарративы синхронизированы (числа бит-идентичны)
-state_head: 13dd679f1a13b47f3fe54ba22e8a2c95c4810f45
+last_activity_desc: 4.1-16 исполнен — лента фикс-высота, футер 6.3 (Kbd снаружи, бейдж слева, лекция в высоту), нижний ряд xl:h-[300px]
+state_head: 14cb4b7c9799eb17c5fc1b78fb31b4fa3174a273
 progress:
   total_phases: 8
   completed_phases: 7
   total_plans: 62
-  completed_plans: 59
+  completed_plans: 60
 ---
 
 # Project State
@@ -28,9 +28,9 @@ See: .planning/PROJECT.md (updated 2026-11-25)
 ## Current Position
 
 Phase: 04.1 (Правки UX walkthrough (INSERTED 2026-11-25, D-64)) — EXECUTING (gap-цикл 14–18)
-Plan: 15 of 18 — complete
+Plan: 16 of 18 — complete
 Status: Executing
-Last activity: 2026-12-17 — 4.1-15 executed (панель: формулы построчно «имя = ноде», подстановка, ^2)
+Last activity: 2026-12-17 — 4.1-16 executed (каркас/футер: фикс-высота пилюль, Kbd снаружи, бейдж слева, ряд 300px)
 
 Progress: [███████▌--] 87% (7/8 фаз v1.3+4.1)
 
@@ -109,6 +109,7 @@ Progress: [███████▌--] 87% (7/8 фаз v1.3+4.1)
 | Phase 04.1 P12 | 12 min | 3 tasks | 7 files |
 | Phase 04.1 P14 | 14 min | 3 tasks | 13 files |
 | Phase 04.1 P15 | 28 min | 3 tasks | 15 files |
+| Phase 04.1 P16 | 13 min | 3 tasks | 5 files |
 
 ## Accumulated Context
 
@@ -257,6 +258,11 @@ Recent decisions affecting current work:
 - [Phase 04.1]: [4.1-15] etalon-constants formula/narrative строки синхронизированы с нотацией (ожидаемый шаг моста: числа бит-идентичны, gradcheck ДО констант в истории коммитов); drill-рефы = движковые ключи записи — dir-wide zero-grep «∂L/∂» недостижим (scoped по полям формул); tsc -b строже tsc --noEmit (e2e webServer-гейт) — типы под -b
 - [Phase 04.1]: Панель стабильна после 14+15: пилюли ленты несут цель-именованные LHS (∂ŷ/∂b₁/∂w₁,₁/W) — субскрипт-рендер учтён планом 16 (фикс-высота пилюль); визуальная приёмка блока 5 — на UAT-проходке владельца
 
+- [Phase 04.1]: [4.1-16] Пилюли ленты — фикс-высота с выравниванием метрик шрифта буква/цифра (блок 2.1): появление mono-значения и смена LHS (∂ŷ/∂b₁ с субскриптом) не меняют высоту пилюли/полосы — каркасный сдвиг 4.1-07 устранён; e2e-41 перебит на ±0px константу
+- [Phase 04.1]: [4.1-16] Футер 6.3: Kbd-чип вынесен из кнопки наружу (под лейблом), отступ от границы футера ≥2px, лекционная кнопка в высоту контролов; фазный бейдж — вторая перевозка в ЛЕВЫЙ край, первый элемент, полнорядная капсула h-10 (testid phase-badge сохранён); e2e-15 stale-пины первой перевозки перебиты
+- [Phase 04.1]: [4.1-16] Нижний ряд каркаса — xl:h-[300px] (блок 6.1, диапазон 288–320): rect-гейты 299.5–300.5px; точная цифра утверждается владельцем на приёмке (корректировка = одна константа); footer items-start + pt-1, бейдж/индикатор h-10 — центровка с кнопочным рядом
+- [Phase 04.1]: [4.1-16] Для финала (18): футер теперь 72px (не 48px) — baseline op-05/epoch-end и footer-геометрия регенерируются; README.md:20 (h-56→300px) и DESIGN §4 — docs-sync плана 18
+
 ### Pending Todos
 
 - `.planning/todos/pending/deferred-h2-h3-validation.md` — отложенный этап H2/H3 (сбор данных + вердикт). **Активация: только явный запрос владельца, после завершения разработки; в планы фаз не включать** (D-24).
@@ -286,6 +292,6 @@ Recent decisions affecting current work:
 
 ## Session Continuity
 
-Last session: 2026-12-17T18:57:00.000Z
-Stopped at: Completed 4.1-15-SUMMARY.md (next: plan 4.1-16, волна 16)
+Last session: 2026-12-17T19:08:59.000Z
+Stopped at: Completed 4.1-16-SUMMARY.md (next: plan 4.1-17, волна 17)
 Resume file: None
