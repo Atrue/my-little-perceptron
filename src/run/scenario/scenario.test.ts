@@ -1,7 +1,9 @@
 import { describe, expect, it } from 'vitest'
-import { buildModel, SampleCursor } from '../../tensor'
+import { buildModel, SampleCursor, type StepRecord } from '../../tensor'
 import { nodeGrad } from '../../ui/graph/graphHint'
+import { resolveRef } from '../../ui/numbers/resolve'
 import { getRun, swapLesson } from '../run'
+import { buildStepRecord } from '../stepRecords'
 import { LESSON1_SCENARIO, LESSON2_SCENARIO, SPIRAL_SCENARIO, spiralSamples } from './index'
 import type { RenderNode, ScenarioModel, ScenarioRender } from './types'
 
@@ -732,4 +734,77 @@ describe('волна ∂: значения градиентов появляют
       }
     },
   )
+})
+
+/**
+ * Гейты нотации узлов и кликов op-станций (re-ревью 2026-12-15, блоки
+ * 2.2/2.4, план 4.1-14): метки узлов трёх уроков — без квадратных скобок
+ * (нижние индексы с запятой, 1-based — w1,1/b1/z1,1; субскрипт делает
+ * рендер; накрывает и бэктик-шаблоны спирали); каждый op-узел кликабелен —
+ * click.drill резолвится resolveRef-ом из записи последней walked-опы шага,
+ * чью группу станция представляет (драйвер formulaTokens.test); gradLabel
+ * (цель-именованная подпись ∂) задан у всех op-узлов с grad-биндингом.
+ */
+describe('Нотация узлов и клики op-станций (план 4.1-14, блоки 2.2/2.4)', () => {
+  const SPECS = [LESSON1_SCENARIO, LESSON2_SCENARIO, SPIRAL_SCENARIO] as const
+
+  /** Записи walked-оп сэмпла 1 (драйвер formulaTokens.test). */
+  function sampleRecords(spec: ScenarioModel): StepRecord[] {
+    swapLesson(spec.id)
+    const out: StepRecord[] = []
+    const cursor = getRun().activeCursor
+    while (!cursor.done) {
+      const op = cursor.opIndex
+      cursor.advance()
+      out.push(buildStepRecord(cursor, op, spec))
+    }
+    return out
+  }
+
+  /** Узел op:* → индекс последней walked-опы шага, чью группу он
+   *  представляет (первый шаг с этой станцией; «∂» — ops [bce]..[bce-grad]:
+   *  расчёт числа станции — bce-grad-опа). */
+  function opIndexOfNode(spec: ScenarioModel): ReadonlyMap<string, number> {
+    const map = new Map<string, number>()
+    for (const step of spec.render.steps) {
+      if (step.ops.length === 0) continue
+      for (const id of [step.anchor, ...step.lit]) {
+        if (id.startsWith('op:') && !map.has(id)) map.set(id, step.ops[step.ops.length - 1]!)
+      }
+    }
+    return map
+  }
+
+  it.each(SPECS)('$id: ни одна метка узла не содержит квадратных скобок (нижние индексы с запятой, 1-based — блок 2.4)', (spec) => {
+    for (const n of spec.render.nodes) {
+      expect(n.label.includes('['), `${spec.id}/${n.id}: метка «${n.label}» без скобок`).toBe(false)
+      expect(n.label, `${spec.id}/${n.id}: метка непуста`).not.toBe('')
+    }
+  })
+
+  it.each(SPECS)('$id: каждый op-узел кликабелен (блок 2.2) — click.drill резолвится из записи своего шага', (spec) => {
+    const records = sampleRecords(spec)
+    const opIndex = opIndexOfNode(spec)
+    for (const n of spec.render.nodes) {
+      if (n.kind !== 'op') continue
+      expect(n.click, `${spec.id}/${n.id}: op-узел имеет click.drill`).toBeDefined()
+      const idx = opIndex.get(n.id)
+      expect(idx, `${spec.id}/${n.id}: станция в op-группе шага с опами`).toBeDefined()
+      const record = records[idx!]!
+      expect(
+        resolveRef(record, n.click!.drill),
+        `${spec.id}/${n.id}: ref «${n.click!.drill}» резолвится из шага ${String(idx! + 1)} (${record.op})`,
+      ).not.toBeNull()
+    }
+  })
+
+  it.each(SPECS)('$id: gradLabel задан у каждого op-узла с grad-биндингом (подпись ∂ именуется целью)', (spec) => {
+    for (const n of spec.render.nodes) {
+      if (n.kind === 'op' && n.grad !== undefined) {
+        expect(n.gradLabel, `${spec.id}/${n.id}: gradLabel — спек-данные`).toBeDefined()
+        expect(n.gradLabel?.startsWith('∂'), `${spec.id}/${n.id}: gradLabel начинается с ∂`).toBe(true)
+        expect(n.gradLabel, `${spec.id}/${n.id}: цель-именованная, не безымянное «∂»`).not.toBe('∂')
+      }
+    }
+  })
 })
