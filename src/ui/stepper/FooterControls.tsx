@@ -1,4 +1,4 @@
-import { Fragment, useEffect } from 'react'
+import { useEffect } from 'react'
 import { run } from '../../run/run'
 import { useRunSlice } from '../../run/useRunSlice'
 import { Button, Kbd } from '../kit'
@@ -6,19 +6,23 @@ import { footerButtons, type FooterAction } from './footerButtons'
 
 /**
  * Футер-контролы прогона (4.1-05, D-64 п.7; 4.1-09 — замечания UAT
- * 2026-12-03 №5/№6/№9): справа [Сброс R][Следующий пример N][Следующая
- * эпоха E][иконка лекции L][фазный бейдж][Шаг + Kbd Space]; состав/варианты/
- * kbd/действия — чистая модель footerButtons(). Кнопка — ДВУХСТРОЧНАЯ
- * композиция (№6): лейбл сверху, Kbd-чип подписи клавиши — второй строкой
- * под названием (kit Button + внутренний flex-col, py-1 — высота контрола
- * укладывается в футер 48px, габарит закреплён e2e). «Следующая эпоха» и
+ * 2026-12-03 №5/№6/№9; re-ревью 2026-12-15 — блок 6.3): справа колонки
+ * [Сброс+R][Следующий пример+N][Следующая эпоха+E][лекция L][Шаг+Space];
+ * состав/варианты/kbd/действия — чистая модель footerButtons(). КОМПОЗИЦИЯ
+ * 6.3: символ клавиши — СНАРУЖИ кнопки, отдельным Kbd-чипом ПОД ней
+ * (кнопка = лейбл; порядок DOM button → kbd — чип читается после кнопки);
+ * колонка контролов одной высоты кнопок (kit min-h-10 и у кнопок, и у
+ * лекции — глиф по центру общей высоты), группа несёт отступ от границы
+ * футера (высота футера — xl:h-[72px] на App-футере). «Следующая эпоха» и
  * «Следующий пример» — тихие прыжки (план 01); на границах прогона
  * продолжают его (границы Task 1 плана 4.1-09); «Шаг» присутствует всегда —
- * на экране эпохи его advance мостит к startNextEpoch (№9). Фазный бейдж
- * перенесён из шапки в футер рядом с «Шагом» (№5): словари
- * PHASE_LABEL/PHASE_COLOR_VAR переехали из App.tsx телом, testid
- * phase-badge сохранён; срез фазы — примитив-строка (R4), футер вне
- * keyed-поддерева (useScenario не нужен).
+ * на границе эпохи его advance мостит к startNextEpoch (№9).
+ * Фазный бейдж — PhaseBadge ниже: рендерится App'ом ПЕРВЫМ элементом
+ * футера, в левом краю (вторая перевозка: шапка → рядом с «Шагом» 4.1-09 →
+ * левый край; re-ревью 2026-12-15 — блок 6.3); словари
+ * PHASE_LABEL/PHASE_COLOR_VAR живут здесь, testid phase-badge сохранён;
+ * срез фазы — примитив-строка (R4), футер вне keyed-поддерева (useScenario
+ * не нужен).
  * Клавиатура: →/Space/PgDn — шаг (с экрана эпохи — следующая эпоха),
  * Esc — закрыть drill; клавиши контролов (№6): N — следующий пример,
  * E — следующая эпоха, R — сброс, L — лекционный режим (те же методы
@@ -47,11 +51,32 @@ const PHASE_COLOR_VAR: Record<string, string> = {
   update: '--color-phase-upd',
 }
 
-export function FooterControls() {
-  const mode = useRunSlice((r) => r.mode)
+/**
+ * Фазный бейдж (блок 6.3, вторая перевозка): ЛЕВЫЙ край футера, САМЫЙ
+ * ПЕРВЫЙ элемент — до индикатора позиции «Эпоха N · пример K · шаг M»
+ * (App рендерит его первым узлом <footer>). Testid phase-badge и словари
+ * PHASE_* сохранены (переехали из App.tsx в 4.1-09 и живут здесь).
+ */
+export function PhaseBadge() {
   // фаза бейджа (№5): фаза шага презентации — примитив-строка (R4); «loss»
   // недостижима (ревью 2026-12-15 — лосс молча в клике «∂»)
   const phase = useRunSlice((r) => r.currentRecord?.phase ?? r.scenario.render.steps[0]?.phase ?? 'forward')
+  return (
+    <span
+      data-testid="phase-badge"
+      className="phase-badge ui-label"
+      style={{
+        background: `color-mix(in srgb, var(${PHASE_COLOR_VAR[phase]}) 14%, var(--color-surface-container-low))`,
+      }}
+    >
+      <span className="phase-dot" style={{ background: `var(${PHASE_COLOR_VAR[phase]})` }} />
+      {PHASE_LABEL[phase]}
+    </span>
+  )
+}
+
+export function FooterControls() {
+  const mode = useRunSlice((r) => r.mode)
 
   useEffect(() => {
     const onKeyDown = (event: KeyboardEvent): void => {
@@ -112,39 +137,31 @@ export function FooterControls() {
   }
 
   return (
-    <div className="ml-auto flex items-center gap-2" role="group" aria-label="Управление прогоном">
+    <div className="ml-auto flex items-start gap-3" role="group" aria-label="Управление прогоном">
       {footerButtons().map((spec) =>
         spec.kind === 'button' ? (
-          <Fragment key={spec.testid}>
-            {/* Фазный бейдж (№5) — ПЕРЕД «Шагом»; сцены различаются только
-                фазой текущей записи, поддерево футера не ключуется */}
-            {spec.testid === 'btn-next' && (
-              <span
-                data-testid="phase-badge"
-                className="phase-badge ui-label"
-                style={{
-                  background: `color-mix(in srgb, var(${PHASE_COLOR_VAR[phase]}) 14%, var(--color-surface-container-low))`,
-                }}
-              >
-                <span className="phase-dot" style={{ background: `var(${PHASE_COLOR_VAR[phase]})` }} />
-                {PHASE_LABEL[phase]}
-              </span>
-            )}
+          // Колонка «кнопка + Kbd ПОД ней» (6.3): символ клавиши — СНАРУЖИ
+          // кнопки (кнопка = только лейбл), чип — sibling после неё
+          // (порядок DOM button → kbd), центрирован под кнопкой
+          <div key={spec.testid} className="flex flex-col items-center gap-1">
             <Button
               type="button"
               variant={spec.variant}
               data-testid={spec.testid}
-              /* Двухстрочная композиция (№6): лейбл + Kbd столбцом; py-1 —
-                 высота контрола в футере 48px (габарит — e2e-41) */
-              className="ui-label flex-col gap-0.5 whitespace-nowrap py-1"
+              /* Однострочная кнопка (6.3): лейбл — единственный узел;
+                 kit size default min-h-10 — общая высота ряда с лекцией */
+              className="ui-label whitespace-nowrap"
               disabled={spec.disabled}
               onClick={ACTIONS[spec.action]}
             >
               <span className="leading-[1.2]">{spec.label}</span>
-              {spec.kbd !== undefined && <Kbd>{spec.kbd}</Kbd>}
             </Button>
-          </Fragment>
+            {spec.kbd !== undefined && <Kbd>{spec.kbd}</Kbd>}
+          </div>
         ) : (
+          // Лекция (6.3) — та же высота, что кнопки контролов (kit icon-sm
+          // и default несут min-h-10); глиф по центру общей высоты; клавиша
+          // остаётся в aria-метке (видимого чипа под лекцией нет)
           <Button
             key={spec.testid}
             type="button"

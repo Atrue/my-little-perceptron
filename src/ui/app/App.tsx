@@ -13,7 +13,7 @@ import { ScatterView } from '../dataset/ScatterView'
 import { Card, CardAction, CardHeader, CardTitle } from '../kit'
 import { NumberDrilldown } from '../numbers/NumberDrilldown'
 import { OperationPanel } from '../operation/OperationPanel'
-import { FooterControls } from '../stepper/FooterControls'
+import { FooterControls, PhaseBadge } from '../stepper/FooterControls'
 import { StepperBand } from '../stepper/StepperBand'
 import { LessonMenu } from './LessonMenu'
 import { ScenarioProvider } from '../scenario/ScenarioProvider'
@@ -21,8 +21,8 @@ import { ScenarioProvider } from '../scenario/ScenarioProvider'
 /**
  * Воркбенч walkthrough (4.1, D-64 п.7/10; каркас main — ревизия владельца
  * UAT 2026-12-03 №2/№3, суперсеет схему «8+4» из D-64 п.10): шапка = h1 +
- * LessonMenu (бейдж фазы переехал в футер рядом с «Шагом» — UAT
- * 2026-12-03 №5; контролы прогона в футере с 4.1-05) → горизонтальная лента шагов (первая зона под шапкой) → main —
+ * LessonMenu (бейдж фазы переехал в футер — UAT 2026-12-03 №5, левый край —
+ * блок 6.3 re-ревью 2026-12-15; контролы прогона в футере с 4.1-05) → горизонтальная лента шагов (первая зона под шапкой) → main —
  * ПЛОСКАЯ сетка xl 12 колонок × 2 трека (grid-template-rows:
  * minmax(0,1fr) auto) без колонки-обёртки: верхний резиновый трек = карточка
  * «Граф вычислений» (xl 8; зум, канва, скролл) + секция «Панель шага»
@@ -34,9 +34,10 @@ import { ScenarioProvider } from '../scenario/ScenarioProvider'
  * (scatter-канва датасета) | «Примеры» (таблица); левый край «Примеров» —
  * на вертикали панели, левый край «Лосса» — на краю контента main.
  * md — 2 колонки, mobile — стек по DOM-порядку ячеек: граф → панель →
- * лосс → график → примеры. Футер 48px: слева индикатор позиции, справа
- * FooterControls; подсказки клавиш — НА кнопках (Kbd-чипы), hotkeys-строка
- * удалена. ФУТЕР ВНЕ КЛЮЧА
+ * лосс → график → примеры. Футер измеримой высоты (xl:h-[72px]): слева
+ * фазный бейдж — САМЫЙ ПЕРВЫЙ элемент (блок 6.3 re-ревью 2026-12-15),
+ * затем индикатор позиции, справа FooterControls; Kbd-чипы — ПОД кнопками
+ * (снаружи), hotkeys-строка удалена. ФУТЕР ВНЕ КЛЮЧА
  * (фикс ревью плана 05): индикатор и контролы читают только useRunSlice/
  * фасад run — useScenario футеру не нужен, поэтому <footer> — сибил
  * keyed-поддерева урока: смена урока размонтирует поддерево, футер не
@@ -136,8 +137,9 @@ export function App() {
     <Router>
       <MotionConfig reducedMotion="user">
         <div className={`flex min-h-screen flex-col bg-background font-sans text-on-surface xl:h-screen${mode === 'lecture' ? ' lecture' : ''}`}>
-      {/* Шапка = h1 + LessonMenu (UAT 2026-12-03 №5): бейдж фазы переехал
-          в футер рядом с «Шагом» (FooterControls); контролы прогона в футере */}
+      {/* Шапка = h1 + LessonMenu (UAT 2026-12-03 №5): бейдж фазы — в футере
+          (PhaseBadge, левый край — блок 6.3 re-ревью 2026-12-15); контролы
+          прогона в футере */}
       <header className="flex shrink-0 flex-wrap items-center gap-x-4 gap-y-2 border-b border-outline-variant px-4 py-2 xl:h-14">
         <div className="mr-auto flex min-w-0 items-center gap-1">
           <h1 className="app-heading min-w-0 shrink truncate">{scenarioTitle}</h1>
@@ -240,13 +242,19 @@ export function App() {
         </main>
       </ScenarioProvider>
 
-      {/* Футер 48px ВНЕ keyed-поддерева урока (фикс ревью плана 05):
+      {/* Футер ВНЕ keyed-поддерева урока (фикс ревью плана 05):
           индикатор и контролы читают только useRunSlice/фасад run —
           useScenario футеру не нужен; смена урока размонтирует поддерево
           урока, футер не перемонтируется (фокус/нажатия контролов переживают
-          смену). Слева — индикатор позиции (первый элемент, e2e-контракт),
-          справа — FooterControls (мобильный тир: wrap, primary последним) */}
-      <footer className="status-bar flex h-12 shrink-0 flex-wrap items-center gap-x-4 gap-y-1 px-4">
+          смену). Слева — фазный бейдж (САМЫЙ ПЕРВЫЙ элемент, блок 6.3
+          re-ревью 2026-12-15: вторая перевозка шапка → рядом с «Шагом»
+          4.1-09 → левый край) и индикатор позиции (e2e-контракт), справа —
+          FooterControls (колонки «кнопка + Kbd под ней», отступ от границы;
+          высота футера xl:h-[72px] — измеримая величина под композицию;
+          ниже xl min-h с wrap — мобильный тир) */}
+      <footer className="status-bar flex min-h-12 shrink-0 flex-wrap items-center gap-x-4 gap-y-1 px-4 xl:h-[72px]">
+        {/* Фазный бейдж — первый элемент футера, левый край (6.3) */}
+        <PhaseBadge />
         <span data-testid="step-indicator" className="ui-label whitespace-nowrap text-on-surface-variant">
           {/* «Эпоха N · пример N · шаг N» — точный текст e2e-контракта
               (smoke.spec.ts); разделитель держит один dot на литерал (63) */}
