@@ -6,6 +6,7 @@ import { netShapeOf } from '../../run/scenario'
 import type { StepRecord } from '../../tensor'
 import { formatKey } from '../../format'
 import { NODE_H, NODE_W, valueOverY, type GraphNode } from './geometry'
+import { visibleRepresentative } from './inventory'
 import { FRAME_TITLE_H } from './frames'
 import { bindingGrad, bindingValue, nodeGrad, nodeValue, renderNodeOf, type RenderNodeLookup } from './graphHint'
 import { Button } from '../kit'
@@ -180,14 +181,33 @@ export function ComputationGraph({ record }: { record: StepRecord | null }) {
   }
   const stepIdx = stepIndexOf(record)
   const activeGroup = stepIdx === null ? null : stepGroups[stepIdx]!
-  // Переезд обводки активного шага (ревью владельца 03-05): якорь группы —
-  // оп-узел, иначе первый узел; кольцо .g-step-halo едет к нему при смене
-  // шага (детерминированная геометрия, без DOM-измерений)
-  const activeNodes =
+  // Подсветка активного шага адресуется ВИДИМОМУ представителю группы
+  // (блок 3.1 re-ревью 2026-12-15): активные id мапятся в представителей
+  // (visibleRepresentative — чистая модель инвентаря); член свёрнутой рамки
+  // представляется коллапс-блоком (id рамки) — невидимый узел не
+  // подсвечивается by construction, его .active и гало переезжают на блок.
+  // Якорь группы — представитель-оп, иначе первый представитель; кольцо
+  // .g-step-halo едет к нему при смене шага (детерминированная геометрия,
+  // без DOM-измерений); представитель-рамка — центр блока из frames.
+  const activeRepIds =
     activeGroup === null
-      ? []
-      : nodes.filter((n) => activeGroup.nodes.has(n.id))
-  const activeAnchor = activeNodes.find((n) => n.kind === 'op') ?? activeNodes[0]
+      ? new Set<string>()
+      : new Set([...activeGroup.nodes].map((id) => visibleRepresentative(id, collapsed, nodeFrame)))
+  const repIds = [...activeRepIds]
+  const activeAnchorId = repIds.find((id) => !collapsed.has(id) && nodeById.get(id)?.kind === 'op') ?? repIds[0]
+  const activeAnchor = (():
+    | { x: number; y: number; op: false }
+    | { x: number; y: number; op: true; r: number }
+    | undefined => {
+    if (activeAnchorId === undefined) return undefined
+    const box = collapsed.has(activeAnchorId) ? frameBoxById.get(activeAnchorId) : undefined
+    if (box !== undefined) return { x: box.cx, y: box.cy, op: false }
+    const n = nodeById.get(activeAnchorId)
+    if (n === undefined) return undefined
+    return n.kind === 'op'
+      ? { x: n.x, y: n.y, op: true, r: OP_LABEL_RADIUS[n.label] ?? 14 }
+      : { x: n.x, y: n.y, op: false }
+  })()
   // точка 3 D-47: порядковый индекс активного ребра в цепочке шага —
   // детерминированная функция структуры (порядок рёбер инвентаря), без DOM
   const flowIndexOf = new Map<string, number>()
@@ -329,7 +349,9 @@ export function ComputationGraph({ record }: { record: StepRecord | null }) {
           // AnimatePresence доигрывает exit (схлоп к центру блока)
           const frameId = nodeFrame.get(node.id)
           if (frameId !== undefined && collapsed.has(frameId)) return null
-          const active = activeGroup?.nodes.has(node.id) === true
+          // подсветка — по видимому представителю (блок 3.1): для видимого
+          // узла представитель = сам узел; свёрнутые члены не рендерятся
+          const active = activeRepIds.has(node.id)
           const value = nodeValue(renderNodeById, node.id)
           const grad = nodeGrad(renderNodeById, node.id)
           const action = clickOf(renderNodeById, node)
@@ -436,7 +458,10 @@ export function ComputationGraph({ record }: { record: StepRecord | null }) {
               key={`block:${f.id}`}
               data-node={f.id}
               data-testid="frame-block"
-              className="g-frame-block"
+              // активный шаг внутри свёрнутой рамки подсвечивает блок (блок 3.1):
+              // класс g-node + active — та же амбер-подсветка, что у узлов
+              // (селектор .g-node.active .g-node-box, без новых правил CSS)
+              className={`g-frame-block g-node${activeRepIds.has(f.id) ? ' active' : ''}`}
               initial={{ opacity: 0 }}
               animate={{ opacity: 1 }}
               exit={{ opacity: 0 }}
@@ -473,10 +498,12 @@ export function ComputationGraph({ record }: { record: StepRecord | null }) {
           )
         })}
         </AnimatePresence>
-        {/* Переезд обводки активного шага (ревью владельца 03-05): якорное
-            кольцо группы travels к следующему узлу — как гало ленты; единый
-            элемент с CSS-transition на transform (persists между шагами);
-            узлы/рёбра группы подсвечиваются мгновенно, как до фазы 3 */}
+        {/* Переезд обводки активного шага (ревью владельца 03-05; блок 3.1
+            re-ревью 2026-12-15): кольцо едет к ВИДИМОМУ представителю группы —
+            представитель-рамка (коллапс-блок) → rect-форма по центру блока
+            (cx/cy из frames); единый элемент с CSS-transition на transform
+            (persists между шагами); узлы/рёбра группы подсвечиваются
+            мгновенно, как до фазы 3 */}
         {activeAnchor !== undefined && (
           <g
             className="g-step-halo"
@@ -484,8 +511,8 @@ export function ComputationGraph({ record }: { record: StepRecord | null }) {
             aria-hidden="true"
             style={{ transform: `translate(${String(activeAnchor.x)}px, ${String(activeAnchor.y)}px)` }}
           >
-            {activeAnchor.kind === 'op' ? (
-              <circle r={(OP_LABEL_RADIUS[activeAnchor.label] ?? 14) + 4} />
+            {activeAnchor.op ? (
+              <circle r={activeAnchor.r + 4} />
             ) : (
               <rect
                 x={-NODE_W / 2 - 3}

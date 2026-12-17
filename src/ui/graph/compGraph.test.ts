@@ -24,7 +24,8 @@
 import { describe, expect, it } from 'vitest'
 import { buildGraph, graphBounds, NODE_H, type GraphNode } from './geometry'
 import * as geometry from './geometry'
-import { buildInventory } from './inventory'
+import { buildInventory, visibleRepresentative } from './inventory'
+import { frameOfNode } from './frames'
 import { LESSON1_SCENARIO, LESSON2_SCENARIO, SPIRAL_SCENARIO, type ScenarioModel } from '../../run/scenario'
 
 const ids = (xs: readonly { id: string }[]): string[] => xs.map((n) => n.id)
@@ -342,3 +343,51 @@ describe('compGraph: группы шага цепочки и значения н
 inventoryGates(SPIRAL_SCENARIO, 'спираль')
 inventoryGates(LESSON1_SCENARIO, 'урок 1')
 inventoryGates(LESSON2_SCENARIO, 'урок 2')
+
+/**
+ * Гейты представителя активной группы при коллапсе (блок 3.1 re-ревью
+ * 2026-12-15, план 4.1-14): подсветка адресуется ВИДИМОМУ узлу-представителю
+ * группы — член свёрнутой рамки представляется коллапс-блоком (id рамки),
+ * при раскрытии — сам узел; правило — чистая функция inventory, рендер
+ * только читает.
+ */
+describe('visibleRepresentative: подсветка коллапса адресуется видимому представителю (блок 3.1, план 4.1-14)', () => {
+  const spiralFrame = frameOfNode(SPIRAL_SCENARIO)
+  const n1Members = SPIRAL_SCENARIO.render.frames.find((f) => f.id === 'n1')!.nodes
+
+  it('(а) спираль: при коллапсе рамки n1 представитель каждого её члена = «n1» (коллапс-блок); члены других рамок — свои блоки', () => {
+    const collapsed = new Set(['n1', 'n4'])
+    for (const id of n1Members) {
+      expect(visibleRepresentative(id, collapsed, spiralFrame), `${id}: представитель — коллапс-блок n1`).toBe('n1')
+    }
+    const n4Members = SPIRAL_SCENARIO.render.frames.find((f) => f.id === 'n4')!.nodes
+    for (const id of n4Members) {
+      expect(visibleRepresentative(id, collapsed, spiralFrame), `${id}: представитель — коллапс-блок n4`).toBe('n4')
+    }
+  })
+
+  it('(б) при раскрытии представители — сами узлы; узел чужой свёрнутой рамки не затрагивается', () => {
+    for (const id of n1Members) {
+      expect(visibleRepresentative(id, new Set(), spiralFrame), `${id}: рамка раскрыта — представитель сам узел`).toBe(id)
+    }
+    const collapsedOther = new Set(['n2'])
+    for (const id of n1Members) {
+      expect(visibleRepresentative(id, collapsedOther, spiralFrame), `${id}: свёрнута n2 — представитель сам узел`).toBe(id)
+    }
+  })
+
+  it('(в) детерминизм: два вызова на полном инвентаре — идентичные результаты; нечлен рамки — всегда сам узел', () => {
+    const collapsed = new Set(['n1', 'n4', 'n7'])
+    const allIds = SPIRAL_SCENARIO.render.nodes.map((n) => n.id)
+    const first = allIds.map((id) => visibleRepresentative(id, collapsed, spiralFrame))
+    const second = allIds.map((id) => visibleRepresentative(id, collapsed, spiralFrame))
+    expect(first, 'два вызова — идентичные результаты').toEqual(second)
+    expect(first.every((rep) => collapsed.has(rep) || allIds.includes(rep)), 'представитель — узел или свёрнутая рамка').toBe(true)
+    expect(visibleRepresentative('z1[0]', collapsed, spiralFrame), 'z1[0] вне рамок — сам узел').toBe('z1[0]')
+    expect(visibleRepresentative('ŷ', collapsed, spiralFrame), 'ŷ вне рамок — сам узел').toBe('ŷ')
+    // урок 1: коллапс единственной рамки n1 — станция «·» представляется блоком
+    const l1Frame = frameOfNode(LESSON1_SCENARIO)
+    expect(visibleRepresentative('op:matvec', new Set(['n1']), l1Frame), 'урок 1: «·» свёрнутой рамки — блок n1').toBe('n1')
+    expect(visibleRepresentative('op:matvec', new Set(), l1Frame), 'урок 1: раскрыто — сама станция').toBe('op:matvec')
+  })
+})
