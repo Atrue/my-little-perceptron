@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest'
+import type { StepRecord } from '../../tensor'
 import { getRun, swapLesson } from '../../run/run'
 import { buildStepRecord, firstOpValue } from '../../run/stepRecords'
 import { ETALON_LESSON1_SAMPLE_1 } from '../../run/etalon-constants'
@@ -19,7 +20,7 @@ import { substitutionLine, substitutionLines } from './formulaSubstitution'
  */
 
 /** Записи шагов ПРЕЗЕНТАЦИИ сэмпла 1 — настоящий путь advance() (панель). */
-function presentationRecords(spec: ScenarioModel): ReturnType<typeof getRun>['currentRecord'][] {
+function presentationRecords(spec: ScenarioModel): NonNullable<ReturnType<typeof getRun>['currentRecord']>[] {
   swapLesson(spec.id)
   const r = getRun()
   const out: NonNullable<ReturnType<typeof getRun>['currentRecord']>[] = []
@@ -32,9 +33,9 @@ function presentationRecords(spec: ScenarioModel): ReturnType<typeof getRun>['cu
 }
 
 /** Записи walked-оп сэмпла 1 (скрытая loss-опа — bce — тоже даёт запись). */
-function walkedRecords(spec: ScenarioModel): NonNullable<ReturnType<typeof getRun>['currentRecord']>[] {
+function walkedRecords(spec: ScenarioModel): StepRecord[] {
   swapLesson(spec.id)
-  const out: NonNullable<ReturnType<typeof getRun>['currentRecord']>[] = []
+  const out: StepRecord[] = []
   const cursor = getRun().activeCursor
   while (!cursor.done) {
     const op = cursor.opIndex
@@ -48,8 +49,8 @@ const sample = LESSON1_SCENARIO.samples[0]!
 // константы спека/эталона (не литералы теста): датасет, стартовые веса, lr
 const X = sample.x[0]!
 const Y = sample.y
-const W = LESSON1_SCENARIO.startWeights.w1[0]![0]!
-const B = LESSON1_SCENARIO.startWeights.b1[0]!
+const W = (LESSON1_SCENARIO.startWeights.w1 as number[][])[0]![0]!
+const B = (LESSON1_SCENARIO.startWeights.b1 as number[])[0]!
 const LR = LESSON1_SCENARIO.lr
 const etalon = ETALON_LESSON1_SAMPLE_1
 
