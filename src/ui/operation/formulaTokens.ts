@@ -1,17 +1,24 @@
 import type { StepRecord, TensorValues } from '../../tensor'
 
 /**
- * Чистая модель интерактивной формулы шага (D-64 п.8, план 4.1-04): формула
- * шага → токены {kind:'sym'|'text'}. sym-токены — интерактивные символы
- * панели операции (hover/focus → NumberHint tier-1 с числом записи шага,
- * клик → openDrill расчёта числа); text — операторы/скобки/пробелы и
- * символы чужих операций (на add-шаге «W·x» — прошлое вычисление, текст).
- * Без React (fast-refresh-safe); числа тултипов собирает buildHintData из
- * ЗАПИСИ шага (AGENTS №5), refs резолвит resolveRef (инвариант
- * «drill-down = движок»). ASCII-словарь testid (op-sym-<ascii>) переехал из
- * удалённого FormulaStrip (план 4.1-02) и расширен; потолок интерактивных
- * символов на формулу — анти-«стена цифр» (п.8, UI-SPEC): 8-й символ
- * формулы нового урока — ошибка модели (юнит-гейт падает).
+ * Чистая модель интерактивной формулы шага (D-64 п.8, план 4.1-04; план
+ * 4.1-15 — мост нотации): формула шага → токены {kind:'sym'|'text'}. sym-
+ * токены — интерактивные символы панели операции (hover/focus → NumberHint
+ * tier-1 с числом записи шага, клик → openDrill расчёта числа); text —
+ * операторы/скобки/пробелы и символы чужих операций (на add-шаге «W · x» —
+ * прошлое вычисление, текст). Без React (fast-refresh-safe); числа
+ * тултипов собирает buildHintData из ЗАПИСИ шага (AGENTS №5), refs резолвит
+ * resolveRef (инвариант «drill-down = движок»). ASCII-словарь testid
+ * (op-sym-<ascii>) переехал из удалённого FormulaStrip (план 4.1-02) и
+ * расширен; потолок интерактивных символов — НА СТРОКУ формулы (план
+ * 4.1-15: OperationPanel токенизирует каждую строку formulas независимо):
+ * 8-й символ строки нового урока — ошибка модели (юнит-гейт падает).
+ *
+ * Мост нотации (план 4.1-15, блок 5.2): формулы пишутся цель-именованными
+ * градиентами («∂z»/«∂ŷ»/«∂w1,1»-стиль) — registerNotationBridge
+ * регистрирует их как статьи словаря, ссылающиеся на существующие базы
+ * записи; changed-акцент читает ENGINE-базу статьи (маркеры записи не
+ * менялись).
  *
  * Предикат changed — перенос из operationRows телом (тот же маркер записи),
  * строки параметров панели больше не существуют (plan 4.1-04 Task 2).
@@ -23,11 +30,15 @@ export const KEY_SYMBOL_CAP = 7
 /** Интерактивный символ формулы: hover/клик → число записи шага. */
 export interface FormulaSymToken {
   kind: 'sym'
-  /** Символ уровня формулы («z», «W», «∂L/∂ŷ», «η») — без компонентного индекса. */
+  /** Глиф формулы («z», «W», «∂ŷ», «∂w1,1», «η») — как написано в строке. */
   sym: string
+  /** Engine-символ записи, к которому резолвится глиф через словарь
+   *  (мост нотации: «∂w1,1» → база «∂L/∂W»); предикат changed и ascii
+   *  маркеров читают его, numbers — ref. */
+  base: string
   /** ref числа записи шага: resolveRef/openDrill (tier-1 тултип, tier-2 drill). */
   ref: string
-  /** Изменившееся на шаге (предикат changed-маркеров записи — перенос из operationRows). */
+  /** Изменившееся на шаге (предикат changed-маркеров записи по ENGINE-базе). */
   changed: boolean
   /** ASCII-слаг testid op-sym-<ascii> (детерминированный symToAscii). */
   ascii: string
@@ -47,10 +58,12 @@ export interface FormulaTextToken {
 
 export type FormulaToken = FormulaSymToken | FormulaTextToken
 
-/** «∂L/∂W2» → «dW2», «ŷ» → «yhat»: соответствие ASCII-ключам changed записи
- *  (перенос предиката из operationRows телом — единый источник, без дубля). */
+/** «∂L/∂W2» → «dW2»; мост нотации (план 4.1-15): новые цель-именованные
+ *  глифы — ведущая «∂» → «d»: «∂z» → «dz», «∂ŷ» → «dyhat», «∂w1,1» →
+ *  «dw1,1»-совместимый префикс; прежнее правило «∂L/∂» → «d» сохранено для
+ *  совместимости записей/рефов (engine-маркеры changed не менялись). */
 export function normalizeSym(sym: string): string {
-  return sym.replace('∂L/∂', 'd').replace('ŷ', 'yhat')
+  return sym.replace('∂L/∂', 'd').replace('∂', 'd').replace('ŷ', 'yhat')
 }
 
 function isChangedSym(step: StepRecord, sym: string): boolean {
@@ -60,8 +73,11 @@ function isChangedSym(step: StepRecord, sym: string): boolean {
 
 /** ASCII-слаг символа — детерминированный контракт testid op-sym-<ascii>
  *  (словарь FormulaStrip + расширение на градиенты/нумерованные слои).
- *  «∂L/∂W» → 'dL-dW', «∂L/∂ŷ» → 'dL-dyhat', «ŷ» → 'yhat', «σ» → 'sigma',
- *  «η» → 'eta', латиница с цифрами — как есть («x1», «W3», «tanh2»). */
+ *  Правило моста нотации (план 4.1-15): градиентным глифам — префикс
+ *  «∂L/∂W» → 'dL-dW' (легаси-рефы), цель-именованным «∂z» → 'dz',
+ *  «∂ŷ» → 'dyhat', «∂w1,1» → 'dw11' (индекс без запятой), «∂b1» → 'db1';
+ *  «ŷ» → 'yhat', «σ» → 'sigma', «η» → 'eta', латиница с цифрами — как есть
+ *  («x1», «W3», «tanh2»). */
 const ASCII_SPECIALS: Readonly<Record<string, string>> = {
   'ŷ': 'yhat',
   'σ': 'sigma',
@@ -71,6 +87,8 @@ const ASCII_SPECIALS: Readonly<Record<string, string>> = {
 export function symToAscii(sym: string): string {
   const grad = /^∂L\/∂(.+)$/.exec(sym)
   if (grad !== null) return `dL-d${symToAscii(grad[1]!)}`
+  const target = /^∂(.+)$/.exec(sym)
+  if (target !== null) return `d${symToAscii(target[1]!)}`
   const special = ASCII_SPECIALS[sym]
   if (special !== undefined) return special
   const plain = sym.replace(/[^A-Za-z0-9]/g, '')
@@ -120,7 +138,7 @@ function entryOf(
  *  старше входа того же символа — add: zPre-вход и zPost-выход) + 'y'/'η'
  *  (границы графа — resolveRef достаёт y из живых тензоров прогона; η входит
  *  в запись sgd-шага). Формулы sgd пишут выходной слой без номера
- *  («W = W − η·∂L/∂W» у спирали, запись шага — W3[0,0]/∂L/∂W3[0,0]):
+ *  («W = W − η · ∂w1,1» у спирали, запись шага — W3[0,0]/∂L/∂W3[0,0]):
  *  нумерованный символ слоя, ОТСУТСТВУЮЩИЙ в формуле, получает алиас без
  *  номера — та же статья словаря (ref/total/note); longest-match всегда
  *  выбирает нумерованный символ, алиас работает только на «безымянных»
@@ -128,8 +146,8 @@ function entryOf(
 function dictionaryOf(
   record: StepRecord,
   formula: string,
-): Map<string, { ref: string; total: number; note: string | null; isResult: boolean }> {
-  const dict = new Map<string, { ref: string; total: number; note: string | null; isResult: boolean }>()
+): Map<string, { base: string; ref: string; total: number; note: string | null; isResult: boolean }> {
+  const dict = new Map<string, { base: string; ref: string; total: number; note: string | null; isResult: boolean }>()
   const put = (entry: { base: string; ref: string; total: number; note: string | null; isResult: boolean } | null): void => {
     if (entry === null) return
     const existing = dict.get(entry.base)
@@ -142,7 +160,7 @@ function dictionaryOf(
   }
   put(entryOf(record, asIo(record.outputs.sym, record.outputs.values), true))
   for (const boundary of ['y', 'η']) {
-    if (!dict.has(boundary)) dict.set(boundary, { ref: boundary, total: 1, note: null, isResult: false })
+    if (!dict.has(boundary)) dict.set(boundary, { base: boundary, ref: boundary, total: 1, note: null, isResult: false })
   }
   const numbered = /^([^0-9]+)([0-9]+)$/
   for (const [base, entry] of [...dict]) {
@@ -152,7 +170,37 @@ function dictionaryOf(
       if (!dict.has(alias)) dict.set(alias, entry)
     }
   }
+  registerNotationBridge(record, dict)
   return dict
+}
+
+/**
+ * Мост нотации (план 4.1-15, блок 5.2 re-ревью 2026-12-15): новые
+ * цель-именованные глифы формул — статьи, ссылающиеся на СУЩЕСТВУЮЩИЕ базы
+ * записи (тот же ref/total/note/isResult — второго источника чисел нет,
+ * движковые ключи не меняются):
+ *  — «∂z»/«∂ŷ»/«∂z3»/«∂W3»/«∂b1» — алиас «∂» + база без префикса «∂L/»;
+ *  — «∂w1,1» — элементный глиф градиента весов (первый элемент w1,1 —
+ *    таблица узлов), матчится ЦЕЛИКОМ (не разваливается на «∂w1» + «,1»);
+ *  — «∂b1» для слоя с безымянным символом биаса «b» (линейные уроки) —
+ *    элементный глиф «∂b<слой>» (record.layer — 1-based, sgd: слой 1).
+ * Longest-match сортировка не меняется: алиасы длиннее своих баз там, где
+ * формула пиш element-нотацию, и не конфликтуют с глифами записей.
+ */
+function registerNotationBridge(record: StepRecord, dict: Map<string, { base: string; ref: string; total: number; note: string | null; isResult: boolean }>): void {
+  const gradPrefix = /^∂L\/∂(.+)$/
+  for (const [base, entry] of [...dict]) {
+    const m = gradPrefix.exec(base)
+    if (m === null) continue
+    const rest = m[1]!
+    const alias = `∂${rest}`
+    if (!dict.has(alias)) dict.set(alias, entry)
+    if (/^[Ww].*$/.test(rest) && !dict.has('∂w1,1')) dict.set('∂w1,1', entry)
+    if (/^[Bb]$/.test(rest) && !dict.has('∂b1')) {
+      const layer = record.layer > 0 ? record.layer : 1
+      dict.set(`∂b${String(layer)}`, entry)
+    }
+  }
 }
 
 /**
@@ -185,8 +233,11 @@ export function formulaTokens(record: StepRecord, formula: string): FormulaToken
         tokens.push({
           kind: 'sym',
           sym: base,
+          base: entry.base,
           ref: entry.ref,
-          changed: isChangedSym(record, base),
+          // changed — по MATCHED-глифу (алиас «W» записи W3: маркер «W») или
+          // по ENGINE-базе статьи (мост «∂w1,1» → база «∂L/∂W»: маркер «dW»)
+          changed: isChangedSym(record, base) || isChangedSym(record, entry.base),
           ascii: symToAscii(base),
           total: entry.total,
           note: entry.note,
