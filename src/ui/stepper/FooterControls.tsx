@@ -54,8 +54,10 @@ const PHASE_COLOR_VAR: Record<string, string> = {
 /**
  * Фазный бейдж (блок 6.3, вторая перевозка): ЛЕВЫЙ край футера, САМЫЙ
  * ПЕРВЫЙ элемент — до индикатора позиции «Эпоха N · пример K · шаг M»
- * (App рендерит его первым узлом <footer>). Testid phase-badge и словари
- * PHASE_* сохранены (переехали из App.tsx в 4.1-09 и живут здесь).
+ * (App рендерит его первым узлом <footer>). h-10 — высота ряда кнопок:
+ * текст бейдга центрирован на кнопочный ряд (чипы Kbd висят ниже колонок).
+ * Testid phase-badge и словари PHASE_* сохранены (переехали из App.tsx
+ * в 4.1-09 и живут здесь).
  */
 export function PhaseBadge() {
   // фаза бейджа (№5): фаза шага презентации — примитив-строка (R4); «loss»
@@ -64,7 +66,7 @@ export function PhaseBadge() {
   return (
     <span
       data-testid="phase-badge"
-      className="phase-badge ui-label"
+      className="phase-badge ui-label h-10"
       style={{
         background: `color-mix(in srgb, var(${PHASE_COLOR_VAR[phase]}) 14%, var(--color-surface-container-low))`,
       }}

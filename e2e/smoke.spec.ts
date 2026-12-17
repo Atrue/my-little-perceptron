@@ -154,8 +154,8 @@ import { LESSON1_SCENARIO, LESSON2_SCENARIO, LESSON_CATALOG, SPIRAL_SCENARIO, ty
  *     ширину, «Примеры» на вертикали панели; высота граф-карточки стабильна
  *     при появлении чисел (п.9); ∂ под узлом; непрерывность лосс-истории
  *     после тихих прыжков и reset; лекционные кадры baseline (возвращены —
- *     deferred #3); габарит футера 48px с двухстрочными кнопками и absence
- *     бейджа в шапке (план 4.1-09).
+ *     deferred #3); футер 72px с Kbd ПОД кнопками и бейджем в левом краю,
+ *     ряд нижних карточек xl:h-[300px] (блоки 6.1/6.3 re-ревью 2026-12-15).
  * (42) клавиши контролов футера (план 4.1-09, №6): N — следующий пример
  *     (на последнем сэмпле — тихое добивание до эпохи N+1 пример 1),
  *     E — следующая эпоха, R — сброс, L — лекционный режим (те же методы
@@ -778,10 +778,12 @@ test('15) «Результ» нет (п.10): LOSS-метрика шапки «Л
   await page.goto('/lesson-1-line')
   // LOSS-метрика — CardAction шапки карточки «Лосс»: до первого шага «н/д»
   await expect(page.getByTestId('loss-metric')).toHaveText('LOSS н/д')
-  // футер: слева — индикатор позиции (первый элемент), LR-метрик нет нигде
-  await expect(page.locator('footer > *').first()).toHaveAttribute('data-testid', 'step-indicator')
+  // футер: слева — ФАЗНЫЙ БЕЙДЖ, самый первый элемент (блок 6.3 re-ревью
+  // 2026-12-15 — вторая перевозка бейджа), индикатор позиции — следом;
+  // LR-метрик нет нигде
+  await expect(page.locator('footer > *').first()).toHaveAttribute('data-testid', 'phase-badge')
   await expect(page.locator('footer')).not.toContainText('LR')
-  // фазный бейдж (№5) — в футере рядом с «Шагом»; в шапке его больше нет
+  // фазный бейдж (№5) — в футере, левый край; в шапке его больше нет
   await expect(page.getByTestId('phase-badge'), 'бейдж фазы — в футере').toHaveText('forward')
   await expect(page.locator('header [data-testid="phase-badge"]'), 'в шапке бейджа нет (№5)').toHaveCount(0)
   const badgeLayout = await page.evaluate(() => {
@@ -794,7 +796,7 @@ test('15) «Результ» нет (п.10): LOSS-метрика шапки «Л
   expect(badgeLayout.badge && badgeLayout.step, 'бейдж и «Шаг» на экране').toBeTruthy()
   expect(
     badgeLayout.badge!.right,
-    'бейдж левее «Шага» (№5 — позиция перед кнопкой «Шага»)',
+    'бейдж левее «Шага» (№5/6.3 — левый край футера, кнопки справа)',
   ).toBeLessThanOrEqual(badgeLayout.step!.left + 1)
   const centerYOf = (box: DOMRect): number => box.top + box.height / 2
   expect(
@@ -1934,7 +1936,7 @@ test('41) сводный гейт каркаса и селекторной ги�
   // (grid-template-rows: minmax(0,1fr) auto). (а) граф и панель — ячейки
   // одной строки: top/height идентичны (общий grid-трек, ручных высот нет),
   // left различаются; (б) три карточки нижнего трека — прямые ячейки на всю
-  // ширину (по xl 4): top идентичны, высота ряда h-56, левый край «Примеров»
+  // ширину (по xl 4): top идентичны, высота ряда xl:h-[300px], левый край «Примеров»
   // — вертикаль панели, левый край «Лосса» — край контента main, ширина
   // каждой = треть трека (контент main минус два межколонных зазора)
   const rowTitles = ['Лосс по сэмплам', 'График', 'Примеры']
@@ -1983,8 +1985,8 @@ test('41) сводный гейт каркаса и селекторной ги�
   ] as const
   for (const [name, box] of rowCards) {
     expect(box.top, `карточка «${name}» в одной строке с соседними`).toBeCloseTo(grid.loss.top, 0)
-    expect(box.height, `карточка «${name}» — фиксированная высота ряда h-56`).toBeGreaterThanOrEqual(220)
-    expect(box.height, `карточка «${name}» — не выше ряда h-56`).toBeLessThanOrEqual(228)
+    expect(box.height, `карточка «${name}» — фиксированная высота ряда xl:h-[300px] (±0.5px, прецедент 4.1-08)`).toBeGreaterThanOrEqual(299.5)
+    expect(box.height, `карточка «${name}» — не выше ряда xl:h-[300px]`).toBeLessThanOrEqual(300.5)
     expect(box.width, `карточка «${name}» — треть трека нижнего ряда`).toBeCloseTo(grid.trackWidth / 3, 0)
   }
   expect(grid.samples.left, 'левый край «Примеров» — вертикаль панели').toBeCloseTo(grid.panel.left, 0)
