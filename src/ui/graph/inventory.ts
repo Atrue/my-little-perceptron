@@ -57,3 +57,21 @@ export function buildInventory(spec: ScenarioModel): GraphInventory {
   }
 }
 
+/**
+ * Видимый представитель активного узла при коллапсе (блок 3.1 re-ревью
+ * 2026-12-15): член свёрнутой рамки представляется своим коллапс-блоком
+ * (id рамки), иначе — сам узел. Подсветка активного шага адресуется
+ * представителю: невидимый узел подсветить невозможно by construction —
+ * его .active и гало переезжают на коллапс-блок. Чистая функция без React
+ * (рендер только читает); nodeFrame — таблица ScenarioTables (принадлежность
+ * узлов рамкам), collapsed — локальное состояние компонента.
+ */
+export function visibleRepresentative(
+  nodeId: string,
+  collapsed: ReadonlySet<string>,
+  nodeFrame: ReadonlyMap<string, string>,
+): string {
+  const frameId = nodeFrame.get(nodeId)
+  return frameId !== undefined && collapsed.has(frameId) ? frameId : nodeId
+}
+
