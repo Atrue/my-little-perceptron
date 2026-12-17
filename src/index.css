@@ -334,6 +334,10 @@ sub { /* подстрочные индексы (план Б §5.5: ASCII z1 + <s
   grid-auto-flow: column;
   grid-auto-columns: minmax(108px, max-content);
   gap: 4px;
+  /* Одна фиксированная строка (блок 2.1 re-ревью 2026-12-15): высота полосы
+     не зависит от содержимого пилюль (появление числа/смена лейбла) —
+     22px = фикс-высота пилюли (.step-pill); overflow-x сохранён */
+  height: 22px;
   overflow-x: auto;
   scrollbar-width: thin;
 }
@@ -360,6 +364,11 @@ sub { /* подстрочные индексы (план Б §5.5: ASCII z1 + <s
   align-items: baseline;
   gap: 4px;
   min-width: 0;
+  /* Фикс-высота (блок 2.1 re-ревью 2026-12-15; известный сдвиг 4.1-07):
+     «пусто → число» и различие метрик mono-буквы/цифры не меняют габарит.
+     Border-box учтён (прецедент DPR2-детерминизма e2e-конфига): 4px padding
+     ×2 + фикс-слот строки 14px (line-height метрик ниже) = 22px */
+  height: 22px;
   padding: 4px 8px;
   border-radius: 4px;
   background: var(--color-surface-container);
@@ -373,10 +382,12 @@ sub { /* подстрочные индексы (план Б §5.5: ASCII z1 + <s
   border-radius: 9999px;
   flex: none;
 }
-.step-pill-label { /* моно-лейбл LHS формулы: z1, ŷ, ∂L/∂W1… (waive 64) */
+.step-pill-label { /* моно-лейбл LHS формулы: z1, ŷ, ∂ŷ/∂b1… (waive 64) */
   font-family: var(--font-mono);
   font-size: 11px;
-  line-height: 1.2;
+  /* Фикс-слот строки 14px: метрики буквы и <sub>-индекса (sub { line-height: 0 })
+     не меняют габарит пилюли (блок 2.1 re-ревью 2026-12-15) */
+  line-height: 14px;
   color: var(--color-on-surface-variant);
   white-space: nowrap;
   overflow: hidden;
@@ -384,10 +395,12 @@ sub { /* подстрочные индексы (план Б §5.5: ASCII z1 + <s
 }
 .step-pill-value { /* mono-значение шага — табличные цифры; пусто до вычисления */
   margin-left: auto;
-  min-width: 4ch;
+  min-width: 4ch; /* резерв слота: «пусто — та же позиция», как station-value графа */
   font-family: var(--font-mono);
   font-size: 12px;
-  line-height: 1.2;
+  /* Тот же фикс-слот строки, что у лейбла: mono-цифра ≠ буква по метрикам —
+     габарит один (блок 2.1 re-ревью 2026-12-15) */
+  line-height: 14px;
   font-variant-numeric: tabular-nums;
   color: var(--color-on-surface);
   white-space: nowrap;

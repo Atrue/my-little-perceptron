@@ -1953,16 +1953,23 @@ test('41) сводный гейт каркаса и селекторной ги�
   // Высота зоны над графом стабильна (п.9): габариты граф-карточки до
   // появления чисел и после (значения над узлами + градиенты под) —
   // идентичны; единственный допустимый сдвиг top — контент ЛЕНТЫ шагов
-  // (значения в пилюлях появляются с первым шагом), не зона графа
+  // (значения в пилюлях появляются с первым шагом), не зона графа.
+  // Фикс-высота пилюль (блок 2.1 re-ревью 2026-12-15): offsetHeight пилюли
+  // ДО первого значения и ПОСЛЕ идентичны ±0px (детерминированная функция
+  // структуры — фикс-высота .step-pill), высота полосы не меняется вовсе
   const bandHeight = (): Promise<number> => page.locator('.step-nav').evaluate((el) => el.getBoundingClientRect().height)
   const cardRect = (): Promise<{ width: number; height: number; top: number }> =>
     page.getByTestId('diagram-slot').evaluate((el) => {
       const r = el.getBoundingClientRect()
       return { width: r.width, height: r.height, top: r.top }
     })
-  const [rectBefore, bandBefore] = [await cardRect(), await bandHeight()]
+  const pillHeight = (): Promise<number> =>
+    page.locator('.step-pill[data-step="1"]').evaluate((el) => (el as HTMLElement).offsetHeight)
+  const [rectBefore, bandBefore, pillBefore] = [await cardRect(), await bandHeight(), await pillHeight()]
   await page.getByTestId('btn-next').click()
-  const [rectAfter, bandAfter] = [await cardRect(), await bandHeight()]
+  const [rectAfter, bandAfter, pillAfter] = [await cardRect(), await bandHeight(), await pillHeight()]
+  expect(pillAfter, 'фикс-высота пилюли: появление первого значения не меняет высоту ±0px (блок 2.1)').toBe(pillBefore)
+  expect(bandAfter, 'полоса ленты — одна фиксированная строка: высота не зависит от содержимого').toBe(bandBefore)
   expect(rectAfter.height, 'высота граф-карточки не прыгнула от появления значений').toBe(rectBefore.height)
   expect(rectAfter.width, 'ширина граф-карточки не прыгнула').toBe(rectBefore.width)
   expect(
