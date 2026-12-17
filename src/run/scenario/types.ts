@@ -15,6 +15,10 @@ export interface ScenarioOpMeta {
   layer: number
   phase: Phase
   formula: string
+  /** Построчные формулы операции (план 4.1-15, блок 5.2 re-ревью 2026-12-15:
+   *  двухформульные шаги — по строкам, не «через запятую»). Нет — формула
+   *  одна (formula первична: лента/пилюли/drill-заголовок читают её LHS). */
+  formulas?: readonly string[]
   narrative: string
   // Лосс-шаг предъявляется лентой и индикатором как полноценный шаг
   // forward-pass «до L» (gap-цикл UAT 2026-12-03 №7 — решение владельца,
@@ -137,6 +141,11 @@ export interface ScenarioStepMeta {
   lit: readonly string[]
   edges: readonly RenderEdge[]
   formula: string
+  /** Построчные формулы шага (план 4.1-15, блок 5.2 re-ревью 2026-12-15:
+   *  каждая формула — своя строка панели, не «через запятую в одной строке»).
+   *  formula остаётся первичной строкой (лента/пилюли/индикатор — её LHS)
+   *  и равен formulas[0] (гейт сценарных тестов). */
+  formulas: readonly string[]
   narrative: string
 }
 
