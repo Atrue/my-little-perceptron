@@ -4,11 +4,11 @@ milestone: v1.3
 current_phase: "04.1"
 current_phase_name: Правки UX walkthrough (INSERTED 2026-11-25, D-64)
 status: executing
-stopped_at: Gap-cycle 4 closed (plans 24-27 executed 2026-12-18, gates green) — ready for owner re-acceptance (3 items), then /gsd-verify-work 4.1
-last_updated: "2026-12-18T12:32:43.000Z"
+stopped_at: Cycle 5 planned (plans 28-29, owner-approved «да») — wave 28 dispatching; re-приёмка cycle 4: спираль backward не ok, бейдж/таблица ok
+last_updated: "2026-12-18T12:45:00.000Z"
 last_activity: 2026-12-18
-last_activity_desc: 4.1-27 исполнен — финал цикла 4: baseline ×3 shasum 14/14, NFR-01 3.42–3.46 мкс/клик, docs-sync D-68/DOCS-01 9/9/33
-state_head: 5626d9434adcf309b0b22f67b1585d2e73e6d641
+last_activity_desc: re-приёмка cycle 4 (спираль не ok: станции на приходе + анимация за элементом; бейдж/таблица ok); планы 28–29 написаны
+state_head: f8a0496
 progress:
   total_phases: 8
   completed_phases: 7
@@ -27,12 +27,12 @@ See: .planning/PROJECT.md (updated 2026-11-25)
 
 ## Current Position
 
-Phase: 04.1 (Правки UX walkthrough (INSERTED 2026-11-25, D-64)) — PLANS COMPLETE 27/27; gap-cycle 4 closed, ready for owner re-acceptance
-Plan: 27 of 27 — complete
-Status: Awaiting owner re-acceptance (спираль-приходы, бейдж, таблица all-left) → /gsd-verify-work 4.1
-Last activity: 2026-12-18 — 4.1-27 executed (e2e ×3 бит-идентично 14/14, NFR-01 3.42–3.46 мкс/клик, D-68)
+Phase: 04.1 (Правки UX walkthrough (INSERTED 2026-11-25, D-64)) — EXECUTING gap-cycle 5 (plans 28–29, owner-approved)
+Plan: 28 of 29 — dispatching
+Status: Executing (gap-цикл №5: детерминированность backward спирали)
+Last activity: 2026-12-18 — re-приёмка cycle 4 (спираль не ok → цикл 5 апрувнут; бейдж/таблица ok)
 
-Progress: [██████████] 7/8 фаз + 4.1 plans 27/27 (4 gap-цикла UAT закрыто)
+Progress: [██████████] 7/8 фаз + 4.1 plans 27/29 (5 gap-циклов UAT: цикл 5 в работе)
 
 ## Performance Metrics
 
@@ -314,6 +314,9 @@ Recent decisions affecting current work:
 
 - [Phase 04.1]: [4.1-24..27] Gap-цикл №4 (приёмка цикла 19–23: спираль не ok, бейдж замечание, таблица не ok) исполнен за 4 волны: спираль — 33 шага (16F/16B/1U, sum(ops)=21) с приход-вертикалями (forward 3/5/8/10/13/15, backward 19/24/29 — вертикаль одним шагом, числа на приходе — зеркало урока 1, «∂»=s16 forward); бейдж фазы — компактный 18.39px (h-10 снят, self-center, пин ±0.5px); таблица — all-left (сетка 4.1-22 построчно не тронута) + гейт единообразия text-align в e2e-44 на трёх уроках; финал — baseline ×3 shasum 14/14, NFR-01 3.421/3.446/3.456 мкс/клик (запас ×29 000), docs-sync D-68/DOCS-01 M=9/9/33/UI-SPEC/DESIGN/App.tsx-коммент; отклонения цикла — Rule 1/3 (план 24, 3 шт), Rule 4 не потребовался; freeze diff 0
 - [Phase 04.1]: Цикл 4 закрыт — re-приёмка владельца: (1) спиральный приход-маппинг (числа вертикали разом на приходе, «∂»=16, backward ∂z-приходы), (2) эстетика бейджа 18.4px, (3) «колонки видимы равными» left-таблицы; затем /gsd-verify-work 4.1
+
+- [Phase 04.1]: [Цикл 5] Re-приёмка cycle 4 (2026-12-18): спираль backward — не ok («после * горят и посчитаны tanh, a2,2, w2,1 — tanh только на следующем шаге»; «анимация идёт до выделенного элемента, а тут горит и после него; нужна детерминированность везде»); бейдж ok, таблица all-left ok. Диагноз кода: приходы s22/s27/s32 включают op:tanh* в nodes; backward-рёбра derive = edgesTouching (в обе стороны — анимация за элементом); уроки 1/2 — явные рёбра (эталон). Апрув схемы владельцем («да»)
+- [Phase 04.1]: [Цикл 5] Канон детерминированности владельца (накоплен за ревью, обязателен везде): один сдвиг за шаг; значение на станции, куда пришла волна; станция горит/считает ТОЛЬКО на своём шаге; анимация строго ДО выделенного элемента. Планы: 28 — приходы без станций + явные рёбра backward (цепочка 33/21 не меняется, уроки 1/2 не трогаются); 29 — мини-финал (baseline ×2 shasum, D-69, UI-SPEC; NFR-01 не замеряется — движок не тронут). После 29 — приёмка одного пункта, затем /gsd-verify-work 4.1
 
 ### Pending Todos
 
