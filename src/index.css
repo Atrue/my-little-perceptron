@@ -1187,6 +1187,9 @@ circle.diag-hit:focus-visible {
    reduced-motion гасит глобальные гейты (*-селектор), print — ниже */
   transition: transform 250ms cubic-bezier(0, 0, 0.2, 1);
   will-change: transform;
+  /* декор не ловит ховер — иначе перекрывает hit-circle текущего примера
+    и ломает тултип (ревью PR #3; aria-hidden события не отключает) */
+  pointer-events: none;
 }
 .sample-scatter-halo circle {
   stroke: var(--color-primary);

@@ -3,6 +3,7 @@ import { formatKey } from '../../format'
 import { NumberHint } from '../numbers/NumberHint'
 import type { HintData } from '../numbers/hint'
 import { SCATTER_VIEWBOX, scatterLayout, scatterMap } from './scatterLayout'
+import { datasetColumns } from './datasetColumns'
 import { useScenario } from '../scenario/ScenarioProvider'
 
 /**
@@ -35,6 +36,7 @@ export function ScatterView() {
   const history = useRunSlice((r) => r.sampleHistory)
   const { spec } = useScenario()
 
+  const columns = datasetColumns(spec)
   const layout = scatterLayout(spec.samples)
   const { mapX, mapY } = scatterMap(layout.bounds)
 
@@ -61,7 +63,8 @@ export function ScatterView() {
     const cls = layout.points[i]!.pointClass
     const clsText = cls === 'neutral' ? '' : ` · класс ${cls}`
     return {
-      sym: 'y',
+      // метка цели из спека урока (ревью PR #3): урок 2 — «z», уроки 1/3 — «y»
+      sym: columns.target,
       value: s.y,
       formula: coordLine(i),
       gradient: null,
@@ -72,8 +75,9 @@ export function ScatterView() {
     }
   }
 
-  // тик-подписи: вдоль перекрестия нулей; ноль вне границ — вдоль края канвы
-  const xTickY = (layout.axes.y0 ?? SCATTER_VIEWBOX - 8) + 12
+  // тик-подписи: вдоль перекрестия нулей; ноль вне границ — вдоль края канвы;
+  // baseline клампится к viewBox — 320+12 клипался браузером (ревью PR #3)
+  const xTickY = Math.min((layout.axes.y0 ?? SCATTER_VIEWBOX - 8) + 12, SCATTER_VIEWBOX)
   const yTickX = layout.axes.x0 !== null ? layout.axes.x0 - 6 : 6
   const yTickAnchor = layout.axes.x0 !== null ? 'end' : 'start'
 

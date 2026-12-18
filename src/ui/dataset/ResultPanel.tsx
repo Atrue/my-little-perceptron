@@ -66,7 +66,7 @@ export function ResultPanel() {
         ))}
         <div className="flex min-w-0 flex-col gap-1">
           <span className="ui-label text-on-surface-variant">метка</span>
-          <span className="result-value text-on-surface">y = {sample.y}</span>
+          <span className="result-value text-on-surface">{columns.target} = {sample.y}</span>
         </div>
         <div className="flex min-w-0 flex-col gap-1">
           <span className="ui-label text-on-surface-variant">выход</span>
