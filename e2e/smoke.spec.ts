@@ -164,7 +164,9 @@ import { LESSON1_SCENARIO, LESSON2_SCENARIO, LESSON_CATALOG, SPIRAL_SCENARIO, ty
  *     ширину, «Примеры» на вертикали панели; высота граф-карточки стабильна
  *     при появлении чисел (п.9); ∂ под узлом; непрерывность лосс-истории
  *     после тихих прыжков и reset; лекционные кадры baseline (возвращены —
- *     deferred #3); футер 72px с Kbd-чипами ВНУТРИ кнопок справа и бейджем
+ *     deferred #3); футер 48px — по высоте кнопки + паддинги (ответ
+ *     владельца п.5 2026-12-18, суперседит 72px плана 16) с Kbd-чипами
+ *     ВНУТРИ кнопок справа и бейджем
  *     в левом краю,
  *     ряд нижних карточек xl:h-[300px] (блоки 6.1/6.3 re-ревью 2026-12-15;
  *     композиция чипа — ревью 2026-12-18).
@@ -1975,7 +1977,7 @@ test('41) сводный гейт каркаса и селекторной ги�
   // одной высоты)
   await expect(page.locator('header [data-testid="phase-badge"]'), 'бейдж фазы не в шапке (№5)').toHaveCount(0)
   const footerBox = await page.locator('footer').evaluate((el) => el.getBoundingClientRect().height)
-  expect(footerBox, 'высота футера — измеримая величина под «кнопка + Kbd под ней» (72px на xl)').toBeCloseTo(72, 0)
+  expect(footerBox, 'высота футера — по высоте кнопки + паддинги (48px на xl, ответ владельца п.5 2026-12-18)').toBeCloseTo(48, 0)
   const footerLayout = await page.locator('footer').evaluate((footer) => {
     const badge = footer.querySelector('[data-testid="phase-badge"]')
     const indicator = footer.querySelector('[data-testid="step-indicator"]')
