@@ -4,11 +4,11 @@ milestone: v1.3
 current_phase: "04.1"
 current_phase_name: Правки UX walkthrough (INSERTED 2026-11-25, D-64)
 status: executing
-stopped_at: Completed 4.1-19-SUMMARY.md (gap-cycle 3, wave 19/23); next — plan 4.1-20 (drill)
-last_updated: "2026-12-18T08:21:22.000Z"
+stopped_at: Completed 4.1-20-SUMMARY.md (gap-cycle 3, wave 20/23); next — plan 4.1-21 (footer/lente)
+last_updated: "2026-12-18T08:46:26.000Z"
 last_activity: 2026-12-18
-last_activity_desc: 4.1-19 исполнен — каноническая цепочка 9/9/24 (loss-grad = forward, backward с прихода ∂ŷ, веер без значений, arrival-шаги)
-state_head: b3dbb33ad2b3c1339764c2eda768fc1a60783fca
+last_activity_desc: 4.1-20 исполнен — drill = собственный шаг (кликабельно всё, «н/д»-разбор, без «Число не найдено» и «точного значения», матрица 9×8)
+state_head: 465ef150e0252ce8a9651c213523faf08e643937
 progress:
   total_phases: 8
   completed_phases: 7
@@ -28,9 +28,9 @@ See: .planning/PROJECT.md (updated 2026-11-25)
 ## Current Position
 
 Phase: 04.1 (Правки UX walkthrough (INSERTED 2026-11-25, D-64)) — EXECUTING gap-cycle 3 (plans 19–23, owner-approved)
-Plan: 19 of 23 — complete
-Status: Executing (gap-цикл №3, волна 20 следующая)
-Last activity: 2026-12-18 — 4.1-19 executed (цепочка 9/9/24: «∂» = forward, backward с прихода ∂ŷ, веер «·»+b₁, arrival, update)
+Plan: 20 of 23 — complete
+Status: Executing (gap-цикл №3, волна 21 следующая)
+Last activity: 2026-12-18 — 4.1-20 executed (drill-ownership: свой замороженный шаг, «н/д»-режим, матрица 9×8, e2e 43)
 
 Progress: [████████▊-] 94% (7/8 фаз + 4.1 plans 18/18)
 
@@ -278,6 +278,10 @@ Recent decisions affecting current work:
 - [Phase 04.1]: [4.1-19] Индексы для drill-матрицы плана 20 (линейные, клик/0-based запись): s4 «∂»=4/3 ops[mse,mse-grad] forward; s7 веер=7/6 matvec-grad (anchor op:matvec, lit b[0]); s8 приход=8/7 hop (anchor W[0], lit x[0]; урок 2 lit W[1],x[0],x[1]); s9 update=9/8 sgd. Спираль 24: s10 «∂»=9, arrivals 15/19/23, update 24
 - [Phase 04.1]: [4.1-19] Отклонения (2 × Rule 3): 5 downstream-тестов вне files_modified пинили старую цепочку (trainingRun/run.test/formulaSubstitution/scenarioTables/history) — механическая перебивка; e2e-35 пины L3_OPS→L3_CLICKS (лента читает steps.length=24)
 
+- [Phase 04.1]: [4.1-20] Drill-ownership: sampleStepRecords — замороженные записи шагов сэмпла (оба режима, сброс на границах сэмплов/эпох, FF = пошагово бит-идентично — flushRestOfEpoch чистит слоты); Drill.source + resultSym (s3 «ŷ»); drill рендерится от записи собственного шага элемента (формула+подстановка+цепь), параметр — «до → после» из записи sgd панели
+- [Phase 04.1]: [4.1-20] Доступность по владельцу: кликабельно ВСЁ всегда (стартовый экран k=0 включительно); неисполненный шаг → полный разбор с формулами, значение «н/д»; «Число не найдено…» недостижимо (absence-gate); «точное значение» удалено из основной панели (остался только TerminalPanel ∂L/∂x — плановое сужение гейта); frame drill уроков 1/2 реф 'ŷ'→'z' (Rule 1 — реф не резолвился, источник ошибки)
+- [Phase 04.1]: [4.1-20] Юнит-матрица 10 значений k × 8 элементов (80 ячеек, числа из ETALON_LESSON1_SAMPLE_1 + «н/д»-режим); e2e-43 (drill-ownership), счётчик e2e теперь 43; на UAT: форма «н/д»-подстановки, TerminalPanel exact-row keep, живое значение параметра, правило первого anchor-шага
+
 ### Pending Todos
 
 - `.planning/todos/pending/deferred-h2-h3-validation.md` — отложенный этап H2/H3 (сбор данных + вердикт). **Активация: только явный запрос владельца, после завершения разработки; в планы фаз не включать** (D-24).
@@ -307,6 +311,6 @@ Recent decisions affecting current work:
 
 ## Session Continuity
 
-Last session: 2026-12-18T08:21:22.000Z
-Stopped at: Completed 4.1-19-SUMMARY.md (next: plan 4.1-20, волна 20)
+Last session: 2026-12-18T08:46:26.000Z
+Stopped at: Completed 4.1-20-SUMMARY.md (next: plan 4.1-21, волна 21)
 Resume file: None
