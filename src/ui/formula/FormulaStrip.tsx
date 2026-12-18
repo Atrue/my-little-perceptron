@@ -1,10 +1,9 @@
 import React from 'react'
 import { run } from '../../run/run'
 import { useRunSlice } from '../../run/useRunSlice'
-import { activeScenario } from '../../run/scenario'
-import { symbolToSegment } from '../chain/symbols'
 import type { SegmentId } from '../../run/types'
 import { SubscriptText } from '../typography/SubscriptText'
+import { useScenario } from '../scenario/ScenarioProvider'
 
 /**
  * Формула-строка (01.2-01) — навигационное ядро экрана: полная формула
@@ -15,6 +14,8 @@ import { SubscriptText } from '../typography/SubscriptText'
  * звено run.selectLink, повторный клик по выбранному символу снимает выбор
  * (aria-pressed). Скобки/операторы — неинтерактивный текст; индексы —
  * SubscriptText (план Б §5.5). Hand-rolled, без KaTeX/MathJax (T-01.2-01-01).
+ * Формула и таблица «символ → звено» — таблицы урока из контекста
+ * ScenarioProvider (04-08): смена урока даёт формулу-строку нового урока.
  */
 
 /** ASCII-safe testid-суффиксы символов (Unicode → ASCII). */
@@ -40,14 +41,25 @@ const SEG_PHASE_COLOR: Record<'forward' | 'loss' | 'update', string> = {
   update: 'var(--color-phase-upd)',
 }
 
-function FormulaSym({ sym, selected, onToggle }: { sym: string; selected: boolean; onToggle: (segment: SegmentId, sym: string) => void }) {
+function FormulaSym({
+  sym,
+  segment,
+  selected,
+  onToggle,
+}: {
+  sym: string
+  /** Звено, которое выбирает символ (таблица урока). */
+  segment: SegmentId
+  selected: boolean
+  onToggle: (segment: SegmentId, sym: string) => void
+}) {
   return (
     <button
       type="button"
       data-testid={`formula-sym-${SYM_TESTID[sym] ?? sym}`}
       className="formula-sym"
       aria-pressed={selected}
-      onClick={() => onToggle(symbolToSegment[sym]!, sym)}
+      onClick={() => onToggle(segment, sym)}
     >
       <SubscriptText text={sym} />
     </button>
@@ -56,15 +68,18 @@ function FormulaSym({ sym, selected, onToggle }: { sym: string; selected: boolea
 
 export function FormulaStrip() {
   const selection = useRunSlice((r) => r.selection)
+  const { spec, chain } = useScenario()
   const toggle = (segment: SegmentId, sym: string): void => {
     if (selection !== null && selection.segment === segment && selection.symbol === sym) run.clearLink()
     else run.selectLink(segment, sym)
   }
   const isSel = (sym: string): boolean => selection !== null && selection.symbol === sym
-  const sym = (s: string, key: string): React.JSX.Element => <FormulaSym key={key} sym={s} selected={isSel(s)} onToggle={toggle} />
+  const sym = (s: string, key: string): React.JSX.Element => (
+    <FormulaSym key={key} sym={s} segment={chain.symbolToSegment[s]!} selected={isSel(s)} onToggle={toggle} />
+  )
   return (
     <section aria-label="Формула сети" className="formula-strip">
-      {activeScenario().render.formula.map((seg, i) => (
+      {spec.render.formula.map((seg, i) => (
         <React.Fragment key={seg.phase}>
           {i > 0 && (
             <span className="formula-sep" aria-hidden="true" style={{ color: SEG_PHASE_COLOR[seg.phase] }}>

@@ -1,11 +1,11 @@
 import { run } from '../../run/run'
-import { activeScenario } from '../../run/scenario'
 import type { Drill } from '../../run/types'
 import type { StepRecord } from '../../tensor'
 import { exactRepr, formatKey } from '../../format'
 import { Button, Card, CardHeader, CardTitle } from '../kit'
 import { flattenTensorValues, resolveRef, type ResolvedNumber } from './resolve'
 import { SubscriptText } from '../typography/SubscriptText'
+import { useScenario } from '../scenario/ScenarioProvider'
 
 /**
  * NumberDrilldown (Interaction Contract): открывается в слоте панели
@@ -17,11 +17,10 @@ import { SubscriptText } from '../typography/SubscriptText'
  * (веса модели, вход/метка активного сэмпла) — только lookup, без
  * вычислений. Граница графа (∂L/∂x) — терминальная панель, не пустой
  * экран. Закрытие: backlink «← к шагу», Esc, автосброс при смене операции.
+ * Символы первого слоя — из контекста таблиц урока (04-08): терминальная
+ * панель и кросс-ссылки называют веса и биасы текущего урока.
  */
 
-/** Символы первого слоя спека — терминальная панель и кросс-ссылки. */
-const FIRST = activeScenario().render.layerSymbols[0]!
-const TERMINAL_BODY = `Градиент дальше не распространяется: x — старт цепного правила. Смотри ∂L/∂${FIRST.w} и ∂L/∂${FIRST.b}.`
 const GLOSSARY = '∂L/∂W — градиент L по W (в CS231n: dL/dW)'
 
 function DrillHeading({ sym, value }: { sym: string; value: number }) {
@@ -34,20 +33,23 @@ function DrillHeading({ sym, value }: { sym: string; value: number }) {
 
 /** Терминальная панель границы графа (∂L/∂x) — Copywriting Contract. */
 function TerminalPanel({ resolved }: { resolved: ResolvedNumber }) {
+  const { spec } = useScenario()
+  const first = spec.render.layerSymbols[0]!
+  const terminalBody = `Градиент дальше не распространяется: x — старт цепного правила. Смотри ∂L/∂${first.w} и ∂L/∂${first.b}.`
   return (
     <div data-testid="drill-terminal" className="terminal-panel">
       <p className="num text-on-surface">
         <SubscriptText text="∂L/∂x" />: входные данные
       </p>
       <p className="ui-text text-on-surface">
-        <SubscriptText text={TERMINAL_BODY} />
+        <SubscriptText text={terminalBody} />
       </p>
       <div className="flex flex-wrap items-baseline gap-x-4">
-        <button type="button" className="value-btn num text-on-surface" onClick={() => run.openDrill(`∂L/∂${FIRST.w}[0]`)}>
-          <SubscriptText text={`∂L/∂${FIRST.w}`} />
+        <button type="button" className="value-btn num text-on-surface" onClick={() => run.openDrill(`∂L/∂${first.w}[0]`)}>
+          <SubscriptText text={`∂L/∂${first.w}`} />
         </button>
-        <button type="button" className="value-btn num text-on-surface" onClick={() => run.openDrill(`∂L/∂${FIRST.b}[0]`)}>
-          <SubscriptText text={`∂L/∂${FIRST.b}`} />
+        <button type="button" className="value-btn num text-on-surface" onClick={() => run.openDrill(`∂L/∂${first.b}[0]`)}>
+          <SubscriptText text={`∂L/∂${first.b}`} />
         </button>
       </div>
       <div data-testid="drill-exact" className="exact-row num">

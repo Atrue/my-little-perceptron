@@ -5,7 +5,7 @@
  * из index.ts.
  */
 
-import { bceGradP, matvecGradW, matvecGradX, sigmoidBackwardFromOutput, tanhBackwardFromOutput } from './ops'
+import { bceGradP, matvecGradW, matvecGradX, mseGradP, sigmoidBackwardFromOutput, tanhBackwardFromOutput } from './ops'
 import type { BackwardPlan, Tensor } from './tensor'
 
 /** Аккумуляция градиента на месте: t.grad += delta (ленивая аллокация).
@@ -16,6 +16,15 @@ function accumulate(t: Tensor, delta: Float64Array): void {
     return
   }
   for (let i = 0; i < delta.length; i++) t.grad[i] = t.grad[i]! + delta[i]!
+}
+
+/** Локальная производная loss-узла × out.grad (цепное правило, ревью PR #3):
+ *  unit-seed backward() даёт ×1 — биты уроков не меняются (NFR-02),
+ *  композиция через публичный API больше не теряет incoming gradient. */
+function scaleLossGrad(local: Float64Array, outGrad: Float64Array): Float64Array {
+  const scaled = new Float64Array(local.length)
+  for (let i = 0; i < local.length; i++) scaled[i] = local[i]! * outGrad[i]!
+  return scaled
 }
 
 /** Чистый диспетчер обратного шага (D-29): switch по plan.op; каждый кейс —
@@ -40,6 +49,15 @@ export function runBackwardPlan(plan: BackwardPlan, out: Tensor): void {
       accumulate(plan.z, sigmoidBackwardFromOutput(out.data, out.grad))
       return
     case 'bce':
-      accumulate(plan.p, bceGradP(plan.p.data, plan.t.data))
+      accumulate(plan.p, scaleLossGrad(bceGradP(plan.p.data, plan.t.data), out.grad))
+      return
+    case 'mse':
+      // порядок p → t как у bce (бит-идентичность, Pitfall 2 NFR-02)
+      accumulate(plan.p, scaleLossGrad(mseGradP(plan.p.data, plan.t.data), out.grad))
+      return
+    case 'identity':
+      // проходная активация (D-51): ∂L/∂z = ∂L/∂ŷ
+      accumulate(plan.z, out.grad)
+      return
   }
 }

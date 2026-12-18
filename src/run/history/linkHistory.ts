@@ -6,7 +6,7 @@
  */
 
 import { isSampleRecord, type HistoryRecord, type SegmentId } from '../types'
-import { SERIES } from './series'
+import type { HistorySeries } from './series'
 import type { NodePick } from './types'
 
 /** Точка истории звена: значение на границе сэмпла с метаданными сессии. */
@@ -59,13 +59,15 @@ function nodeSeries(history: readonly HistoryRecord[], pick: NodePick, labels: r
  * запись прогона даёт стартовые константы ряда), узловые (x, y, z, ŷ, L) —
  * поля записей сэмплов. Звено W (SGD-обновление) — судьба всех весов.
  * Метаданные точек (runId/epoch/sampleIndex) задают разделители эпох и
- * прогонов в UI.
+ * прогонов в UI. Серии — производная спека ПРОГОНА, для которого строится
+ * история (TrainingRun.series, 04-08): явный аргумент, модульной константы
+ * урока открытия больше нет — смена урока меняет и серии.
  */
 export function linkHistoryOf(
   history: readonly HistoryRecord[],
   segment: SegmentId,
-  symbol?: string,
-  series: { node: Record<string, { labels: readonly string[]; pick: NodePick }>; weight: Record<string, { labels: readonly string[]; from: number; to: number }>; defaultSymbol: Record<SegmentId, string>; weightRows: readonly string[] } = SERIES,
+  symbol: string | undefined,
+  series: HistorySeries,
 ): { series: readonly LinkSeries[] } {
   const sym = symbol ?? series.defaultSymbol[segment]
   if (segment === 'W') {

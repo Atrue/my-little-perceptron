@@ -8,8 +8,10 @@
 
 import { buildModel, SampleCursor, type ScenarioNet, type SampleTensors, type StepRecord } from '../tensor'
 import { activeScenario, type ScenarioModel } from './scenario'
+import { seriesOf, type HistorySeries } from './history/series'
 import { buildStepRecord, firstOpValue, flatWeights } from './stepRecords'
 import type { Drill, EpochSummaryData, HistoryRecord, LinkSelection, Mode, RunScreen, SegmentId } from './types'
+import { isCorrect } from './verdict'
 
 type Listener = () => void
 
@@ -33,7 +35,8 @@ export class TrainingRun {
    *  Пишутся в обоих режимах — после fast-forward лента завершённого сэмпла
    *  заполнена теми же числами, что и после пошагового прохода. */
   sampleOpValues: readonly number[] = []
-  /** Признак верной классификации каждого сэмпла текущей эпохи (порог 0.5). */
+  /** Признак верности каждого сэмпла текущей эпохи (per-loss: mse —
+   *  |ŷ−y| ≤ 0.5, bce — порог 0.5 вероятности; см. verdict.ts isCorrect). */
   epochCorrect: readonly boolean[] = []
   /** Сводки завершённых эпох (L до/после, точность). */
   completedEpochs: readonly EpochSummaryData[] = []
@@ -46,6 +49,8 @@ export class TrainingRun {
   /** Recorder-флаг (R1): onOp-колбэк курсора пишет StepRecord только в true. */
   private recording = true
   private readonly listeners = new Set<Listener>()
+  /** Ленивый кэш серий (ленивое поле — тот же инстанс, что и прогон). */
+  private seriesTable: HistorySeries | null = null
 
   /** Сэмплов в эпохе — данные спека (per-scenario). */
   get sampleCount(): number {
@@ -76,6 +81,15 @@ export class TrainingRun {
     return this.cursor
   }
 
+  /** Серии истории звена урока — производная спека прогона (04-08): живут
+   *  на инстансе, то же время жизни, что у прогона (смена урока = новый
+   *  прогон = новые серии). Лениво; ссылка стабильна — селектор
+   *  useRunSlice((r) => r.series) не зацикливается (R4). */
+  get series(): HistorySeries {
+    if (this.seriesTable === null) this.seriesTable = seriesOf(this.scenario)
+    return this.seriesTable
+  }
+
   /** Исполняет следующую операцию движка; record:true пишет StepRecord
    *  (пошаговый режим), record:false — пакетный fast-forward. Код исполнения
    *  один (cursor.advance()) — числа идентичны в обоих режимах (R3). */
@@ -91,7 +105,7 @@ export class TrainingRun {
       this.epochLossPoints = [...this.epochLossPoints, cursor.tensors.L!.data[0]!]
       const yhat = cursor.tensors.h[K - 1]!.data[0]!
       const y = cursor.y.data[0]!
-      this.epochCorrect = [...this.epochCorrect, (yhat >= 0.5) === (y >= 0.5)]
+      this.epochCorrect = [...this.epochCorrect, isCorrect(this.scenario.loss.kind, yhat, y)]
     }
     if (op === this.opsCount - 1) {
       // граница сэмпла (sgd-опа, курсор done): запись истории — ЕДИНАЯ для
@@ -108,7 +122,7 @@ export class TrainingRun {
           y: cursor.y.data[0]!,
           yhat: t.h[t.h.length - 1]!.data[0]!,
           loss: t.L!.data[0]!,
-          correct: (t.h[t.h.length - 1]!.data[0]! >= 0.5) === (cursor.y.data[0]! >= 0.5),
+          correct: isCorrect(this.scenario.loss.kind, t.h[t.h.length - 1]!.data[0]!, cursor.y.data[0]!),
           nodes: this.nodeValuesOf(t),
           weights: flatWeights(this.model),
         },

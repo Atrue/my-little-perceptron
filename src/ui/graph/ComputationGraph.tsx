@@ -2,17 +2,17 @@ import { useState } from 'react'
 import { AnimatePresence, motion } from 'motion/react'
 import { run } from '../../run/run'
 import { useRunSlice } from '../../run/useRunSlice'
-import { activeScenario, netShapeOf } from '../../run/scenario'
+import { netShapeOf } from '../../run/scenario'
 import type { StepRecord } from '../../tensor'
 import { formatKey } from '../../format'
 import { fitsValue } from './capacity'
-import { NODE_H, NODE_W, buildGraph, type GraphNode } from './geometry'
-import { GRAPH_EDGES, GRAPH_NODES, STEP_GROUPS } from './inventory'
-import { type FrameBox, FRAME_TITLE_H, frameGeometry, frameOfNode } from './frames'
-import { bindingGrad, bindingValue, nodeGrad, nodeHint, nodeValue, renderNodeOf } from './graphHint'
+import { NODE_H, NODE_W, type GraphNode } from './geometry'
+import { FRAME_TITLE_H } from './frames'
+import { bindingGrad, bindingValue, nodeGrad, nodeHint, nodeValue, renderNodeOf, type RenderNodeLookup } from './graphHint'
+import { geometryOf } from '../chain/geometry'
 import { Button } from '../kit'
 import { NumberHint } from '../numbers/NumberHint'
-import { geometryOf } from '../chain/geometry'
+import { useScenario } from '../scenario/ScenarioProvider'
 
 /**
  * Граф вычислений (01.2-06, правила владельца; 2.1-01/D-35): диаграмма =
@@ -36,12 +36,18 @@ import { geometryOf } from '../chain/geometry'
  * детерминирована compGraph (ранг×строка, рамки канвы); карточка даёт
  * скролл по обеим осям (канва не сжимается). Клик: параметры/входы/метка →
  * drill, операции → выбор звена цепи.
+ *
+ * Таблицы урока (инвентарь, рамки, звенья, render-узлы) — из контекста
+ * ScenarioProvider (04-08): они собраны из спека прогона и живут столько же,
+ * сколько урок. Зум/hover/коллапс — локальное состояние компонента; при
+ * смене урока поддерево перемонтируется по ключу провайдера, и оно
+ * сбрасывается (семантика reload, D-59).
  */
 
 const OP_LABEL_RADIUS: Record<string, number> = { tanh: 17, σ: 15 }
 
 
-/** Индекс шага ленты — index записи (walked-опа спека; для STEP_GROUPS). */
+/** Индекс шага ленты — index записи (walked-опа спека; для групп шагов инвентаря). */
 function stepIndexOf(record: StepRecord | null): number | null {
   return record === null ? null : record.index
 }
@@ -63,18 +69,18 @@ function flowOf(record: StepRecord | null): 'forward' | 'backward' | undefined {
 /** Куда смотрит клик узла: drill-ref | выбор звена цепи | нет (данные спека). */
 type ClickAction = { kind: 'drill'; ref: string } | { kind: 'link'; segment: string; symbol: string } | null
 
-function clickOf(node: GraphNode): ClickAction {
-  const click = renderNodeOf(node.id)?.click
+function clickOf(nodes: RenderNodeLookup, node: GraphNode): ClickAction {
+  const click = renderNodeOf(nodes, node.id)?.click
   if (click === undefined) return null
   if ('drill' in click) return { kind: 'drill', ref: click.drill }
   return { kind: 'link', segment: click.segment, symbol: click.symbol }
 }
 
 /** aria-метка узла (контракт e2e: биасы — «Биас b1[0] = …»; роль — по биндингу). */
-function ariaOf(node: GraphNode, value: number | undefined): string {
+function ariaOf(nodes: RenderNodeLookup, node: GraphNode, value: number | undefined): string {
   const v = value === undefined ? 'н/д' : formatKey(value)
   if (node.kind === 'op') return `Операция ${node.label}`
-  const b = renderNodeOf(node.id)?.value
+  const b = renderNodeOf(nodes, node.id)?.value
   if (b?.kind === 'target') return `Метка y = ${v}`
   if (node.role === 'const') return `Вход ${node.label} = ${v}`
   if (b?.kind === 'bias') return `Биас ${node.id} = ${v}`
@@ -115,20 +121,14 @@ function onActivate(open: () => void): (event: React.KeyboardEvent) => void {
   }
 }
 
-const nodeById = new Map(GRAPH_NODES.map((n) => [n.id, n]))
-
 /** Переход коллапса (точка 2 D-47, движок D-50 = motion): 250 мс ease-in-out
  *  (конверт D-48). Интерполяция origin-агностична: translate к центру блока
  *  (dx/dy из детерминированной геометрии frames.ts) + opacity — без
  *  scale/origin-зависимых трансформов и без измерений DOM. */
 const COLLAPSE_TRANSITION = { duration: 0.25, ease: 'easeInOut' } as const
 
-/** Рамки-нейроны активного сценария (топология статична — как инвентарь). */
-const FRAMES: readonly FrameBox[] = frameGeometry()
-const NODE_FRAME: ReadonlyMap<string, string> = frameOfNode()
-
 /** Точка присоединения ребра к узлу (бок по направлению). */
-function anchor(id: string, side: 'left' | 'right'): { x: number; y: number } {
+function anchor(nodeById: ReadonlyMap<string, GraphNode>, id: string, side: 'left' | 'right'): { x: number; y: number } {
   const n = nodeById.get(id)!
   const isOp = n.kind === 'op'
   const halfW = isOp ? (OP_LABEL_RADIUS[n.label] ?? 14) : NODE_W / 2
@@ -140,6 +140,10 @@ const ZOOM_MAX = 2
 const ZOOM_STEP = 0.25
 
 export function ComputationGraph({ record }: { record: StepRecord | null }) {
+  // таблицы урока — из контекста провайдера (время жизни = урок, 04-08):
+  // собраны из спека прогона, смена урока перемонтирует компонент по ключу
+  const { spec, inventory, frames, nodeFrame, chainGeometry, renderNodeById } = useScenario()
+  const { nodes, edges, stepGroups, nodeById, view } = inventory
   // версия прогона: перерисовка на каждую операцию (параметры мутируются на месте)
   const version = useRunSlice((r) => r.version)
   const selection = useRunSlice((r) => r.selection)
@@ -167,42 +171,41 @@ export function ComputationGraph({ record }: { record: StepRecord | null }) {
       return next
     })
   }
-  const frameBoxById = new Map(FRAMES.map((f) => [f.id, f]))
+  const frameBoxById = new Map(frames.map((f) => [f.id, f]))
   /** Якорь ребра с учётом коллапса: член свёрнутой рамки → граница блока. */
   const anchorWithCollapse = (id: string, side: 'left' | 'right'): { x: number; y: number } => {
-    const frameId = NODE_FRAME.get(id)
+    const frameId = nodeFrame.get(id)
     if (frameId !== undefined && collapsed.has(frameId)) {
       const box = frameBoxById.get(frameId)!
       return { x: side === 'right' ? box.cx + NODE_W / 2 : box.cx - NODE_W / 2, y: box.cy }
     }
-    return anchor(id, side)
+    return anchor(nodeById, id, side)
   }
-  const { view } = buildGraph()
   const stepIdx = stepIndexOf(record)
-  const activeGroup = stepIdx === null ? null : STEP_GROUPS[stepIdx]!
+  const activeGroup = stepIdx === null ? null : stepGroups[stepIdx]!
   // Переезд обводки активного шага (ревью владельца 03-05): якорь группы —
   // оп-узел, иначе первый узел; кольцо .g-step-halo едет к нему при смене
   // шага (детерминированная геометрия, без DOM-измерений)
   const activeNodes =
     activeGroup === null
       ? []
-      : GRAPH_NODES.filter((n) => activeGroup.nodes.has(n.id))
+      : nodes.filter((n) => activeGroup.nodes.has(n.id))
   const activeAnchor = activeNodes.find((n) => n.kind === 'op') ?? activeNodes[0]
   const sel = selection === null
     ? { nodes: new Set<string>(), edges: new Set<string>(), plates: new Set<string>(), biases: new Set<string>() }
-    : geometryOf(selection.segment)
+    : geometryOf(selection.segment, undefined, chainGeometry)
   // точка 3 D-47: порядковый индекс активного ребра в цепочке шага —
-  // детерминированная функция структуры (порядок GRAPH_EDGES), без DOM
+  // детерминированная функция структуры (порядок рёбер инвентаря), без DOM
   const flowIndexOf = new Map<string, number>()
   if (activeGroup !== null) {
     let flowIdx = 0
-    for (const e of GRAPH_EDGES) {
+    for (const e of edges) {
       if (activeGroup.edges.has(e.id)) flowIndexOf.set(e.id, flowIdx++)
     }
   }
 
   const runClick = (node: GraphNode): void => {
-    const action = clickOf(node)
+    const action = clickOf(renderNodeById, node)
     if (action === null) return
     if (action.kind === 'drill') run.openDrill(action.ref)
     else run.selectLink(action.segment, action.symbol)
@@ -236,11 +239,11 @@ export function ComputationGraph({ record }: { record: StepRecord | null }) {
           className="graph-canvas"
           style={{ transform: `scale(${zoom})`, transformOrigin: '0 0' }}
           role="img"
-          aria-label={`Граф вычислений ${netShapeOf(activeScenario())}: константы x, параметры W и b, операции слоёв; внутри звена — живое значение, под звеном — градиент после backward`}
+          aria-label={`Граф вычислений ${spec.shapeLabel ?? netShapeOf(spec)}: константы x, параметры W и b, операции слоёв; внутри звена — живое значение, под звеном — градиент после backward`}
         >
         {/* рамки-нейроны (2.1-03): фон-контейнер ПОД рёбрами и узлами;
             двойной клик по рамке — коллапс, заголовок — кнопка (a11y) */}
-        {FRAMES.map((f) => {
+        {frames.map((f) => {
           const isCollapsed = collapsed.has(f.id)
           return (
             <g key={f.id} data-frame={f.id} data-collapsed={isCollapsed ? 'true' : undefined}>
@@ -272,9 +275,9 @@ export function ComputationGraph({ record }: { record: StepRecord | null }) {
             </g>
           )
         })}
-        {GRAPH_EDGES.map((e) => {
-          const fromFrame = NODE_FRAME.get(e.from)
-          const toFrame = NODE_FRAME.get(e.to)
+        {edges.map((e) => {
+          const fromFrame = nodeFrame.get(e.from)
+          const toFrame = nodeFrame.get(e.to)
           // внутренние рёбра свёрнутой рамки не рисуются (содержимое скрыто)
           if (fromFrame !== undefined && fromFrame === toFrame && collapsed.has(fromFrame)) return null
           const from = anchorWithCollapse(e.from, 'right')
@@ -283,7 +286,7 @@ export function ComputationGraph({ record }: { record: StepRecord | null }) {
           const flowIndex = flowIndexOf.get(e.id) ?? 0
           const selected = sel.edges.has(e.id)
           const src = nodeById.get(e.from)!
-          const fwd = nodeValue(e.from)
+          const fwd = nodeValue(renderNodeById, e.from)
           const mx = (from.x + to.x) / 2
           const d = `M ${from.x} ${from.y} C ${mx} ${from.y}, ${mx} ${to.y}, ${to.x} ${to.y}`
           return (
@@ -318,20 +321,20 @@ export function ComputationGraph({ record }: { record: StepRecord | null }) {
             доигрывает exit при коллапсе (схлоп к центру блока) и re-enter
             при раскрытии; прочие узлы проходят транзитом без анимаций */}
         <AnimatePresence initial={false}>
-        {GRAPH_NODES.map((node) => {
+        {nodes.map((node) => {
           // члены свёрнутой рамки скрыты — вместо них коллапс-блок (ниже);
           // AnimatePresence доигрывает exit (схлоп к центру блока)
-          const nodeFrame = NODE_FRAME.get(node.id)
-          if (nodeFrame !== undefined && collapsed.has(nodeFrame)) return null
+          const frameId = nodeFrame.get(node.id)
+          if (frameId !== undefined && collapsed.has(frameId)) return null
           const active = activeGroup?.nodes.has(node.id) === true
           const selected = sel.nodes.has(node.id)
-          const value = nodeValue(node.id)
-          const grad = nodeGrad(node.id)
-          const action = clickOf(node)
+          const value = nodeValue(renderNodeById, node.id)
+          const grad = nodeGrad(renderNodeById, node.id)
+          const action = clickOf(renderNodeById, node)
           const clickable = action !== null
           const cls = `g-node g-node-${node.role}${selected ? ' diag-selected' : ''}${active ? ' active' : ''}`
           // член рамки: известный конечный кадр коллапса — центр блока (cx, cy)
-          const memberBox = nodeFrame !== undefined ? frameBoxById.get(nodeFrame)! : null
+          const memberBox = frameId !== undefined ? frameBoxById.get(frameId)! : null
           const collapseFrame = memberBox !== null ? { x: memberBox.cx - node.x, y: memberBox.cy - node.y } : null
           const memberMotion =
             collapseFrame !== null
@@ -368,7 +371,7 @@ export function ComputationGraph({ record }: { record: StepRecord | null }) {
                     style={{ fill: 'transparent' }}
                     role="button"
                     tabIndex={0}
-                    aria-label={ariaOf(node, value)}
+                    aria-label={ariaOf(renderNodeById, node, value)}
                     onClick={() => runClick(node)}
                     onKeyDown={onActivate(() => runClick(node))}
                   />
@@ -403,7 +406,7 @@ export function ComputationGraph({ record }: { record: StepRecord | null }) {
                 </text>
               )}
               {clickable && (
-                <NumberHint hint={nodeHint(node.id)}>
+                <NumberHint hint={nodeHint(renderNodeById, node.id)}>
                   <rect
                     x={node.x - NODE_W / 2 - 3}
                     y={node.y - NODE_H / 2 - 3}
@@ -413,7 +416,7 @@ export function ComputationGraph({ record }: { record: StepRecord | null }) {
                     style={{ fill: 'transparent' }}
                     role="button"
                     tabIndex={0}
-                    aria-label={ariaOf(node, value)}
+                    aria-label={ariaOf(renderNodeById, node, value)}
                     onClick={() => runClick(node)}
                     onKeyDown={onActivate(() => runClick(node))}
                   />
@@ -429,8 +432,8 @@ export function ComputationGraph({ record }: { record: StepRecord | null }) {
             клик — drill, двойной клик/заголовок — раскрытие; фаза 3 — блок
             приезжает fade-in (motion, D-50), exit — симметричный fade-out */}
         <AnimatePresence initial={false}>
-        {FRAMES.filter((f) => collapsed.has(f.id)).map((f) => {
-          const frame = activeScenario().render.frames.find((fr) => fr.id === f.id)!
+        {frames.filter((f) => collapsed.has(f.id)).map((f) => {
+          const frame = spec.render.frames.find((fr) => fr.id === f.id)!
           const value = bindingValue(frame.output)
           const grad = bindingGrad(frame.output)
           return (
@@ -500,13 +503,13 @@ export function ComputationGraph({ record }: { record: StepRecord | null }) {
             (SVG paint order), не перекрывается узлами/звеньями; видимость —
             hoveredEdge (hover/focus hit-ребра) */}
         <g className="g-tip-layer" data-testid="g-tip-layer">
-          {GRAPH_EDGES.map((e) => {
+          {edges.map((e) => {
             if (hoveredEdge !== e.id) return null
             const from = anchorWithCollapse(e.from, 'right')
             const to = anchorWithCollapse(e.to, 'left')
             const src = nodeById.get(e.from)!
-            const fwd = nodeValue(e.from)
-            const bwd = nodeGrad(e.from)
+            const fwd = nodeValue(renderNodeById, e.from)
+            const bwd = nodeGrad(renderNodeById, e.from)
             const mx = (from.x + to.x) / 2
             return (
               <g key={e.id} className="g-tip visible" transform={`translate(${mx}, ${(from.y + to.y) / 2 - 30})`}>

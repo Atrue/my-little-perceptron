@@ -1,44 +1,43 @@
 ---
 gsd_state_version: "1.0"
 milestone: v1.3
-current_phase: 4
-current_phase_name: Сценарии, клиентский роутинг и лекционный режим (REVISED 2026-11-16; порядок — D-37, 2026-11-17)
-status: planning
-stopped_at: Phase 03 complete, ready to plan Phase 4
-last_updated: "2026-11-19T18:23:35.497Z"
-last_activity: 2026-11-19
-last_activity_desc: Phase 03 complete, transitioned to Phase 4
-state_head: 8fbc4c4d00a2dd88733bf038c94042e1cb6ab8fe
+current_phase: 04
+status: completed
+stopped_at: Phase 04 complete — all phases complete
+last_updated: "2026-11-25T12:26:24.420Z"
+last_activity: 2026-11-25
+last_activity_desc: Phase 04 complete
+state_head: c922b53ab6c47d7ec4cfbeaf840969b6f48b8655
 progress:
   total_phases: 7
-  completed_phases: 6
-  total_plans: 36
-  completed_plans: 36
-  percent: 86
+  completed_phases: 7
+  total_plans: 44
+  completed_plans: 44
+  percent: 100
 ---
 
 # Project State
 
 ## Project Reference
 
-See: .planning/PROJECT.md (updated 2026-11-19)
+See: .planning/PROJECT.md (updated 2026-11-25)
 
 **Core value:** Пользователь сам пошагово исполняет forward/backward-pass готового сценария и видит каждый градиент числом — в браузере, без регистрации, по одной ссылке (первый шаг < 1 мин).
-**Current focus:** Phase 04 — Сценарии, клиентский роутинг и лекционный режим (на готовой UI-платформе фазы 03)
+**Current focus:** Milestone v1.3 закрыт (7/7 фаз) — библиотека 3 уроков + роутинг + режимы «Примеров» готовы; далее — решение владельца: /gsd-complete-milestone v1.3, parking (DOCS-06/H2-H3) или новый milestone
 
 ## Current Position
 
-Phase: 4 — Сценарии, клиентский роутинг и лекционный режим (REVISED 2026-11-16; порядок — D-37, 2026-11-17)
+Phase: 04
 Plan: Not started
-Status: Ready to plan
-Last activity: 2026-11-19 — Phase 03 complete, transitioned to Phase 4
+Status: All phases complete
+Last activity: 2026-11-25 — Phase 04 complete
 
-Progress: [█████████░] 86%
+Progress: [██████████] 100%
 
 ## Performance Metrics
 
 **Velocity:**
-- Total plans completed: 36
+- Total plans completed: 44
 - Average duration: -
 - Total execution time: -
 
@@ -52,6 +51,7 @@ Progress: [█████████░] 86%
 | 02 | 12 | - | - |
 | 2.1 | 3 | - | - |
 | 03 | 5 | - | - |
+| 04 | 8 | - | - |
 
 **Recent Trend:**
 - Last 5 plans: -
@@ -87,6 +87,14 @@ Progress: [█████████░] 86%
 | Phase 03 P03 | 26 min | 3 tasks | 8 files |
 | Phase 03 P04 | 22 min | 2 tasks | 7 files |
 | Phase 03 P05 | 55 min | 3 tasks | 6 files |
+| Phase 04 P01 | 21 min | 3 tasks | 31 files |
+| Phase 04 P03 | 9 min | 2 tasks | 5 files |
+| Phase 04 P02 | 45 min | 2 tasks | 9 files |
+| Phase 04 P04-04 | 45 min | 2 tasks | 12 files |
+| Phase 04 P05 | 25 min | 3 tasks | 8 files |
+| Phase 04 P06 | 45 min | 2 tasks | 30 files |
+| Phase 04 P08 | ~1h 30m (2 сессии) | 3 tasks | 42 files |
+| Phase 04 P07 | 9 min | 2 tasks | 6 files |
 
 ## Accumulated Context
 
@@ -160,6 +168,34 @@ Recent decisions affecting current work:
 - [Phase 03]: [03-05] Моушн-язык фазы собран: travel-гало (лента/строка «Примеров»/якорное кольцо шага — единый паттерн «цель из структуры + CSS 250 мс»), волна backprop с delay-каскадом (--flow-i × 60 мс), fade+rise значений; print/reduced-motion гейты финализированы, DESIGN §8 + D-50. Ревью владельца — 4 живые итерации: зум (transition на svg-канвасе, кнопки 34×40), «Примеры» (гало строки), обводка (якорное кольцо переезжает, узловые stroke — как было); итог approved. Гало-переезд = универсальный паттерн подсветки-приезда. — Каждая итерация закрыта живой браузерной верификацией интерполяции + полными гейтами (20 e2e ×2 бит-идентичен)
 
 - [Phase 03 → закрыта, 2026-11-19]: полный verify-цикл — UAT 22/22 (16 automated-coverage + 6 owner-confirmed: cold-start, авто-покрытие 03-01/03/04, стилистика D-49, градус D-48), SECURITY.md создан (threats_open 0, ASVS L1, 15 угроз закрыты), UI-REVIEW 21/24 (3 приоритетных фикса — tooltip-токены, print .graph-canvas, мёртвый .samples-*), code review 0 critical / 2 warning / 3 info (disposition 5/5 open — advisory), regression gate 144/144, VERIFICATION passed (8/8 must-haves, fingerprint 42 файла, 1 owner-override запрета 03-04 снят самим владельцем); transition — ROADMAP/STATE → фаза 4, NFR-01..03 добавлены в Traceability
+- [Phase 04]: [04-01] Трейсер фазы исполнен: движок расширен аддитивно mse/identity (D-51 — общий walk-kind 'loss-grad', identity — явная оп, порядок accumulate p→t сохранён; эталоны neuron/xor бит-идентичны без правок констант); урок 1 «Прямая: y=2x+10» (1-1-1, 8 оп, lr 0.02) исполняется по пути /lesson-1-line
+- [Phase 04]: [04-01] Роутинг: URL-контракт = наш url.ts (LESSON_SLUGS только со спеками в реестре, parsePath — литеральное сравнение без нормализации, кламп без 404, round-trip инвариант); wouter@3.13.0 — ТОЛЬКО библиотека локации (<Router> на корне, init-канонизация наша синхронная до рендера); смена урока = честный сброс swapLesson (новый TrainingRun + re-emit держателя, reset() не используется — D-26/D-59)
+- [Phase 04]: [04-01] Эталон-мостик NFR-02 на «2x+10» процессом 02-09 (порядок в истории коммитов: gradcheck 439e671 ДО констант 8ff724a): self-capture ETALON_LESSON1_SAMPLE_1 = эмпирике ресёрча точно (z=−4, ŷ=1, L=1, ∂L/∂w=+8, ∂L/∂b=−2); e2e 21/21 (5/6 на путь-семантике + урок 1 по ссылке), двойной прогон бит-идентичен; NFR-01: 0.584 мкс/оп
+- [Phase 04]: [04-03] Кит+2 radix-примитива (approve-exact-list): dropdown-menu@2.2.1 + tabs@1.2.1 точными пинами; CLI 4.23.0 снова протащил cn+монопакет radix-ui — отказано и снято, импорты по D-44 (локальный cn, именные пакеты, Lucide→Material Symbols check/radio_button_checked/chevron_right); паддинги пунктов 8×16, TabsList min-h-10; e2e 21/21 не задет, +1.15 KB gz (CSS-утилиты; JS tree-shaken до потребителей)
+- [Phase 04]: 04-02: живая сходимость спирали глубже эмпирики (e60 0.093/98% → e100 0.0008/100% против 0.08/98% ресёрча; e1/e10/e60 совпали до 3-го знака) — гейт НЕ ослаблен, пороги окна 50–150/loss≤0.19/acc≥95% выполнены с запасом, константы не правились
+- [Phase 04]: 04-02: RED-гейты до спека через реестр-резолв с клампом (T-04-07) — компилирующийся тест падает на утверждении id, RED_EVIDENCE_OK; GREEN заменил резолв прямым импортом SPIRAL_SCENARIO
+- [Phase 04]: 04-02: tanh1/tanh2 — символы звеньев a1/a2 формулы-строки спирали (SubscriptText): повторные активации различимы кликом, символ → ровно одно звено
+- [Phase 04]: [04-04] Переключатель уроков LessonMenu (D-57/D-58/D-59): единый кодовый путь URL→swapLesson — меню = navigate(toPath)+swapLesson, popstate = useLocation→parsePath→swapLesson при рассинхроне id (guard против двойного swap); клавиатурный приоритет — guard [role=menu]/[role=tablist] в keydown-слушателе шага; shapeLabel в данных спеков («1-1-1»/«2-2-1»/«2-3-3-1» — не выводятся из однослойных net); e2e 25/25 ×2 бит-идентичны
+- [Phase 04]: 04-05: режимы «Примеров» (D-60/D-61/D-63) на kit Tabs — дефолт «Таблица» у всех, у спирали вкладки «Формула» нет (мета-строка генерации постоянна); смена урока возвращает дефолт без эффекта (state {lessonId, mode} — режим выводится из дефолта в рендере, reload-семантика D-59)
+- [Phase 04]: 04-05: scatter — чистая раскладка scatterLayout (без DOM) → SVG ScatterView; семантика осей per-урок (1 вход — ось Y = цель y «формула видна глазами», 2 входа — ось Y = x₂; ось Y вверх); единый scatterMap для раскладки и тиков; линия модели/граница/лосс-поверхность не рисуются; клик по точке пример не выбирает (D-62)
+- [Phase 04]: 04-05: вердикт correct per-loss в TrainingRun (mse |ŷ−y| ≤ 0.5 по апруву 04-01 «ж», bce без изменений) — один предикат на таблицу/тултипы/точность эпохи; scatter-гало и приезд панелей (fade+rise по UI-SPEC) — в print-гейте, reduced-motion гасит глобально (универсальный *-селектор гейта — посылка плана про «список классов 893-905» устарела с 03-05)
+- [Phase 04]: 04-05: close-out после обрыва сессии исполнителя по квоте (usage limit 5h) — 4 коммита были на месте, все гейты независимо перепрогнаны оркестратором (211 юнит / e2e 29 ×2, hash 3b53c9c779206991 совпал с телом коммита), SUMMARY составлен оркестратором по коммитам и коду (Decisions/Deviations восстановлены — верификатору сверять с кодом); кандидат в UI-REVIEW — картинка спирали (решение «г») и мобильный тир режимов
+- [Phase 04]: [04-06] D-54 исполнен одним атомарным коммитом: git rm neuron/xor, реестр/url/types — ровно 3 урока, DEFAULT_LESSON = lesson-1-line (корень → /lesson-1-line до первого рендера, DOCS-04); кламп бывших путей /neuron, /xor и легаси-хэша → урок 1 без 404 (T-04-17); ETALON_LESSON1_SAMPLE_1 — единственный эталон, тело без изменений; e2e 36 на трёх уроках ×2 бит-идентичен (hash 045989099a6098dc), 234 юнита
+- [Phase 04]: [04-06] Порядок «захват → удаление» на смене носителя: precondition-гейт (эталон/gradcheck/инварианты урока 1 зелёные до удаления, история коммитов 439e671 → 8ff724a) → юниты перепараметризованы на 3 урока отдельным коммитом (инвариант «drill-down = движок» — спираль op-в-op + третий слой; TrainingRun — урок 2; история — спираль) → атомарное удаление. Буквальный гейт GATES-UNTOUCHED несовместим с D54-REMOVED: отредактирован только src/tensor/expanders.test.ts, движок и freeze не тронуты — WINDOWS deviation ждёт waive владельца
+- [Phase 04]: [04-06] Карточки «Результат»/«Примеры» адаптивны под MSE-уроки и 1 вход — закрыты интерим-стабы трейсера WINDOWS 4/5 (план требовал ŷ/L-пинов урока 1 и колонок урока 2, а 04-04/04-05 стабы не закрыли): индексы ŷ/L из формы walk (3K−1/3K), вердикт — единый verdict.ts isCorrect, колонки датасета — datasetColumns (L1 x|y|ŷ|✓, L2 x₁|x₂|z|ŷ|✓ через datasetMeta.target)
+- [Phase 04]: [04-06] Спираль не переносима между JS-движками на длинном горизонте: Node/vitest и Chromium совпадают до ≥28-й эпохи и расходятся к 60-й (e100: 100% vs 96% — реализации трансцендентных функций сборок V8); внутри одного движка детерминизм полный. e2e 33 утверждает свойство гейта 04-02 (точность ≥95% в окне 50–100), а не эпохи vitest — решение владельца (deferred-items.md фазы, №7)
+- [Phase 04]: [04-06] Найдено вне плана, не исправлялось (deferred-items.md фазы; WINDOWS fixme ×2, deviation ×1): смена урока через МЕНЮ оставляет граф/звенья старого урока и роняет приложение на 9-м шаге (модульные таблицы по activeScenario() на импорте — с 04-04; прямые ссылки работают); query-string не снимается канонизацией на валидном пути; prose-комментарии с именами удалённых носителей — док-слой для 04-07; WINDOWS #6 (hint.ts) остаётся открытым
+
+- [Phase 04]: [04-08] Gap исполнен (WINDOWS #6/#7/#8 fixed): производные урока — НЕ модульные константы реестра, а React-контекст ScenarioProvider (useMemo по спеку прогона, монтирование с key=spec.id, шапка с LessonMenu вне ключа) — смена урока/уход со страницы = стандартный реактовский дестрой таблиц и локального состояния (зум, коллапс рамок); механизм — решение владельца 2026-11-24, WeakMap-мемо отклонено
+- [Phase 04]: [04-08] Принцип 02-05 «UI не знает активный сценарий» доведён до машинного правила: 0 вызовов activeScenario() в src/ui (было 25 в 16 файлах) и в src/run/history (SERIES удалена — серий на инстансе TrainingRun); гейт src/ui/scenario/scenarioSource.test.ts S1/S2 со самотестом сканера; buildScenarioTables(spec) — чистая сборка производных (inventory→frames→chain→геометрия); symbols.ts удалён (оба экспорта — модульные таблицы)
+- [Phase 04]: [04-08] canonicalRedirect(pathname, search, hash) — чистая функция url.ts: query/hash снимаются replaceState до первого рендера, вход URL (в т.ч. open-redirect) в адрес не отражается (T-04-16); e2e 40 доказывает канонизацию без перезагрузки (framenavigated + navigation-entries=1); shapeLabel ?? netShapeOf — метки «1-1-1»/«2-2-1»/«2-3-3-1» в заголовке и aria-label графа
+- [Phase 04]: [04-08] Тултипы дефолтного урока полные (WINDOWS #6): hint.ts знает identity/mse/mse-grad/identity-grad/affine-grad — формулы только из чисел записи шага (AGENTS №5), e2e-литералы пинятся к ETALON_LESSON1_SAMPLE_1; остаток — градиенты активаций спирали без снапшота выхода в записи activate-grad (WINDOWS #10, решение владельца)
+- [Phase 04]: [04-08] e2e-краш-детектор: trackPageErrors (page.on('pageerror') + ассерт пустоты) обязателен в проверках смены состояния — краш размонтирует корень React, без слушателя тест падает таймаутом без причины; RED-доказательство — новые проверки падают на коммите до фикса (283dbfc): краш STEP_GROUPS[stepIdx]! воспроизведён; клавиатурный выбор урока детерминирован (radix сам фокусирует первый пункт)
+- [Phase 04]: [04-08] Находки вне плана (deferred-items №9–12, WINDOWS #10/#11): тултипы градиентов активаций спирали (stub — решение владельца а/б), isLegacyHash без производственных вызовов (сохранён маркером 04-06), два формата чисел в тултипе (formatKey vs fmt экспандера), lint-warning only-export-components в ScenarioProvider (18→19 предупреждений, ошибок 0) — кандидаты в verify-work/UI-REVIEW
+
+- [Phase 04]: [04-07] Docs-sync исполнен: DECISIONS.md раздел «Фаза 4» — 13 записей D-51..D-63 с константами апрува 04-01 (слаги/имена уроков, спираль turns 0.75/noise 0.1/radius 5/25+25 сид 42 lr 0.3, lr 0.02/0.03, identity 8-оп walk 3K+2+2K+1, MSE-вердикт |ŷ−y|≤0.5) и «Отброшено» с альтернативами ресёрча; AGENTS.md «URL несёт только урок (слаг пути /lesson-N-slug)» — супрессия D-55 исполнена; ROADMAP критерий 1 + REQUIREMENTS DOCS-03 (шапка v1.3.1, AC happy path) по D-58; PROJECT Active синхронизирован, глоссарий +6 терминов (lesson/slug/wouter/scatter/SamplesMode/mulberry32); UI-SPEC Inventory «— 7 компонентов —» (факт 2026-11-25)
+- [Phase 04 → исполнение фазы завершено, 2026-11-25]: 8/8 планов (7 + gap 04-08); финальные гейты — 273 юнита / lint 0 ошибок / build / e2e 41 ×2 бит-идентичны (3cd45baf413a3eb6); следующая команда — /gsd-verify-work 04
+- [Phase 04 → закрыта, 2026-11-25]: полный verify-цикл — шлюз api-coverage снят декларацией (браузерный History API ≠ внешний сервис, reason ≤ 200 символов); UAT 52/52 (46 automated-coverage + 6 owner-confirmed: интерим урока 1, читаемость графа спирали, визуал меню/режимов/экранов, кламп легаси-закладок); SECURITY.md создан (threats_open 0, ASVS L1, 23 угрозы + 8×supply-chain закрыты); UI-REVIEW 18/24 (3 приоритетных фикса: formatKey сырых 17-значных входов спирали, копия мета-строки генерации, dark:-варианты в ките); code review 0 critical / 2 warning / 5 info (ledger 7/7 open — advisory: WR-01 повторный выбор текущего урока сбрасывает прогон, WR-02 пустая история звена b); regression gate 273/273 (11 prior-phase тест-файлов); VERIFICATION passed (13/13 must-haves, верификатор прогнал тесты сам: 273 юнита + 41 e2e на ad06f47); transition — ROADMAP/STATE completed, DOCS-01..05 → Validated в PROJECT.md; **milestone v1.3 — 7/7 фаз, 44/44 планов**
 
 ### Pending Todos
 
@@ -167,7 +203,7 @@ Recent decisions affecting current work:
 
 ### Blockers/Concerns
 
-None. Фаза 03 закрыта (2026-11-19: UAT 22/22, VERIFICATION passed 8/8, SECURITY threats_open 0, регрессий нет); advisory-находки 03-REVIEW (WR-01 halo-переизмерение при лекционном режиме, WR-02 landmark-семантика, IN-01..03) — кандидаты в фазу 4/backlog, не блокируют. Следующий шаг — обсуждение/планирование фазы 4.
+Финальные гейты фазы зелёные (2026-11-25: 273 юнита / lint 0 / build / e2e 41 ×2 бит-идентичны). Блокеров для verify-work нет. Открытые находки — кандидаты в UI-REVIEW/UAT/verify-work (не блокируют): (1) WINDOWS #10 — тултипы градиентов активаций спирали без формулы (stub; решение владельца: снапшот выхода в записи activate-grad или живой тензор); (2) WINDOWS #11 — lint-warning react(only-export-components) в ScenarioProvider (принять в baseline или вынести useScenario.ts); (3) deferred №3 — остаток prose-комментариев с именами удалённых носителей (src/run/types.ts:49, bindings.ts:4, lesson1/2.ts, spiral.ts, App.tsx:198) — док-слой, не закрыт 04-07 (остаток передан ниже); (4) deferred №7 — переносимость чисел спирали между JS-движками (решение владельца); (5) deferred №10 — isLegacyHash без производственных вызовов (пин маркером 04-06); (6) deferred №11 — два формата чисел в тултипе; (7) deferred №5 — сырые входы датасета спирали без formatKey. Advisory-находки 03-REVIEW — по-прежнему кандидаты в backlog. `.gitignore` — несвежая правка пользователя (.vercel, .env*) вне планов, не трогать исполнителем.
 
 ### Roadmap Evolution
 
@@ -189,6 +225,6 @@ None. Фаза 03 закрыта (2026-11-19: UAT 22/22, VERIFICATION passed 8/8
 
 ## Session Continuity
 
-Last session: 2026-11-19T18:25:00.000Z
-Stopped at: Phase 03 complete, ready to plan Phase 4
+Last session: 2026-11-25T12:45:00.000Z
+Stopped at: Phase 04 complete — milestone v1.3 закрыт (7/7 фаз, 44/44 планов); готов к /gsd-complete-milestone v1.3
 Resume file: None

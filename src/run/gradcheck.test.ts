@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { NEURON_SCENARIO } from './scenario'
+import { LESSON1_SCENARIO, LESSON2_SCENARIO, SPIRAL_SCENARIO, type ScenarioModel } from './scenario'
 import { flatWeights } from './stepRecords'
 import { buildModel, SampleCursor, type ModelSpec } from '../tensor'
 
@@ -7,63 +7,111 @@ import { buildModel, SampleCursor, type ModelSpec } from '../tensor'
  * Central-difference gradcheck (NFR-02, методология torch.autograd.gradcheck):
  * численная производная ∂L/∂θ = (L(θ+h) − L(θ−h)) / 2h НЕ использует
  * аналитические формулы движка — независимая проверка знаков и формул
- * градиентов сценария «один нейрон» (сэмпл 1, стартовые веса). Исполняется
- * ДО фиксации эталон-констант: двухступенчатая честность против
- * самозамкнутого эталона (снял с движка → сверил движком).
+ * градиентов. Исполняется ДО фиксации эталон-констант: двухступенчатая
+ * честность против самозамкнутого эталона (снял с движка → сверил движком).
+ *
+ * Параметризована спеком (walk 3K+2+2K+1, loss-опа LOSS_OP = 3·net.length):
+ * урок 1 «2x+10» и урок 2 «10x+y» (identity+MSE, D-51) — первый слой; спираль
+ * (tanh×2 + sigmoid+BCE, D-52) — отдельным блоком с пертурбацией каждого веса
+ * w1..b3 (многослойность). Все три урока библиотеки (D-54).
  */
 
 const H = 1e-6
 const TOL = 1e-4
 
-/** Индекс bce-опы в walked-порядке (3 forward-опы на слой). */
-const LOSS_OP = 3 * NEURON_SCENARIO.net.length
-/** Индекс последней градиентной опы (affine-grad слоя 0) — после неё
- *  аналитические ∂L/∂θ параметров готовы. */
-const GRADS_DONE_OP = NEURON_SCENARIO.ops.length - 2
-
-/** Спец с персёрбированным плоским весом (раскладка flatWeights: W1, b1). */
-function specWithFlatWeight(flatIndex: number, value: number): ModelSpec {
-  const flat = flatWeights(buildModel(NEURON_SCENARIO))
+/** Спец с персёрбированным плоским параметром (раскладка flatWeights: W1, b1, W2, b2…). */
+function specWithFlatWeight(spec: ScenarioModel, flatIndex: number, value: number): ModelSpec {
+  const flat = flatWeights(buildModel(spec))
   flat[flatIndex] = value
-  const units = NEURON_SCENARIO.net[0]!.units
-  const inputs = NEURON_SCENARIO.net[0]!.inputs
-  const w1: number[][] = []
-  for (let j = 0; j < units; j++) w1.push(flat.slice(j * inputs, (j + 1) * inputs))
-  return {
-    net: NEURON_SCENARIO.net,
-    loss: NEURON_SCENARIO.loss,
-    startWeights: { w1, b1: flat.slice(units * inputs) },
+  const startWeights: Record<string, number[][] | number[]> = {}
+  let at = 0
+  for (let k = 0; k < spec.net.length; k++) {
+    const units = spec.net[k]!.units
+    const inputs = spec.net[k]!.inputs
+    const w: number[][] = []
+    for (let j = 0; j < units; j++) w.push(flat.slice(at + j * inputs, at + (j + 1) * inputs))
+    at += units * inputs
+    startWeights[`w${String(k + 1)}`] = w
+    startWeights[`b${String(k + 1)}`] = flat.slice(at, at + units)
+    at += units
   }
+  return { net: spec.net, loss: spec.loss, startWeights }
 }
 
-/** Лосс сэмпла 1 на пересобранном графе (прогон до bce-опы включительно). */
-function lossOf(spec: ModelSpec): number {
-  const model = buildModel(spec)
-  const sample = NEURON_SCENARIO.samples[0]!
-  const cursor = new SampleCursor(model, sample.x, sample.y, NEURON_SCENARIO.lr)
-  for (let op = 0; op <= LOSS_OP; op++) cursor.advance()
+/** Лосс сэмпла 1 на пересобранном графе (прогон до лосс-опы включительно). */
+function lossOf(spec: ScenarioModel, perturbed: ModelSpec): number {
+  const model = buildModel(perturbed)
+  const sample = spec.samples[0]!
+  const cursor = new SampleCursor(model, sample.x, sample.y, spec.lr)
+  for (let op = 0; op <= 3 * spec.net.length; op++) cursor.advance()
   return cursor.tensors.L!.data[0]!
 }
 
 /** Численная ∂L/∂θ central difference (без аналитических формул движка). */
-function numGrad(flatIndex: number, orig: number): number {
-  return (lossOf(specWithFlatWeight(flatIndex, orig + H)) - lossOf(specWithFlatWeight(flatIndex, orig - H))) / (2 * H)
+function numGrad(spec: ScenarioModel, flatIndex: number, orig: number): number {
+  return (lossOf(spec, specWithFlatWeight(spec, flatIndex, orig + H)) - lossOf(spec, specWithFlatWeight(spec, flatIndex, orig - H))) / (2 * H)
 }
 
-describe('gradcheck: численная vs аналитическая производная (один нейрон, сэмпл 1)', () => {
-  it('∂L/∂W[0], ∂L/∂W[1], ∂L/∂b: |аналитическая − численная| ≤ 1e-4·max(1, |численная|)', () => {
-    const model = buildModel(NEURON_SCENARIO)
-    const sample = NEURON_SCENARIO.samples[0]!
-    const cursor = new SampleCursor(model, sample.x, sample.y, NEURON_SCENARIO.lr)
-    for (let op = 0; op <= GRADS_DONE_OP; op++) cursor.advance()
-    expect(model.weights[0]!.grad, '∂L/∂W вычислены').not.toBeNull()
-    expect(model.biases[0]!.grad, '∂L/∂b вычислены').not.toBeNull()
-    const analytic = [...Array.from(model.weights[0]!.grad!), ...Array.from(model.biases[0]!.grad!)]
-    const orig = flatWeights(model)
+/** Аналитические градиенты всех параметров после полного backward сэмпла 1. */
+function analyticGrads(spec: ScenarioModel): { analytic: number[]; orig: number[] } {
+  const model = buildModel(spec)
+  const sample = spec.samples[0]!
+  const cursor = new SampleCursor(model, sample.x, sample.y, spec.lr)
+  const gradsDoneOp = spec.ops.length - 2
+  for (let op = 0; op <= gradsDoneOp; op++) cursor.advance()
+  const analytic: number[] = []
+  for (let k = 0; k < model.weights.length; k++) {
+    expect(model.weights[k]!.grad, `∂L/∂W${String(k + 1)} вычислены`).not.toBeNull()
+    expect(model.biases[k]!.grad, `∂L/∂b${String(k + 1)} вычислены`).not.toBeNull()
+    analytic.push(...Array.from(model.weights[k]!.grad!), ...Array.from(model.biases[k]!.grad!))
+  }
+  return { analytic, orig: flatWeights(model) }
+}
+
+const CASES: readonly { spec: ScenarioModel; label: string; params: number }[] = [
+  { spec: LESSON1_SCENARIO, label: 'урок 1 «2x+10» (mse + identity), сэмпл 1', params: 2 },
+  { spec: LESSON2_SCENARIO, label: 'урок 2 «10x+y» (mse + identity, 2 входа), сэмпл 1', params: 3 },
+]
+
+for (const { spec, label, params } of CASES) {
+  describe(`gradcheck: численная vs аналитическая производная (${label})`, () => {
+    it('∂L/∂W[..], ∂L/∂b: |аналитическая − численная| ≤ 1e-4·max(1, |численная|)', () => {
+      const { analytic, orig } = analyticGrads(spec)
+      expect(analytic).toHaveLength(orig.length)
+      expect(orig.length, `${label}: веса + биас`).toBe(params)
+      for (let i = 0; i < orig.length; i++) {
+        const numeric = numGrad(spec, i, orig[i]!)
+        expect(
+          Math.abs(analytic[i]! - numeric),
+          `параметр #${String(i)}: |${String(analytic[i])} − ${String(numeric)}| ≤ ${String(TOL * Math.max(1, Math.abs(numeric)))}`,
+        ).toBeLessThanOrEqual(TOL * Math.max(1, Math.abs(numeric)))
+      }
+    })
+
+    it('знаки согласованы: численная и аналитическая производные одного знака (ненулевые)', () => {
+      const { analytic, orig } = analyticGrads(spec)
+      for (let i = 0; i < orig.length; i++) {
+        const numeric = numGrad(spec, i, orig[i]!)
+        expect(numeric, `параметр #${String(i)}: численная производная ненулевая`).not.toBe(0)
+        expect(Math.sign(analytic[i]!), `параметр #${String(i)}: знаки совпадают`).toBe(Math.sign(numeric))
+      }
+    })
+  })
+}
+
+/**
+ * Спек урока 3 — GREEN-форма: прямой импорт SPIRAL_SCENARIO (RED-форма
+ * 9804a3a резолвила спек через реестр и краснела на утверждении id до
+ * появления спека).
+ */
+describe('gradcheck: спираль — bce-путь, многослойность (пертурбация каждого веса w1..b3, D-52)', () => {
+  it('∂L/∂θ всех 25 параметров (W1×6, b1×3, W2×9, b2×3, W3×3, b3): |аналитическая − численная| ≤ 1e-4·max(1, |численная|)', () => {
+    const spec = SPIRAL_SCENARIO
+    const { analytic, orig } = analyticGrads(spec)
+    expect(orig.length, '6+3+9+3+3+1 = 25 плоских параметров').toBe(25)
     expect(analytic).toHaveLength(orig.length)
-    expect(orig.length, 'нейрон: 2 веса + биас').toBe(3)
     for (let i = 0; i < orig.length; i++) {
-      const numeric = numGrad(i, orig[i]!)
+      const numeric = numGrad(spec, i, orig[i]!)
       expect(
         Math.abs(analytic[i]! - numeric),
         `параметр #${String(i)}: |${String(analytic[i])} − ${String(numeric)}| ≤ ${String(TOL * Math.max(1, Math.abs(numeric)))}`,
@@ -71,15 +119,11 @@ describe('gradcheck: численная vs аналитическая произ
     }
   })
 
-  it('знаки согласованы: численная и аналитическая производные одного знака (ненулевые)', () => {
-    const model = buildModel(NEURON_SCENARIO)
-    const sample = NEURON_SCENARIO.samples[0]!
-    const cursor = new SampleCursor(model, sample.x, sample.y, NEURON_SCENARIO.lr)
-    for (let op = 0; op <= GRADS_DONE_OP; op++) cursor.advance()
-    const analytic = [...Array.from(model.weights[0]!.grad!), ...Array.from(model.biases[0]!.grad!)]
-    const orig = flatWeights(model)
+  it('знаки согласованы на всех слоях: численная и аналитическая производные одного знака (ненулевые)', () => {
+    const spec = SPIRAL_SCENARIO
+    const { analytic, orig } = analyticGrads(spec)
     for (let i = 0; i < orig.length; i++) {
-      const numeric = numGrad(i, orig[i]!)
+      const numeric = numGrad(spec, i, orig[i]!)
       expect(numeric, `параметр #${String(i)}: численная производная ненулевая`).not.toBe(0)
       expect(Math.sign(analytic[i]!), `параметр #${String(i)}: знаки совпадают`).toBe(Math.sign(numeric))
     }

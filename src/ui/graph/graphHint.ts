@@ -1,21 +1,23 @@
 /**
  * Живые числа узлов графа (2.1-02, фикс 2): значение/градиент по биндингам
  * спека (D-30) + tier-1 HintData для NumberHint на узлах-звеньях — портал
- * Floating UI рендерит тултип ПОВЕРХ SVG графа. Чистый модуль без React
+ * рендерит тултип ПОВЕРХ SVG графа. Чистый модуль без React
  * (fast-refresh-safe); биндинги — те же, что питают станции рендера
- * (инвариант «граф = drill-down = движок»).
+ * (инвариант «граф = drill-down = движок»). Lookup render-узлов — ЯВНЫЙ
+ * аргумент (ScenarioTables.renderNodeById таблиц урока, 04-08): модульной
+ * таблицы урока открытия больше нет — смена урока меняет и биндинги.
  */
 
 import { run } from '../../run/run'
-import { activeScenario, type NodeBinding, type RenderNode } from '../../run/scenario'
+import type { NodeBinding, RenderNode } from '../../run/scenario'
 import type { SampleCursor, Tensor } from '../../tensor'
 import type { HintData } from '../numbers/hint'
 
-/** Спека-узлы по id графа (биндинги живых чисел и клика — данные рендера). */
-const renderNodeById = new Map<string, RenderNode>(activeScenario().render.nodes.map((n) => [n.id, n]))
+/** Render-узлы одного урока по id графа (биндинги живых чисел и клика). */
+export type RenderNodeLookup = ReadonlyMap<string, RenderNode>
 
-export function renderNodeOf(id: string): RenderNode | undefined {
-  return renderNodeById.get(id)
+export function renderNodeOf(nodes: RenderNodeLookup, id: string): RenderNode | undefined {
+  return nodes.get(id)
 }
 
 /** Тензор слота сэмпла по биндингу (zPre/zPost/h по слою; L — скаляр лосса). */
@@ -77,14 +79,14 @@ export function bindingGrad(b: NodeBinding): number | undefined {
 }
 
 /** Живое значение звена (число доступно, когда операция исполнена). */
-export function nodeValue(id: string): number | undefined {
-  const rn = renderNodeById.get(id)
+export function nodeValue(nodes: RenderNodeLookup, id: string): number | undefined {
+  const rn = nodes.get(id)
   return rn?.value === undefined ? undefined : bindingValue(rn.value)
 }
 
 /** Градиент звена (∂L/∂·) — после соответствующей backward-опы; иначе undefined. */
-export function nodeGrad(id: string): number | undefined {
-  const rn = renderNodeById.get(id)
+export function nodeGrad(nodes: RenderNodeLookup, id: string): number | undefined {
+  const rn = nodes.get(id)
   return rn?.grad === undefined ? undefined : bindingGrad(rn.grad)
 }
 
@@ -93,11 +95,11 @@ export function nodeGrad(id: string): number | undefined {
  * градиент при наличии. null — данных нет (н/д) или узел не звено-число
  * (операции выбирают звено цепи, тултип им не нужен).
  */
-export function nodeHint(id: string): HintData | null {
-  const rn = renderNodeById.get(id)
+export function nodeHint(nodes: RenderNodeLookup, id: string): HintData | null {
+  const rn = nodes.get(id)
   if (rn === undefined || rn.kind !== 'value') return null
-  const value = nodeValue(id)
+  const value = nodeValue(nodes, id)
   if (value === undefined) return null
-  const gradient = nodeGrad(id)
+  const gradient = nodeGrad(nodes, id)
   return { sym: rn.label, value, formula: null, gradient: gradient === undefined ? null : gradient, note: null }
 }

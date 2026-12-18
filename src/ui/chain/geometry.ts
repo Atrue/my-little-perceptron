@@ -1,14 +1,16 @@
 /**
  * Геометрия подсветки звена на графе вычислений (перенос из chainLinks.ts
- * телом, D-34): звено = группа узлов графа (inventory.SEGMENT_GROUPS) —
+ * телом, D-34): звено = группа узлов графа (inventory.segmentGroups) —
  * клик по символу формулы подсвечивает группу (узлы-значения/операции +
  * рёбра между ними); точечная подсветка — подмножество symbolNodes спека.
+ * Контекст — таблицы ОДНОГО урока (chainGeometryOf: инвентарь + звенья того
+ * же спека), 04-08: модульного контекста урока открытия больше нет — вызов
+ * geometryOf обязан получить контекст явно.
  */
 
 import type { SegmentId } from '../../run/types'
-import { GRAPH_EDGES, SEGMENT_GROUPS } from '../graph/inventory'
-import { chainOf } from './links'
-import { symbolToSegment } from './symbols'
+import type { GraphInventory } from '../graph/inventory'
+import type { ScenarioChain } from './links'
 
 /**
  * Геометрия звена на графе вычислений: узлы и рёбра группы (plates/biases —
@@ -27,10 +29,7 @@ function toGeometry(nodes: Iterable<string>, edges: Iterable<string>): SegmentGe
   return { nodes: new Set(nodes), edges: new Set(edges), plates: new Set<string>(), biases: new Set<string>() }
 }
 
-/** Точечные подмножества символа внутри его звена (symbolNodes спека). */
-const SYMBOL_NODES: Readonly<Record<string, readonly string[]>> = chainOf().symbolNodes
-
-/** Контекст геометрии: рёбра/группы графа + символы одного сценария. */
+/** Контекст геометрии: рёбра/группы графа + символы одного урока. */
 export interface GeometryContext {
   edges: readonly { id: string; from: string; to: string }[]
   segmentGroups: Readonly<Record<SegmentId, { nodes: ReadonlySet<string> }>>
@@ -38,16 +37,18 @@ export interface GeometryContext {
   symbolNodes: Readonly<Record<string, readonly string[]>>
 }
 
-/** Контекст активного сценария (по умолчанию в geometryOf). */
-const ACTIVE_CONTEXT: GeometryContext = {
-  edges: GRAPH_EDGES,
-  segmentGroups: SEGMENT_GROUPS,
-  symbolToSegment,
-  symbolNodes: SYMBOL_NODES,
+/** Контекст геометрии урока: инвентарь графа + звенья того же спека. */
+export function chainGeometryOf(inventory: GraphInventory, chain: ScenarioChain): GeometryContext {
+  return {
+    edges: inventory.edges,
+    segmentGroups: inventory.segmentGroups,
+    symbolToSegment: chain.symbolToSegment,
+    symbolNodes: chain.symbolNodes,
+  }
 }
 
 /** Геометрия подсветки: точечная для символа его звена, целиком для звена. */
-export function geometryOf(segment: SegmentId, symbol?: string, ctx: GeometryContext = ACTIVE_CONTEXT): SegmentGeometry {
+export function geometryOf(segment: SegmentId, symbol: string | undefined, ctx: GeometryContext): SegmentGeometry {
   const groupEntry = ctx.segmentGroups[segment]
   if (groupEntry === undefined) return toGeometry([], [])
   const inner = ctx.edges.filter((e) => groupEntry.nodes.has(e.from) && groupEntry.nodes.has(e.to)).map((e) => e.id)

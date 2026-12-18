@@ -1,7 +1,7 @@
 import { useRunSlice } from '../../run/useRunSlice'
 import { buildLossChartData, sessionGeometryOf } from '../../run/history'
-import { activeScenario } from '../../run/scenario'
 import { formatKey } from '../../format'
+import { useScenario } from '../scenario/ScenarioProvider'
 
 /**
  * График лосса (UX-05): SVG polyline по лосс-точкам текущей эпохи (ось —
@@ -10,7 +10,8 @@ import { formatKey } from '../../format'
  * Hand-rolled SVG по образцу ArchitectureDiagram, без новых зависимостей;
  * цвета — только ссылки на существующие токены; подписи чисел — formatKey.
  * Подписка селекторами истории (стабильные ссылки, R4): перерисовка только
- * при изменении своих данных.
+ * при изменении своих данных. Спек — из контекста таблиц урока (04-08):
+ * сэмплов в эпохе и серии считаются по спеку прогона, чья история рисуется.
  */
 
 const VIEW_W = 600
@@ -28,15 +29,16 @@ export function LossChart() {
   const history = useRunSlice((r) => r.sampleHistory)
   const runId = useRunSlice((r) => r.runId)
   const epoch = useRunSlice((r) => r.epoch)
-  const geometry = sessionGeometryOf(history, summaries.length, { runId, epoch })
-  const chart = buildLossChartData(lossPoints, summaries, geometry)
+  const { spec } = useScenario()
+  const geometry = sessionGeometryOf(history, summaries.length, spec, { runId, epoch })
+  const chart = buildLossChartData(lossPoints, summaries, geometry, spec)
   const hasData = chart.line.length > 0 || chart.dots.length > 0
 
   // шкала Y: одна точка/нулевой размах → паддинг, чтобы линия не клеилась к краю
   const yLo = chart.yMin
   const yHi = chart.yMax === yLo ? yLo + 1 : chart.yMax
   const maxX = Math.max(
-    activeScenario().samples.length,
+    spec.samples.length,
     ...chart.dots.map((p) => p.x),
     ...chart.line.map((p) => p.x),
     // место под разделитель и первый сэмпл нового прогона

@@ -9,17 +9,17 @@
  * (ранг-колонки × строки, фиксированный pitch — рамки канвы вычислимы
  * из структуры).
  *
- * 02-05: инвентарь параметризован спеком — XOR 2-3-1 (регрессия
- * движка) и «один нейрон» 2-1 (D-31 — носитель MVP R1). Гейты:
+ * 02-05: инвентарь параметризован спеком; план 04-06 (D-54 — библиотека ровно
+ * трёх уроков): спираль 2-(3-3)-1 (многослойный граф — 62 звена, 18 шагов) и
+ * урок 1 «Прямая» 1-1-1 (8 звеньев, 8 шагов). Гейты (все три урока):
  * детерминизм, связность (каждое звено имеет ≥1 ребро), инвентарь,
- * группы звеньев цепи и шагов ленты (8 у нейрона, 13 у XOR),
- * отсутствие dangling-ссылок в группах (D-32).
+ * группы звеньев цепи и шагов ленты, отсутствие dangling-ссылок (D-32).
  */
 
 import { describe, expect, it } from 'vitest'
 import { buildGraph, graphBounds, type GraphNode } from './geometry'
 import { buildInventory } from './inventory'
-import { NEURON_SCENARIO, XOR_SCENARIO, type ScenarioModel } from '../../run/scenario'
+import { LESSON1_SCENARIO, LESSON2_SCENARIO, SPIRAL_SCENARIO, type ScenarioModel } from '../../run/scenario'
 
 const ids = (xs: readonly { id: string }[]): string[] => xs.map((n) => n.id)
 
@@ -123,67 +123,82 @@ function inventoryGates(spec: ScenarioModel, label: string): void {
   })
 }
 
-describe('compGraph: инвентарь звеньев XOR 2-3-1 (регрессия движка)', () => {
-  const inv = buildInventory(XOR_SCENARIO)
+describe('compGraph: инвентарь звеньев спирали 2-(3-3)-1 (многослойный граф)', () => {
+  const inv = buildInventory(SPIRAL_SCENARIO)
 
   it('константы: x[0], x[1] — белая рамка (y — вне графа, D-32)', () => {
     const consts = inv.nodes.filter((n) => n.role === 'const')
     expect(ids(consts).sort()).toEqual(['x[0]', 'x[1]'])
   })
 
-  it('параметры: все 13 (W1×6, b1×3, W2×3, b2) отображены и обновляются (Gap-ответ владельца)', () => {
+  it('параметры: все 25 (W1×6, b1×3, W2×9, b2×3, W3×3, b3) отображены и обновляются (Gap-ответ владельца)', () => {
     const params = inv.nodes.filter((n) => n.role === 'param')
-    expect(params).toHaveLength(13)
-    for (const expectId of ['W1[0]', 'W1[1]', 'W1[2]', 'W1[3]', 'W1[4]', 'W1[5]', 'b1[0]', 'b1[1]', 'b1[2]', 'W2[0]', 'W2[1]', 'W2[2]', 'b2[0]']) {
+    expect(params).toHaveLength(25)
+    for (const expectId of ['W1[0]', 'W1[1]', 'W1[2]', 'W1[3]', 'W1[4]', 'W1[5]', 'b1[0]', 'b1[1]', 'b1[2]', 'W2[0]', 'W2[8]', 'b2[0]', 'b2[2]', 'W3[0]', 'W3[1]', 'W3[2]', 'b3[0]']) {
       expect(params.some((p) => p.id === expectId), `параметр ${expectId} в графе`).toBe(true)
     }
   })
 
-  it('операции по-элементно: matvec×3, add×3, tanh×3, matvec2, add2, σ (update и bce вне графа, D-32/2.1)', () => {
+  it('операции по-элементно: «·»×7, «+»×7, tanh×6, σ (update и bce вне графа, D-32/2.1)', () => {
     const ops = inv.nodes.filter((n) => n.kind === 'op')
-    expect(ops).toHaveLength(12)
-    expect(ops.filter((n) => n.label === 'tanh')).toHaveLength(3)
-    // matvec×3 + matvec2
-    expect(ops.filter((n) => n.label === '·')).toHaveLength(4)
-    // add×3 + add2
-    expect(ops.filter((n) => n.label === '+')).toHaveLength(4)
+    expect(ops).toHaveLength(21)
+    expect(ops.filter((n) => n.label === '·')).toHaveLength(7)
+    expect(ops.filter((n) => n.label === '+')).toHaveLength(7)
+    expect(ops.filter((n) => n.label === 'tanh')).toHaveLength(6)
+    expect(ops.filter((n) => n.label === 'σ')).toHaveLength(1)
   })
 
-  it('промежуточные значения — только именованные звенья цепи: z1×3, a1×3, z2, ŷ (matvec-промежуточные удалены)', () => {
+  it('промежуточные значения — только именованные звенья цепи: z1×3, a1×3, z2×3, a2×3, z3, ŷ (matvec-промежуточные удалены)', () => {
     const computed = inv.nodes.filter((n) => n.role === 'computed')
-    expect(ids(computed).sort()).toEqual(['a1[0]', 'a1[1]', 'a1[2]', 'z1[0]', 'z1[1]', 'z1[2]', 'z2', 'ŷ'])
+    expect(ids(computed).sort()).toEqual([
+      'a1[0]',
+      'a1[1]',
+      'a1[2]',
+      'a2[0]',
+      'a2[1]',
+      'a2[2]',
+      'z1[0]',
+      'z1[1]',
+      'z1[2]',
+      'z2[0]',
+      'z2[1]',
+      'z2[2]',
+      'z3',
+      'ŷ',
+    ])
   })
 
-  it('итого 35 звеньев: 2 константы + 13 параметров + 12 операций + 8 значений', () => {
-    expect(inv.nodes).toHaveLength(35)
+  it('итого 62 звена: 2 константы + 25 параметров + 21 операция + 14 значений', () => {
+    expect(inv.nodes).toHaveLength(62)
   })
 
-  it('13 групп шагов ленты; 13-й (sgd) — только параметры (update-узла нет)', () => {
-    expect(inv.stepGroups).toHaveLength(13)
-    const g = inv.stepGroups[12]!
+  it('18 групп шагов ленты; 18-я (sgd) — только параметры, update-узла нет', () => {
+    expect(inv.stepGroups).toHaveLength(18)
+    const g = inv.stepGroups[17]!
     expect(g.nodes.has('op:update')).toBe(false)
-    expect([...g.nodes].filter((id) => id.startsWith('W') || id.startsWith('b')).length).toBe(13)
+    expect([...g.nodes].filter((id) => id.startsWith('W') || id.startsWith('b'))).toHaveLength(25)
   })
 })
 
-describe('compGraph: инвентарь звеньев «один нейрон» 2-1 (D-31)', () => {
-  const inv = buildInventory(NEURON_SCENARIO)
+describe('compGraph: инвентарь звеньев урока 1 «Прямая» 1-1-1 (D-51)', () => {
+  const inv = buildInventory(LESSON1_SCENARIO)
 
-  it('10 звеньев: 2 константы (x1, x2) + 3 параметра (W₁, W₂, b) + 3 операции (· + σ) + 2 значения (z, ŷ); лосс и update вне графа (D-32/2.1)', () => {
-    expect(inv.nodes).toHaveLength(10)
-    expect(ids(inv.nodes.filter((n) => n.role === 'const')).sort()).toEqual(['x[0]', 'x[1]'])
-    expect(ids(inv.nodes.filter((n) => n.role === 'param')).sort()).toEqual(['W[0]', 'W[1]', 'b[0]'])
-    expect(inv.nodes.filter((n) => n.kind === 'op')).toHaveLength(3)
+  it('8 звеньев: 1 константа (x) + 2 параметра (W, b) + 3 операции (· + =) + 2 значения (z, ŷ); лосс и update вне графа (D-32/2.1)', () => {
+    expect(inv.nodes).toHaveLength(8)
+    expect(ids(inv.nodes.filter((n) => n.role === 'const')).sort()).toEqual(['x[0]'])
+    expect(ids(inv.nodes.filter((n) => n.role === 'param')).sort()).toEqual(['W[0]', 'b[0]'])
+    expect(inv.nodes.filter((n) => n.kind === 'op').map((n) => n.label)).toEqual(['·', '+', '='])
     expect(ids(inv.nodes.filter((n) => n.role === 'computed')).sort()).toEqual(['z', 'ŷ'])
   })
 
-  it('8 групп шагов ленты; 8-й (sgd) — только параметры (update-узла нет)', () => {
+  it('8 групп шагов ленты; 8-я (sgd) — только параметры (update-узла нет)', () => {
     expect(inv.stepGroups).toHaveLength(8)
     const g = inv.stepGroups[7]!
     expect(g.nodes.has('op:update')).toBe(false)
-    expect([...g.nodes].filter((id) => id === 'W[0]' || id === 'W[1]' || id === 'b[0]')).toHaveLength(3)
+    expect([...g.nodes].filter((id) => id === 'W[0]' || id === 'b[0]')).toHaveLength(2)
   })
 })
 
-inventoryGates(XOR_SCENARIO, 'XOR')
-inventoryGates(NEURON_SCENARIO, 'neuron')
+inventoryGates(SPIRAL_SCENARIO, 'спираль')
+inventoryGates(LESSON1_SCENARIO, 'урок 1')
+inventoryGates(LESSON2_SCENARIO, 'урок 2')

@@ -30,13 +30,17 @@ export type ExpandRequest =
   | { kind: 'add'; a: Operand; b: Operand; index: number }
   | { kind: 'tanh'; z: Operand; index: number }
   | { kind: 'sigmoid'; z: Operand; index: number }
+  | { kind: 'identity'; z: Operand; index: number }
   | { kind: 'bce'; p: Operand; t: Operand }
+  | { kind: 'mse'; p: Operand; t: Operand }
   | { kind: 'matvec-grad-w'; gOut: Operand; x: Operand; row: number; col: number }
   | { kind: 'matvec-grad-x'; w: Operand; gOut: Operand; col: number }
   | { kind: 'add-grad'; gOut: Operand; index: number }
   | { kind: 'tanh-grad'; a: Operand; gOut: Operand; index: number }
   | { kind: 'sigmoid-grad'; out: Operand; gOut: Operand; index: number }
+  | { kind: 'identity-grad'; gOut: Operand; index: number }
   | { kind: 'bce-grad'; p: Operand; t: Operand }
+  | { kind: 'mse-grad'; p: Operand; t: Operand }
   | { kind: 'sgd'; w: Operand; g: Operand; lr: number; index: number }
 
 /** Ленивое раскрытие: цепочка/число/формула материализуются при первом
@@ -228,6 +232,9 @@ function buildChain(req: ExpandRequest): Value {
       return tanh(vecLeaf(req.z, vecOf(req.z), req.index))
     case 'sigmoid':
       return sigmoid(vecLeaf(req.z, vecOf(req.z), req.index))
+    case 'identity':
+      // проходная активация (D-51): значение без изменения
+      return vecLeaf(req.z, vecOf(req.z), req.index)
     case 'bce': {
       // L = −[y·ln ŷ + (1−y)·ln(1−ŷ)] — порядок слагаемых как bceForward
       const p = vecLeaf(req.p, vecOf(req.p), 0)
@@ -235,6 +242,11 @@ function buildChain(req: ExpandRequest): Value {
       const term1 = mul(t, log(p))
       const term2 = mul(sub(one(), t), log(sub(one(), p)))
       return neg(add(term1, term2))
+    }
+    case 'mse': {
+      // L = (ŷ − y)² — как mseForward (квадрат одной разности)
+      const d = sub(vecLeaf(req.p, vecOf(req.p), 0), vecLeaf(req.t, vecOf(req.t), 0))
+      return mul(d, d)
     }
     case 'matvec-grad-w': {
       // ∂L/∂W[j][i] = ∂L/∂z[j]·x[i] — без суммирования, как matvecGradW
@@ -263,11 +275,18 @@ function buildChain(req: ExpandRequest): Value {
       )
     }
     case 'bce-grad': {
-      // ∂L/∂ŷ = (ŷ − y)/(ŷ(1 − ŷ)) — как bceGradP
+      // ∂L/∂ŷ = (ŷ − y)/(ŷ(1−ŷ)) — как bceGradP
       const p = vecLeaf(req.p, vecOf(req.p), 0)
       const t = vecLeaf(req.t, vecOf(req.t), 0)
       return div(sub(p, t), mul(p, sub(one(), p)))
     }
+    case 'mse-grad': {
+      // ∂L/∂ŷ = 2(ŷ − y) — как mseGradP
+      return mul(leaf(2, '2'), sub(vecLeaf(req.p, vecOf(req.p), 0), vecLeaf(req.t, vecOf(req.t), 0)))
+    }
+    case 'identity-grad':
+      // проходная ∂ = 1 (D-51): ∂L/∂z = ∂L/∂ŷ
+      return vecLeaf(req.gOut, vecOf(req.gOut), req.index)
     case 'sgd': {
       // W = W − η·∂L/∂W — плоский индекс параметра (row-major, как refs диаграммы)
       const w = flatOf(req.w)

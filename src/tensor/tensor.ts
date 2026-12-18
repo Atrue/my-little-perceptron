@@ -24,18 +24,20 @@ import {
   tanhForward,
 } from './ops'
 
-export type OpName = 'matmul' | 'add' | 'tanh' | 'sigmoid' | 'bce'
+export type OpName = 'matmul' | 'add' | 'tanh' | 'sigmoid' | 'bce' | 'mse' | 'identity'
 
 /** Дескриптор обратного шага op (D-29): данные вместо замыкания — tagged
  *  union по образцу ExpandRequest (expanders.ts); ровно тот набор ops, что
- *  строит forward (+ F.bce). Исполняет чистый диспетчер runBackwardPlan
- *  (backward.ts). */
+ *  строит forward (+ F.bce/F.mse). Исполняет чистый диспетчер
+ *  runBackwardPlan (backward.ts). */
 export type BackwardPlan =
   | { op: 'matmul'; w: Tensor; x: Tensor; rows: number; cols: number }
   | { op: 'add'; a: Tensor; b: Tensor }
   | { op: 'tanh'; z: Tensor }
   | { op: 'sigmoid'; z: Tensor }
   | { op: 'bce'; p: Tensor; t: Tensor }
+  | { op: 'mse'; p: Tensor; t: Tensor }
+  | { op: 'identity'; z: Tensor }
 
 export interface TensorInit {
   requiresGrad?: boolean
@@ -126,6 +128,19 @@ export class Tensor {
       parents: [this],
       requiresGrad: this.requiresGrad,
       plan: { op: 'sigmoid', z: this },
+    })
+  }
+
+  /** ŷ = z ↔ z.identity() — проходная активация линейных уроков (D-51):
+   *  данные не меняются, градиент протекает без изменения (∂ = 1). Массив
+   *  data переиспользуется (промежуточные тензоры никто не мутирует). */
+  identity(): Tensor {
+    if (this.shape.length !== 1) throw new Error(`identity: ожидается вектор, получен [${this.shape.join(',')}]`)
+    return new Tensor(this.data, [...this.shape], {
+      op: 'identity',
+      parents: [this],
+      requiresGrad: this.requiresGrad,
+      plan: { op: 'identity', z: this },
     })
   }
 

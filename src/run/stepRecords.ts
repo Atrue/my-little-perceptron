@@ -116,7 +116,7 @@ export function buildStepRecord(cursor: SampleCursor, opIndex: number, spec: Sce
         grads: null,
         changed: ['L'],
       }
-    case 'bce-grad': {
+    case 'loss-grad': {
       const dOut = gradVec(t.h[K - 1]!)
       const sym = `∂L/∂${L[K - 1]!.h}`
       return {

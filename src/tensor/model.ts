@@ -18,14 +18,15 @@ export interface LayerSpec {
   inputs: number
   /** Число нейронов слоя. */
   units: number
-  /** Активация: 'tanh' — скрытый слой, 'sigmoid' — выходной. */
-  activation: 'tanh' | 'sigmoid'
+  /** Активация: 'tanh' — скрытый слой, 'sigmoid' — выходной,
+   *  'identity' — проходная (линейные уроки, D-51). */
+  activation: 'tanh' | 'sigmoid' | 'identity'
 }
 
 /** Структурное подмножество ScenarioModel, из которого строится граф. */
 export interface ModelSpec {
   net: readonly LayerSpec[]
-  loss: { kind: 'bce' }
+  loss: { kind: 'bce' | 'mse' }
   /** Стартовые веса по слоям: ключи `w1`/`b1`… — 1-based номер слоя. */
   startWeights: Readonly<Record<string, number[][] | number[]>>
 }
@@ -45,9 +46,12 @@ export class ScenarioNet {
   readonly layers: readonly LayerSpec[]
   readonly weights: readonly Tensor[]
   readonly biases: readonly Tensor[]
+  /** Лосс спека (D-51): курсор диспетчеризирует F.bce | F.mse. */
+  readonly loss: { kind: 'bce' | 'mse' }
 
   constructor(spec: ModelSpec) {
     this.layers = spec.net
+    this.loss = spec.loss
     this.weights = spec.net.map((_, k) => Tensor.of(spec.startWeights[`w${String(k + 1)}`] as number[][], true))
     this.biases = spec.net.map((_, k) => Tensor.of(spec.startWeights[`b${String(k + 1)}`] as number[], true))
   }
@@ -73,7 +77,9 @@ export class ScenarioNet {
     for (let k = 0; k < K; k++) {
       const zp = this.weights[k]!.matmul(input)
       const z = zp.add(this.biases[k]!)
-      const a = this.layers[k]!.activation === 'tanh' ? z.tanh() : z.sigmoid()
+      // тройная ветка tanh/sigmoid/identity (D-51) — та же оп, что walk-activate
+      const activation = this.layers[k]!.activation
+      const a = activation === 'tanh' ? z.tanh() : activation === 'sigmoid' ? z.sigmoid() : z.identity()
       zPre[k] = zp
       zPost[k] = z
       h[k] = a

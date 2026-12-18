@@ -1,16 +1,17 @@
 import { describe, expect, it } from 'vitest'
 import { buildStepRecord } from './stepRecords'
-import { NEURON_SCENARIO, XOR_SCENARIO, type ScenarioModel } from './scenario'
+import { LESSON1_SCENARIO, type ScenarioModel } from './scenario'
 import { buildModel, SampleCursor, type StepRecord, type TensorValues } from '../tensor'
-import { ETALON_NEURON_SAMPLE_1, ETALON_SAMPLE_1, type EtalonStep } from './etalon-constants'
+import { ETALON_LESSON1_SAMPLE_1, type EtalonStep } from './etalon-constants'
 
 /**
  * Эталон-мостик (NFR-02): живой тензорный движок воспроизводит контрольные
  * константы эталонного сэмпла 1 по ВСЕМ операциям (forward + градиенты),
  * rel ≤ 1e-6 (abs-пол 1e-12); формулы и нарративы совпадают строкой.
- * Запись шагов идёт тем же buildStepRecord, что рендерит UI. XOR —
- * регрессия движка (константы фазы 01.1); neuron — константы 02-09,
- * перекрёстно проверенные gradcheck ДО фиксации.
+ * Запись шагов идёт тем же buildStepRecord, что рендерит UI. Носитель —
+ * урок 1 «2x+10» (D-51: identity + MSE): константы фазы 4, перекрёстно
+ * проверенные gradcheck ДО фиксации (процесс 02-09; D-54 — эталон-регрессии
+ * движка пересняты на «2x+10», legacy-эталоны удалены планом 04-06).
  */
 
 const REL_TOL = 1e-6
@@ -33,7 +34,7 @@ function expectValuesClose(actual: TensorValues, expected: TensorValues, ctx: st
 }
 
 /** Прогон сэмпла 1 пошагово на живом движке (с записью, как в UI). */
-function runEtalonSample(spec: ScenarioModel = XOR_SCENARIO): StepRecord[] {
+function runEtalonSample(spec: ScenarioModel): StepRecord[] {
   const model = buildModel(spec)
   const sample = spec.samples[0]!
   const cursor = new SampleCursor(model, sample.x, sample.y, spec.lr)
@@ -66,11 +67,14 @@ function expectEtalonMatch(spec: ScenarioModel, etalon: readonly EtalonStep[], l
 }
 
 describe('эталон-мостик: движок ↔ контрольные константы (сэмпл 1, стартовые веса)', () => {
-  it('XOR (регрессия): 13 операций; формулы/нарративы строкой, outputs/grads rel ≤ 1e-6', () => {
-    expectEtalonMatch(XOR_SCENARIO, ETALON_SAMPLE_1, 'XOR')
+  it('урок 1 «2x+10» (identity + MSE, D-51): 8 операций; формулы/нарративы строкой, outputs/grads rel ≤ 1e-6', () => {
+    expectEtalonMatch(LESSON1_SCENARIO, ETALON_LESSON1_SAMPLE_1, 'урок 1')
   })
 
-  it('neuron: 8 операций; формулы/нарративы строкой, outputs/grads rel ≤ 1e-6', () => {
-    expectEtalonMatch(NEURON_SCENARIO, ETALON_NEURON_SAMPLE_1, 'neuron')
+  it('эталон покрывает walkthrough урока 1 целиком: по шагу на каждую операцию спека, типы операций совпадают', () => {
+    expect(ETALON_LESSON1_SAMPLE_1.length).toBe(LESSON1_SCENARIO.ops.length)
+    for (let k = 0; k < LESSON1_SCENARIO.ops.length; k++) {
+      expect(ETALON_LESSON1_SAMPLE_1[k]!.op, `оп ${String(k)}: тип операции`).toBe(LESSON1_SCENARIO.ops[k]!.op)
+    }
   })
 })
