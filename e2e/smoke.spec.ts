@@ -23,8 +23,9 @@ import { LESSON1_SCENARIO, LESSON2_SCENARIO, LESSON_CATALOG, SPIRAL_SCENARIO, ty
  * (1) первый «Шаг»: интерактивная формула z = W·x (п.8) символами op-sym,
  *     число движка в тултипе символа — пин ETALON_LESSON1_SAMPLE_1
  *     (сэмпл 1: x = −4 → z = 1·(−4) = −4), индикатор «шаг 2», drill;
- *     Kbd-чип футера ПОД «Шагом» (sibling, блок 6.3 re-ревью 2026-12-15),
- *     Esc на «← к шагу» — внутри drill-кнопки;
+ *     Kbd-чип «Шага» ВНУТРИ кнопки СПРАВА от текста (вердикт владельца
+ *     2026-12-18, блок 6.3 — суперседит «под кнопкой» плана 16), Esc на
+ *     «← к шагу» — внутри drill-кнопки;
  * (2) полная эпоха 1 пошагово (10 × 9 кликов цепочки): DOM без
  *     NaN/Infinity/undefined, клик №4 = «∂» — последний forward-шаг (лосс
  *     исполнен молча — число в графике «Лосс»; backward — с клика №5),
@@ -163,8 +164,10 @@ import { LESSON1_SCENARIO, LESSON2_SCENARIO, LESSON_CATALOG, SPIRAL_SCENARIO, ty
  *     ширину, «Примеры» на вертикали панели; высота граф-карточки стабильна
  *     при появлении чисел (п.9); ∂ под узлом; непрерывность лосс-истории
  *     после тихих прыжков и reset; лекционные кадры baseline (возвращены —
- *     deferred #3); футер 72px с Kbd ПОД кнопками и бейджем в левом краю,
- *     ряд нижних карточек xl:h-[300px] (блоки 6.1/6.3 re-ревью 2026-12-15).
+ *     deferred #3); футер 72px с Kbd-чипами ВНУТРИ кнопок справа и бейджем
+ *     в левом краю,
+ *     ряд нижних карточек xl:h-[300px] (блоки 6.1/6.3 re-ревью 2026-12-15;
+ *     композиция чипа — ревью 2026-12-18).
  * (42) клавиши контролов футера (план 4.1-09, №6): N — следующий пример
  *     (на последнем сэмпле — тихое добивание до эпохи N+1 пример 1),
  *     E — следующая эпоха, R — сброс, L — лекционный режим (те же методы
@@ -367,18 +370,23 @@ test('1) первый «Шаг» исполняет matvec движка: инт�
   await expect(hint).toBeHidden()
   await firstSymbol.click()
   await expect(page.getByTestId('drill-panel')).toBeVisible()
-  // Kbd-чип — ПОД кнопкой, СНАРУЖИ (блок 6.3 re-ревью 2026-12-15):
-  // кнопка = только лейбл, чип — sibling после неё; Esc с открытого drill
-  // закрывает (глобальный хендлер футера)
-  await expect(page.getByTestId('btn-next'), 'кнопка «Шаг» не содержит чип (6.3)').not.toContainText('Space')
+  // Kbd-чип — ВНУТРИ кнопки, СПРАВА от текста (вердикт владельца
+  // 2026-12-18, блок 6.3: «внутрь кнопки, но справа от текста (как в кнопку
+  // к шагу)»; суперседит «под кнопкой» плана 16): узловой состав кнопки
+  // «← к шагу Esc» — лейбл → Kbd; Esc с открытого drill закрывает
+  // (глобальный хендлер футера)
+  await expect(page.getByTestId('btn-next'), 'кнопка «Шаг» несёт чип Space ВНУТРИ (6.3 ревью 2026-12-18)').toContainText('Space')
   const btnNextNodes = await page
     .getByTestId('btn-next')
     .evaluate((el) => [...el.children].map((child) => child.tagName))
-  expect(btnNextNodes, 'лейбл — единственный узел кнопки (6.3)').toEqual(['SPAN'])
-  await expect(
-    page.locator('[data-testid="btn-next"] + kbd'),
-    '«Шаг» несёт Kbd-чип Space ПОД кнопкой (sibling после кнопки)',
-  ).toHaveText('Space')
+  expect(btnNextNodes, 'узловой состав кнопки «Шаг» = лейбл → Kbd (паттерн «← к шагу Esc»)').toEqual(['SPAN', 'KBD'])
+  const chipLayout = await page.getByTestId('btn-next').evaluate((btn) => {
+    const label = btn.querySelector('span')
+    const chip = btn.querySelector('kbd')
+    if (label === null || chip === null) return { labelRight: -1, chipLeft: 0 }
+    return { labelRight: label.getBoundingClientRect().right, chipLeft: chip.getBoundingClientRect().left }
+  })
+  expect(chipLayout.labelRight, 'чип клавиши СПРАВА от лейбла (rect-гейт структуры)').toBeLessThan(chipLayout.chipLeft)
   await expect(page.getByTestId('drill-back'), '«← к шагу» несёт Kbd-чип Esc').toContainText('Esc')
   await page.keyboard.press('Escape')
   await expect(page.getByTestId('drill-panel')).toBeHidden()
@@ -1959,10 +1967,12 @@ test('41) сводный гейт каркаса и селекторной ги�
   await expect(page.getByTestId('btn-sample-next')).toBeVisible()
   await expect(page.getByTestId('btn-epoch-next')).toBeVisible()
   await expect(page.getByTestId('toggle-lecture')).toBeVisible()
-  // Футер после re-ревью 2026-12-15 (блок 6.3): фазный бейдж — САМЫЙ ПЕРВЫЙ
-  // элемент левого края (вторая перевозка: шапка → рядом с «Шагом» 4.1-09 →
-  // левый край), Kbd-чипы ПОД кнопками (снаружи), отступ контролов от
-  // границы футера, лекция — высота кнопок (единый ряд одной высоты)
+  // Футер после ревью владельца 2026-12-18 (блок 6.3, суперседит «под
+  // кнопкой» плана 16): фазный бейдж — САМЫЙ ПЕРВЫЙ элемент левого края
+  // (вторая перевозка: шапка → рядом с «Шагом» 4.1-09 → левый край),
+  // Kbd-чипы ВНУТРИ кнопок СПРАВА от текста (паттерн «← к шагу Esc»),
+  // отступ контролов от границы футера, лекция — высота кнопок (единый ряд
+  // одной высоты)
   await expect(page.locator('header [data-testid="phase-badge"]'), 'бейдж фазы не в шапке (№5)').toHaveCount(0)
   const footerBox = await page.locator('footer').evaluate((el) => el.getBoundingClientRect().height)
   expect(footerBox, 'высота футера — измеримая величина под «кнопка + Kbd под ней» (72px на xl)').toBeCloseTo(72, 0)
@@ -1978,7 +1988,9 @@ test('41) сводный гейт каркаса и селекторной ги�
     const bb = badge.getBoundingClientRect()
     const ib = indicator.getBoundingClientRect()
     const nb = next.getBoundingClientRect()
-    const chip = next.nextElementSibling
+    const label = next.querySelector('span')
+    const labelBox = label?.getBoundingClientRect() ?? null
+    const chip = next.querySelector('kbd')
     const kb = chip?.getBoundingClientRect() ?? null
     const lb = lecture.getBoundingClientRect()
     const group = next.closest('[role="group"]')
@@ -1986,8 +1998,8 @@ test('41) сводный гейт каркаса и селекторной ги�
     return {
       badgeFirst: footer.firstElementChild === badge,
       badgeLeftOfIndicator: bb.left < ib.left,
-      kbdIsSiblingChip: chip !== null && chip.tagName === 'KBD' && next.querySelector('kbd') === null,
-      kbdBelowButton: kb !== null && kb.top >= nb.bottom - 0.5,
+      kbdInsideButton: chip !== null,
+      kbdRightOfLabel: labelBox !== null && kb !== null && labelBox.right <= kb.left,
       lectureHeightEqualsButtons: Math.abs(lb.height - nb.height) <= 0.5,
       groupTopGap: gb === null ? -1 : gb.top - fb.top,
       groupBottomGap: gb === null ? -1 : fb.bottom - gb.bottom,
@@ -1995,8 +2007,8 @@ test('41) сводный гейт каркаса и селекторной ги�
   })
   expect(footerLayout.badgeFirst, 'бейдж фазы — самый первый элемент футера (блок 6.3)').toBe(true)
   expect(footerLayout.badgeLeftOfIndicator, 'бейдж — левый край, левее индикатора позиции').toBe(true)
-  expect(footerLayout.kbdIsSiblingChip, 'Kbd-чип — sibling ПОД кнопкой, не внутри (блок 6.3)').toBe(true)
-  expect(footerLayout.kbdBelowButton, 'чип клавиши расположен ниже кнопки').toBe(true)
+  expect(footerLayout.kbdInsideButton, 'Kbd-чип — ВНУТРИ кнопки (6.3 ревью 2026-12-18)').toBe(true)
+  expect(footerLayout.kbdRightOfLabel, 'чип клавиши — СПРАВА от лейбла (rect-гейт)').toBe(true)
   expect(footerLayout.lectureHeightEqualsButtons, 'лекция — та же высота, что кнопки контролов (блок 6.3)').toBe(true)
   expect(footerLayout.groupTopGap, 'отступ контролов от верхней границы футера').toBeGreaterThanOrEqual(2)
   expect(footerLayout.groupBottomGap, 'отступ контролов от нижней границы футера (не сливаются с краем)').toBeGreaterThanOrEqual(2)
