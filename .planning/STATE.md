@@ -4,11 +4,11 @@ milestone: v1.3
 current_phase: "04.1"
 current_phase_name: Правки UX walkthrough (INSERTED 2026-11-25, D-64)
 status: executing
-stopped_at: Completed 4.1-28-SUMMARY.md (gap-cycle 5, wave 28/29); next — plan 4.1-29 (мини-финал)
-last_updated: "2026-12-18T13:52:00.000Z"
+stopped_at: Gap-cycle 5 closed (plans 28-29 executed 2026-12-18, gates green) — ready for owner re-acceptance (1 item: spiral backward), then /gsd-verify-work 4.1
+last_updated: "2026-12-18T13:58:11.000Z"
 last_activity: 2026-12-18
-last_activity_desc: 4.1-28 исполнен — приходы value-only, явные backward-рёбра до lit, class-gates (мутационная проверка), 366 unit / e2e 45
-state_head: 67b938e9f2bb41c5234b2e68f222fe1aa4890446
+last_activity_desc: 4.1-29 исполнен — финал цикла 5: baseline ×2 shasum 14/14, D-69/UI-SPEC (NFR-01 не замерялся — движок не тронут)
+state_head: 78364e246f3749663cbbc8ca59b79a4398b12150
 progress:
   total_phases: 8
   completed_phases: 7
@@ -27,12 +27,12 @@ See: .planning/PROJECT.md (updated 2026-11-25)
 
 ## Current Position
 
-Phase: 04.1 (Правки UX walkthrough (INSERTED 2026-11-25, D-64)) — EXECUTING gap-cycle 5 (plans 28–29, owner-approved)
-Plan: 28 of 29 — complete
-Status: Executing (gap-цикл №5, волна 29 — мини-финал)
-Last activity: 2026-12-18 — 4.1-28 executed (приходы без станций, явные backward-рёбра)
+Phase: 04.1 (Правки UX walkthrough (INSERTED 2026-11-25, D-64)) — PLANS COMPLETE 29/29; gap-cycle 5 closed, ready for owner re-acceptance
+Plan: 29 of 29 — complete
+Status: Awaiting owner re-acceptance (спираль backward: приходы без станций, анимация до элемента) → /gsd-verify-work 4.1
+Last activity: 2026-12-18 — 4.1-29 executed (baseline ×2 shasum 14/14, D-69/UI-SPEC)
 
-Progress: [██████████] 7/8 фаз + 4.1 plans 27/29 (5 gap-циклов UAT: цикл 5 в работе)
+Progress: [██████████] 7/8 фаз + 4.1 plans 29/29 (5 gap-циклов UAT закрыто)
 
 ## Performance Metrics
 
@@ -120,6 +120,8 @@ Progress: [██████████] 7/8 фаз + 4.1 plans 27/29 (5 gap-�
 | Phase 04.1 P25 | 9 min | 2 tasks | 2 files |
 | Phase 04.1 P26 | 4 min | 2 tasks | 2 files |
 | Phase 04.1 P27 | 9 min | 3 tasks | 8 files |
+| Phase 04.1 P28 | 10 min | 3 tasks | 4 files |
+| Phase 04.1 P29 | 4 min | 2 tasks | 2 files |
 | Phase 04.1 P18 | 17 min | 3 tasks | 9 files |
 
 ## Accumulated Context
@@ -320,6 +322,9 @@ Recent decisions affecting current work:
 
 - [Phase 04.1]: [4.1-28] Детерминированность backward спирали: приходы s22/s27/s32 — value-only (op:tanh* из nodes удалены; станции tanh чистые на приходе — live-screen {active:false, grad:null}, ∂W/∂a под value-узлами); grad-гейты станций на их шагах (tanh2→s23, tanh1→s28); все backward-шаги — явные рёбра «до lit» (edgesTouching убран; forward edgesInto не тронут); class-gates с мутационной проверкой (мутант → 5 failed, восстановление → 366 passed); цепочка 33/21, уроки 1/2, walk/опы — не тронуты; гейты 366 unit / lint 0 / e2e 45; для 29: rmSync-ловушка точечных прогонов (14 кадров восстановлены), shasum ×2 и D-69 — скоуп 29
 
+- [Phase 04.1]: [4.1-28..29] Gap-цикл №5 (re-приёмка cycle 4: спираль backward не ok) исполнен за 2 волны: 28 — приходы s22/s27/s32 value-only (op:tanh* из nodes; станции чистые на приходе — live-screen {active:false, grad:null}; grad-гейты на своих шагах s23/s28), все backward-шаги — явные рёбра «до lit» (edgesTouching убран; forward edgesInto не тронут), class-gates с мутационной проверкой (мутант → 5 failed → восстановление 366 passed); 29 — baseline ×2 shasum 14/14, D-69/UI-SPEC (канон детерминированности backward), NFR-01 не замерялся (движок не тронут — свидетель 4.1-27); гейты 366 unit / lint 0 / e2e 45; отклонений нет (Rules 1–4 не применялись); freeze diff 0
+- [Phase 04.1]: Цикл 5 закрыт — приёмка владельца: ОДИН пункт (урок 3 backward: приходы вееров = только значения ∂W/∂a, станции tanh горят/считают на своём шаге, анимация каждого backward-шага доходит до выделенного и останавливается — детерминированность как в уроках 1/2); затем /gsd-verify-work 4.1
+
 ### Pending Todos
 
 - `.planning/todos/pending/deferred-h2-h3-validation.md` — отложенный этап H2/H3 (сбор данных + вердикт). **Активация: только явный запрос владельца, после завершения разработки; в планы фаз не включать** (D-24).
@@ -349,6 +354,6 @@ Recent decisions affecting current work:
 
 ## Session Continuity
 
-Last session: 2026-12-18T12:32:43.000Z
-Stopped at: Gap-cycle 4 closed 27/27 — awaiting owner re-acceptance
+Last session: 2026-12-18T13:58:11.000Z
+Stopped at: Gap-cycle 5 closed 29/29 — awaiting owner re-acceptance (1 item)
 Resume file: None
