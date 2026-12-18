@@ -210,7 +210,10 @@ export function NumberDrilldown({ record, drill }: { record: StepRecord | null; 
   const paramStep = paramStepOfRef(spec, drill.ref)
   if (paramStep !== null) {
     const updateMeta = spec.render.steps[paramStep]!
-    const updateRecord = stepRecords[paramStep] ?? null
+    // подстановка — от ЗАМОРОЖЕННОЙ записи update: слот сэмпла; на границе
+    // сэмпла (слоты чисты, панель остаётся на update — ревью 2026-12-15) —
+    // предъявленная запись sgd
+    const updateRecord = stepRecords[paramStep] ?? (record?.op === 'sgd' ? record : null)
     const resolved = resolveRef(LIVE_LOOKUP_RECORD, drill.ref)
     const subs =
       updateRecord !== null

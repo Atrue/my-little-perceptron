@@ -169,6 +169,15 @@ import { LESSON1_SCENARIO, LESSON2_SCENARIO, LESSON_CATALOG, SPIRAL_SCENARIO, ty
  *     (на последнем сэмпле — тихое добивание до эпохи N+1 пример 1),
  *     E — следующая эпоха, R — сброс, L — лекционный режим (те же методы
  *     фасада, что клики); Ctrl/Cmd-комбо прогона не двигают (T-4.1-03).
+ * (43) drill-ownership (план 4.1-20; блок 2.2 ревью 2026-12-18 + ответы
+ *     владельца п.3): кликабельно ВСЁ — ВСЕГДА (стартовый экран до первого
+ *     шага: «·» → полный разбор из спека со значением «н/д» + структура
+ *     подстановки с «н/д»; y → константа сэмпла с числом, без формулы);
+ *     исторические числа собственного шага («·» = −4 «z = W · x» на дальнем
+ *     шаге, подстановка из замороженной записи); параметр W — живое значение
+ *     + формула update-шага (операнды «н/д» до update, «до → после» после);
+ *     строки «Число не найдено…» и «точное значение» в основной ветке drill
+ *     нет (абсенс-пины).
  *
  * Скриншот-self-check (baseline 14): перед записью директория очищается
  * rmSync-блоком; op-кадры сэмпла 1 урока 1 (9 кадров = шаги цепочки — op-шаги
@@ -2241,4 +2250,79 @@ test('42) клавиши контролов футера (№6): N — след�
   await expect(page.getByTestId('toggle-lecture'), 'L включает лекционный режим').toHaveAttribute('aria-pressed', 'true')
   await page.keyboard.press('l')
   await expect(page.getByTestId('toggle-lecture'), 'повторная L выключает').toHaveAttribute('aria-pressed', 'false')
+})
+
+test('43) drill-ownership (план 4.1-20; блок 2.2 ревью 2026-12-18 + ответы владельца п.3): кликабельно всё — всегда (стартовый экран), «н/д»-разбор до исполнения, исторические числа собственного шага, константа y, параметр W «до → после»; «Число не найдено…» и «точного значения» нет', async ({
+  page,
+}) => {
+  const pageErrors = trackPageErrors(page)
+  await page.goto('/lesson-1-line')
+  const startW = (L1.startWeights.w1 as number[][])[0]![0]!
+  const sgdBefore = (ETALON_LESSON1_SAMPLE_1[ETALON_LESSON1_SAMPLE_1.length - 1]!.outputs as number[])[0]!
+  const dW = (ETALON_LESSON1_SAMPLE_1[ETALON_LESSON1_SAMPLE_1.length - 2]!.outputs as number[][])[0]![0]!
+
+  // (а) СТАРТОВЫЙ ЭКРАН ДО ПЕРВОГО ШАГА: кликабельно всё — всегда (ответ
+  // владельца 3: «некликабельно ничего» — баг). Клик «·» → полный разбор из
+  // спека со значением «н/д», формулы собственного шага (s1)
+  await page.locator('g[data-node="op:matvec"] .diag-hit').click()
+  await expect(page.getByTestId('drill-panel')).toBeVisible()
+  await expect(page.getByTestId('drill-heading'), 'до исполнения — значение «н/д»').toContainText('н/д')
+  await expect(page.getByTestId('drill-formula'), 'формулы собственного шага — из спека').toHaveText('z = W · x')
+  await expect(page.getByTestId('drill-substitution'), 'структура подстановки с «н/д» вместо операндов').toHaveText(
+    'z = н/д · н/д = н/д',
+  )
+  await expect(page.getByTestId('drill-panel'), 'ошибки «Число не найдено…» нет (ветка удалена)').not.toContainText(
+    'Число не найдено',
+  )
+
+  // клик y — константа активного сэмпла: значение всегда известно, формулы нет
+  await page.locator('g[data-node="y"] .diag-hit').click()
+  await expect(page.getByTestId('drill-heading'), 'y = 2 — константа сэмпла (данные спека)').toHaveText(
+    `y = ${formatKey(L1.samples[0]!.y)}`,
+  )
+  await expect(page.getByTestId('drill-formula'), 'константа — без формулы').toHaveCount(0)
+
+  // (б) ИСТОРИЧЕСКИЕ ЧИСЛА СОБСТВЕННОГО ШАГА: шаг 1 («·»), 5 шагов вперёд —
+  // клик «·» на ДАЛЬНЕМ шаге показывает −4 и «z = W · x» (пин эталона —
+  // symptom-fix «клик * на дальнем шаге показывает 1»)
+  await page.keyboard.press('Escape')
+  await page.getByTestId('btn-next').click()
+  await step(page, 4)
+  await expect(page.getByTestId('step-indicator'), 'дальний шаг — 6-й (5 кликов)').toHaveText('Эпоха 1 · пример 1 · шаг 6')
+  await page.locator('g[data-node="op:matvec"] .diag-hit').click()
+  await expect(page.getByTestId('drill-heading'), 'историческое число «·» — z = −4 (эталон)').toHaveText(
+    `z = ${formatKey(lesson1Out(0))}`,
+  )
+  await expect(page.getByTestId('drill-formula')).toHaveText('z = W · x')
+  await expect(page.getByTestId('drill-substitution'), 'подстановка — из замороженной записи «·»').toHaveText(
+    `z = ${formatKey(startW)} · ${formatKey(L1.samples[0]!.x[0]!)} = ${formatKey(lesson1Out(0))}`,
+  )
+  await expect(page.getByTestId('drill-exact'), 'точного значения в основной ветке нет (значение в заголовке)').toHaveCount(0)
+
+  // (в) ПАРАМЕТР W ДО UPDATE: живое стартовое значение + формула update,
+  // подстановка — структура с «н/д» (операнды не исполнены)
+  await page.locator('g[data-node="W[0]"] .diag-hit').click()
+  await expect(page.getByTestId('drill-heading'), 'значение — живой движок (стартовый вес)').toHaveText(
+    `W = ${formatKey(startW)}`,
+  )
+  await expect(page.getByTestId('drill-formula'), 'формула update-шага всегда').toHaveText('W = W − η · ∂w1,1')
+  await expect(page.getByTestId('drill-substitution'), 'до update — операнды «н/д»').toHaveText('W = н/д − н/д · н/д = н/д')
+
+  // (г) ПОСЛЕ UPDATE (клик №9 — граница сэмпла бесшовна, панель на update):
+  // подстановка «до → после» от замороженной записи update, значение живое
+  await page.keyboard.press('Escape')
+  await step(page, 4) // 5 → 9 кликов: sgd, граница сэмпла бесшовна
+  await expect(page.getByTestId('step-indicator')).toHaveText('Эпоха 1 · пример 2 · шаг 1')
+  await page.locator('g[data-node="W[0]"] .diag-hit').click()
+  await expect(page.getByTestId('drill-heading'), 'после update — живое значение (sgd «после» из эталона)').toHaveText(
+    `W = ${formatKey(lesson1SgdAfter())}`,
+  )
+  await expect(page.getByTestId('drill-formula')).toHaveText('W = W − η · ∂w1,1')
+  await expect(page.getByTestId('drill-substitution'), 'подстановка «до → после» — из записи update').toHaveText(
+    `W = ${formatKey(sgdBefore)} − ${formatKey(L1.lr)} · ${formatKey(dW)} = ${formatKey(lesson1SgdAfter())}`,
+  )
+  await expect(page.getByTestId('drill-panel')).not.toContainText('Число не найдено')
+  await expect(page.getByTestId('drill-exact'), 'drill-exact в основной ветке нет (терминальная ∂L/∂x — вне гейта)').toHaveCount(0)
+
+  expect(pageErrors(), 'drill-сценарии — без pageerror').toEqual([])
 })
