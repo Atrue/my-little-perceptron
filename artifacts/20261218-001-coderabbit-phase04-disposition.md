@@ -20,12 +20,19 @@ review; автоматические ревью отключены для реп
 | 8 | `src/ui/dataset/ScatterView.tsx:64` (minor) | Тултип подписывает цель «y», урок 2 декларирует `target: 'z'`; ResultPanel:69 — тот же хардкод | ✅ принято | `datasetColumns(spec).target` в обоих местах (`columns` в ResultPanel уже был) |
 | 9 | `src/ui/dataset/ScatterView.tsx:76` (minor) | Fallback baseline тика `320−8+12=324` > viewBox 320 — урок 1 (y0=null) клипал подписи на каждом рендере | ✅ принято | `Math.min(..., SCATTER_VIEWBOX)` |
 
-## Architecture findings (trivial ×2)
+## Architecture findings (повторное ревью 2026-12-18 08:47 — инкремент по фикс-коммитам)
 
-- Прямой вход на урок зависит от SPA-fallback хоста по pathname — закрыто
-  деплоем: `vercel.json` rewrites на index.html (live, проверено curl на проде);
-  `vite preview` держит SPA-fallback для e2e.
-- Второе замечание — производное от первого (route → выбор урока); покрыто тем же.
+- **0 новых line-находок**: все 9 исходных закрыты, замечаний к фикс-коммитам нет.
+- **minor, rollback-семантика path-ссылок**: откат на pre-PR билд вернёт сайт,
+  но старый SPA читает только `#fragment` — path-ссылки `/lesson-N-slug`
+  деградируют до дефолтного сценария. Принято как документированное
+  ограничение (неотъемлемое свойство релиза с введением маршрутов):
+  примечание добавлено в `docs/RUNBOOK.md` («откат возвращает код, не
+  семантику новых ссылок»).
+- **minor, Cloudflare Pages fallback** — не применимо: CF Pages не используется
+  (деплой — Vercel из `deploy.yml`). На Vercel rewrites применяются после
+  файловой системы — ассеты отдаются как файлы; проверено live на проде
+  (healthz, ассеты, SPA-fallback для несуществующих путей).
 
 ## Итог
 
