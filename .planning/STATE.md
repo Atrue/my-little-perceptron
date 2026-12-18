@@ -4,11 +4,11 @@ milestone: v1.3
 current_phase: "04.1"
 current_phase_name: Правки UX walkthrough (INSERTED 2026-11-25, D-64)
 status: executing
-stopped_at: Completed 4.1-22-SUMMARY.md (gap-cycle 3, wave 22/23); next — plan 4.1-23 (финал: e2e ×2, NFR-01, docs-sync)
-last_updated: "2026-12-18T09:09:22.000Z"
+stopped_at: Gap-cycle 3 closed (plans 19-23 executed 2026-12-18, gates green) — ready for owner acceptance/UAT, then /gsd-verify-work 4.1
+last_updated: "2026-12-18T09:24:00.000Z"
 last_activity: 2026-12-18
-last_activity_desc: 4.1-22 исполнен — таблица fixed-grid равных колонок, kit-тултип полного числа, стабильный layout ±0px, e2e 44
-state_head: 206ce87c503ffd8c8faeb99e09fe495efff94744
+last_activity_desc: 4.1-23 исполнен — финал цикла 3: e2e ×2 бит-идентично (shasum 14/14), NFR-01 3.30–3.61 мкс/клик, docs-sync D-67
+state_head: b73271235055d4c78273f54e42b46fa9070d4a59
 progress:
   total_phases: 8
   completed_phases: 7
@@ -27,12 +27,12 @@ See: .planning/PROJECT.md (updated 2026-11-25)
 
 ## Current Position
 
-Phase: 04.1 (Правки UX walkthrough (INSERTED 2026-11-25, D-64)) — EXECUTING gap-cycle 3 (plans 19–23, owner-approved)
-Plan: 22 of 23 — complete
-Status: Executing (gap-цикл №3, волна 23 — финал)
-Last activity: 2026-12-18 — 4.1-22 executed (fixed-grid таблицы, MIN_COL_PX 72, kit Tooltip, e2e 44)
+Phase: 04.1 (Правки UX walkthrough (INSERTED 2026-11-25, D-64)) — PLANS COMPLETE 23/23; gap-cycle 3 closed, ready for owner acceptance/UAT
+Plan: 23 of 23 — complete
+Status: Awaiting owner acceptance (cycle-3 items) → /gsd-verify-work 4.1
+Last activity: 2026-12-18 — 4.1-23 executed (e2e ×2 бит-идентично 14/14, NFR-01 3.30–3.61 мкс/клик, D-67)
 
-Progress: [████████▊-] 94% (7/8 фаз + 4.1 plans 18/18)
+Progress: [██████████] 7/8 фаз + 4.1 plans 23/23 (3 gap-цикла UAT закрыто)
 
 ## Performance Metrics
 
@@ -111,6 +111,11 @@ Progress: [████████▊-] 94% (7/8 фаз + 4.1 plans 18/18)
 | Phase 04.1 P15 | 28 min | 3 tasks | 15 files |
 | Phase 04.1 P16 | 13 min | 3 tasks | 5 files |
 | Phase 04.1 P17 | 11 min | 3 tasks | 5 files |
+| Phase 04.1 P19 | 17 min | 3 tasks | 12 files |
+| Phase 04.1 P20 | 22 min | 3 tasks | 15 files |
+| Phase 04.1 P21 | 10 min | 4 tasks | 5 files |
+| Phase 04.1 P22 | 8 min | 3 tasks | 3 files |
+| Phase 04.1 P23 | 12 min | 3 tasks | 9 files |
 | Phase 04.1 P18 | 17 min | 3 tasks | 9 files |
 
 ## Accumulated Context
@@ -288,6 +293,10 @@ Recent decisions affecting current work:
 
 - [Phase 04.1]: [4.1-22] Таблица «Примеров» — fixed-grid равных колонок (table-layout fixed, MIN_COL_PX 72 из datasetColumns × колонки, без литералов; fallback 64 не потребовался — при 1024px запас большой); hover полного числа — kit Tooltip через NumberHint (нативный title исключён zero-grep'ом, политика «один вариант сделать одну вещь»); стабильность ±0px float-exact при появлении ŷ; узкое окно гейта = 320px (не иллюстративные 700 — при них перелива нет); доскролл 8.3 и отсутствие ✓ без регрессии
 
+- [Phase 04.1]: [4.1-19..23] Gap-цикл №3 (ревью владельца 2026-12-18, 4 «не ok») исполнен за 5 волн: backward-путь — каноническая цепочка владельца 9/9/24 («∂» = mse/bce-grad = последний forward-шаг, backward с прихода ∂ŷ на ŷ с реверсом анимации, веер «·»+b₁ без значений, arrival-шаги ∂w₁,₁/∂x, спираль 21→24 с arrivals 15/19/23); drill-ownership — sampleStepRecords (замороженные записи шагов сэмпла, сброс на границах, FF бит-идентичен), кликабельно всё всегда, неисполненное → «н/д»-разбор с формулами, «Число не найдено» недостижимо, «точное значение» удалено (TerminalPanel сохранён), матрица 10×8 с эталонными числами; футер — Kbd внутри кнопки справа (паттерн «← к шагу Esc»), высота 48px по кнопке (суперсессия 72px), лента без скролла (scrollbar-width none, вертикальная вместимость гейтом); таблица — fixed-grid равных колонок (MIN_COL_PX 72), hover полного числа через kit Tooltip (нативный title исключён, политика «один вариант сделать одну вещь»), стабильность ±0px float-exact
+- [Phase 04.1]: [4.1-23] Финал цикла 3: e2e ×2 бит-идентично (shasum 14/14 кадров: 9 op-кадров цепочки 9 + 2 scatter + spiral + 2 lecture), NFR-01 3.614/3.295/3.379 мкс/клик (запас ×27 700), docs-sync D-67 (все 5 ответов владельца), DOCS-01 M=9/24, DESIGN «высоте кнопки», глоссарий kit-тултипов; freeze diff 0; отклонений в цикле 19–23 — только Rules 1/3 (7 шт), Rule 4 не потребовался
+- [Phase 04.1]: Цикл 3 закрыт — приёмка владельца: re-judge четырёх «не ok» (backward-путь, drill, Kbd, сетка) + 🚩 дискреции (эстетика чипа/футера 48px, невидимый скроллбар, «н/д»-форма, TerminalPanel exact-row, живой параметр, MIN_COL_PX 72, спиральный arrival-маппинг)
+
 ### Pending Todos
 
 - `.planning/todos/pending/deferred-h2-h3-validation.md` — отложенный этап H2/H3 (сбор данных + вердикт). **Активация: только явный запрос владельца, после завершения разработки; в планы фаз не включать** (D-24).
@@ -317,6 +326,6 @@ Recent decisions affecting current work:
 
 ## Session Continuity
 
-Last session: 2026-12-18T09:09:22.000Z
-Stopped at: Completed 4.1-22-SUMMARY.md (next: plan 4.1-23 — финал, волна 23)
+Last session: 2026-12-18T09:24:00.000Z
+Stopped at: Gap-cycle 3 closed 23/23 — awaiting owner acceptance/UAT
 Resume file: None
