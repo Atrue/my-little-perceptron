@@ -1349,7 +1349,7 @@ test('33) спираль: видимый прогресс обучения — �
   const lossAfterOf = async (): Promise<number> =>
     parseKey(((await page.getByTestId('epoch-loss-after').textContent()) ?? '').replace(/.*=\s*/, ''))
 
-  const EPOCHS = 100
+  const EPOCHS = 150
   const WINDOW_FROM = 50
   await page.getByTestId('btn-epoch').click()
   const firstAccuracy = await accuracyOf()
@@ -1361,6 +1361,9 @@ test('33) спираль: видимый прогресс обучения — �
   for (let epoch = 2; epoch <= EPOCHS; epoch++) {
     await page.getByTestId('btn-epoch-next').click()
     await page.getByTestId('btn-epoch').click()
+    // ожидание завершения эпохи на экране — без него accuracyOf читает
+    // прошлую эпоху (гонка рендера на медленном CI, ревью PR #3)
+    await expect(page.getByTestId('epoch-title')).toHaveText(`Эпоха ${String(epoch)} завершена`)
     if (epoch >= WINDOW_FROM) window.push(await accuracyOf())
   }
   await expect(page.getByTestId('epoch-title')).toHaveText(`Эпоха ${String(EPOCHS)} завершена`)
