@@ -4,11 +4,11 @@ milestone: v1.3
 current_phase: "04.1"
 current_phase_name: Правки UX walkthrough (INSERTED 2026-11-25, D-64)
 status: executing
-stopped_at: Gap-cycle 3 closed (plans 19-23 executed 2026-12-18, gates green) — ready for owner acceptance/UAT, then /gsd-verify-work 4.1
-last_updated: "2026-12-18T09:24:00.000Z"
+stopped_at: Cycle 4 planned (plans 24-27, owner-approved scope) — wave 24 dispatching; приёмка цикла 3: спираль/таблица не ok, бейдж замечание
+last_updated: "2026-12-18T11:30:00.000Z"
 last_activity: 2026-12-18
-last_activity_desc: 4.1-23 исполнен — финал цикла 3: e2e ×2 бит-идентично (shasum 14/14), NFR-01 3.30–3.61 мкс/клик, docs-sync D-67
-state_head: b73271235055d4c78273f54e42b46fa9070d4a59
+last_activity_desc: приёмка цикла 3 по блокам (спираль не ok → цикл 4 апрувнут, drill ok, футер ok + бейдж, таблица не ok → all-left, финал ok); планы 24–27 написаны и закоммичены
+state_head: 4c889e0
 progress:
   total_phases: 8
   completed_phases: 7
@@ -27,12 +27,12 @@ See: .planning/PROJECT.md (updated 2026-11-25)
 
 ## Current Position
 
-Phase: 04.1 (Правки UX walkthrough (INSERTED 2026-11-25, D-64)) — PLANS COMPLETE 23/23; gap-cycle 3 closed, ready for owner acceptance/UAT
-Plan: 23 of 23 — complete
-Status: Awaiting owner acceptance (cycle-3 items) → /gsd-verify-work 4.1
-Last activity: 2026-12-18 — 4.1-23 executed (e2e ×2 бит-идентично 14/14, NFR-01 3.30–3.61 мкс/клик, D-67)
+Phase: 04.1 (Правки UX walkthrough (INSERTED 2026-11-25, D-64)) — EXECUTING gap-cycle 4 (plans 24–27, owner-approved)
+Plan: 24 of 27 — dispatching
+Status: Executing (gap-цикл №4: спираль-приходы, бейдж, таблица-выравнивание, финал)
+Last activity: 2026-12-18 — приёмка цикла 3 по блокам (2 не ok: спираль, таблица; замечание: бейдж), планы 24–27 утверждены и закоммичены
 
-Progress: [██████████] 7/8 фаз + 4.1 plans 23/23 (3 gap-цикла UAT закрыто)
+Progress: [██████████] 7/8 фаз + 4.1 plans 23/27 (4 gap-цикла UAT: цикл 4 в работе)
 
 ## Performance Metrics
 
@@ -296,6 +296,9 @@ Recent decisions affecting current work:
 - [Phase 04.1]: [4.1-19..23] Gap-цикл №3 (ревью владельца 2026-12-18, 4 «не ok») исполнен за 5 волн: backward-путь — каноническая цепочка владельца 9/9/24 («∂» = mse/bce-grad = последний forward-шаг, backward с прихода ∂ŷ на ŷ с реверсом анимации, веер «·»+b₁ без значений, arrival-шаги ∂w₁,₁/∂x, спираль 21→24 с arrivals 15/19/23); drill-ownership — sampleStepRecords (замороженные записи шагов сэмпла, сброс на границах, FF бит-идентичен), кликабельно всё всегда, неисполненное → «н/д»-разбор с формулами, «Число не найдено» недостижимо, «точное значение» удалено (TerminalPanel сохранён), матрица 10×8 с эталонными числами; футер — Kbd внутри кнопки справа (паттерн «← к шагу Esc»), высота 48px по кнопке (суперсессия 72px), лента без скролла (scrollbar-width none, вертикальная вместимость гейтом); таблица — fixed-grid равных колонок (MIN_COL_PX 72), hover полного числа через kit Tooltip (нативный title исключён, политика «один вариант сделать одну вещь»), стабильность ±0px float-exact
 - [Phase 04.1]: [4.1-23] Финал цикла 3: e2e ×2 бит-идентично (shasum 14/14 кадров: 9 op-кадров цепочки 9 + 2 scatter + spiral + 2 lecture), NFR-01 3.614/3.295/3.379 мкс/клик (запас ×27 700), docs-sync D-67 (все 5 ответов владельца), DOCS-01 M=9/24, DESIGN «высоте кнопки», глоссарий kit-тултипов; freeze diff 0; отклонений в цикле 19–23 — только Rules 1/3 (7 шт), Rule 4 не потребовался
 - [Phase 04.1]: Цикл 3 закрыт — приёмка владельца: re-judge четырёх «не ok» (backward-путь, drill, Kbd, сетка) + 🚩 дискреции (эстетика чипа/футера 48px, невидимый скроллбар, «н/д»-форма, TerminalPanel exact-row, живой параметр, MIN_COL_PX 72, спиральный arrival-маппинг)
+
+- [Phase 04.1]: [Цикл 4] Приёмка цикла 19–23 (2026-12-18, блочный проход): спираль — не ok («пропущены шаги z1,2/a1,2/z2,2/a2,2/z3,1/ŷ и зеркально в backward»; уточнение «по вертикали загораются сразу все значения»; схема 24→33 апрувнута: forward 16 — приходы z1/a1/z2/a2/z3/ŷ после операций слоя, backward 16 — приходы ∂z3/∂z2/∂z1, приход вертикали = ОДИН шаг, числа переезжают на приход); drill — ok полностью; футер/лента — ok + замечание: бейдж forward/backward слишком высокий → компактная пилюля как до 4.1 (снять h-10 из 4.1-16; позиция слева и футер 48px не меняются); таблица — не ok («x шире y и ŷ») — диагноз: DOM-ширины равны (дельта ≤0.04px на 12 комбинациях вьюпорт×урок), корень — смешанное выравнивание (first/last left, средние right) кластеризует числа; выбор владельца: ВСЕ ВЛЕВО (центр отклонён — formatKey переменной разрядности); + гейт класса ошибки в e2e-44 (computed text-align единообразен); финал — ok
+- [Phase 04.1]: [Цикл 4] Планы 24–27: 24 — спираль 33 шага (приход-шаги hop-ами без оп, sum(ops)=21, «∂»=s16 forward, числа на приходе — зеркало урока 1); 25 — бейдж без h-10 (~20px); 26 — таблица all-left + гейт text-align в тесте 44; 27 — финал (baseline ×2 shasum, NFR-01, D-68, DOCS-01 M=9/9/33). Волны sequential: 24→25→26→27; после 27 — re-приёмка 3 «не ok», затем /gsd-verify-work 4.1
 
 ### Pending Todos
 
