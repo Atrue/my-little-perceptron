@@ -4,11 +4,11 @@ milestone: v1.3
 current_phase: "04.1"
 current_phase_name: Правки UX walkthrough (INSERTED 2026-11-25, D-64)
 status: executing
-stopped_at: Completed 4.1-26-SUMMARY.md (gap-cycle 4, wave 26/27); next — plan 4.1-27 (финал: baseline ×2, NFR-01, D-68)
-last_updated: "2026-12-18T12:18:43.000Z"
+stopped_at: Gap-cycle 4 closed (plans 24-27 executed 2026-12-18, gates green) — ready for owner re-acceptance (3 items), then /gsd-verify-work 4.1
+last_updated: "2026-12-18T12:32:43.000Z"
 last_activity: 2026-12-18
-last_activity_desc: 4.1-26 исполнен — таблица all-left (сетка 4.1-22 не тронута), гейт text-align в e2e-44 на трёх уроках
-state_head: 061bcbf590954b3ae649ebd1a213e03fcdd2906e
+last_activity_desc: 4.1-27 исполнен — финал цикла 4: baseline ×3 shasum 14/14, NFR-01 3.42–3.46 мкс/клик, docs-sync D-68/DOCS-01 9/9/33
+state_head: 5626d9434adcf309b0b22f67b1585d2e73e6d641
 progress:
   total_phases: 8
   completed_phases: 7
@@ -27,12 +27,12 @@ See: .planning/PROJECT.md (updated 2026-11-25)
 
 ## Current Position
 
-Phase: 04.1 (Правки UX walkthrough (INSERTED 2026-11-25, D-64)) — EXECUTING gap-cycle 4 (plans 24–27, owner-approved)
-Plan: 26 of 27 — complete
-Status: Executing (gap-цикл №4, волна 27 — финал)
-Last activity: 2026-12-18 — 4.1-26 executed (таблица all-left, гейт единообразия text-align)
+Phase: 04.1 (Правки UX walkthrough (INSERTED 2026-11-25, D-64)) — PLANS COMPLETE 27/27; gap-cycle 4 closed, ready for owner re-acceptance
+Plan: 27 of 27 — complete
+Status: Awaiting owner re-acceptance (спираль-приходы, бейдж, таблица all-left) → /gsd-verify-work 4.1
+Last activity: 2026-12-18 — 4.1-27 executed (e2e ×3 бит-идентично 14/14, NFR-01 3.42–3.46 мкс/клик, D-68)
 
-Progress: [██████████] 7/8 фаз + 4.1 plans 23/27 (4 gap-цикла UAT: цикл 4 в работе)
+Progress: [██████████] 7/8 фаз + 4.1 plans 27/27 (4 gap-цикла UAT закрыто)
 
 ## Performance Metrics
 
@@ -116,6 +116,10 @@ Progress: [██████████] 7/8 фаз + 4.1 plans 23/27 (4 gap-�
 | Phase 04.1 P21 | 10 min | 4 tasks | 5 files |
 | Phase 04.1 P22 | 8 min | 3 tasks | 3 files |
 | Phase 04.1 P23 | 12 min | 3 tasks | 9 files |
+| Phase 04.1 P24 | 12 min | 3 tasks | 7 files |
+| Phase 04.1 P25 | 9 min | 2 tasks | 2 files |
+| Phase 04.1 P26 | 4 min | 2 tasks | 2 files |
+| Phase 04.1 P27 | 9 min | 3 tasks | 8 files |
 | Phase 04.1 P18 | 17 min | 3 tasks | 9 files |
 
 ## Accumulated Context
@@ -308,6 +312,9 @@ Recent decisions affecting current work:
 
 - [Phase 04.1]: [4.1-26] Таблица — единое left-выравнивание (text-align right снят, first/last спец-кейсы удалены; сетка 4.1-22 построчно не тронута); e2e-44 + гейт единообразия: computed text-align всех th + td первой строки = 'left' на уроках 2/1/спирали (класс «смешанное выравнивание» закрыт по построению); гейты 4.1-22 (±0.5px/±0px/1024/320/тултип/absence title) зелёные; tailwind-классов выравнивания на ячейках нет; отклонений нет (2 оговорки в букве плана); docs-sync для 27: stale-коммент App.tsx ~273–275 (h-10), по выравниванию stale нет; UAT 🚩: колонки видимы равными
 
+- [Phase 04.1]: [4.1-24..27] Gap-цикл №4 (приёмка цикла 19–23: спираль не ok, бейдж замечание, таблица не ok) исполнен за 4 волны: спираль — 33 шага (16F/16B/1U, sum(ops)=21) с приход-вертикалями (forward 3/5/8/10/13/15, backward 19/24/29 — вертикаль одним шагом, числа на приходе — зеркало урока 1, «∂»=s16 forward); бейдж фазы — компактный 18.39px (h-10 снят, self-center, пин ±0.5px); таблица — all-left (сетка 4.1-22 построчно не тронута) + гейт единообразия text-align в e2e-44 на трёх уроках; финал — baseline ×3 shasum 14/14, NFR-01 3.421/3.446/3.456 мкс/клик (запас ×29 000), docs-sync D-68/DOCS-01 M=9/9/33/UI-SPEC/DESIGN/App.tsx-коммент; отклонения цикла — Rule 1/3 (план 24, 3 шт), Rule 4 не потребовался; freeze diff 0
+- [Phase 04.1]: Цикл 4 закрыт — re-приёмка владельца: (1) спиральный приход-маппинг (числа вертикали разом на приходе, «∂»=16, backward ∂z-приходы), (2) эстетика бейджа 18.4px, (3) «колонки видимы равными» left-таблицы; затем /gsd-verify-work 4.1
+
 ### Pending Todos
 
 - `.planning/todos/pending/deferred-h2-h3-validation.md` — отложенный этап H2/H3 (сбор данных + вердикт). **Активация: только явный запрос владельца, после завершения разработки; в планы фаз не включать** (D-24).
@@ -337,6 +344,6 @@ Recent decisions affecting current work:
 
 ## Session Continuity
 
-Last session: 2026-12-18T09:24:00.000Z
-Stopped at: Gap-cycle 3 closed 23/23 — awaiting owner acceptance/UAT
+Last session: 2026-12-18T12:32:43.000Z
+Stopped at: Gap-cycle 4 closed 27/27 — awaiting owner re-acceptance
 Resume file: None
