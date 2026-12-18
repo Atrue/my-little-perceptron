@@ -4,11 +4,11 @@ milestone: v1.3
 current_phase: "04.1"
 current_phase_name: Правки UX walkthrough (INSERTED 2026-11-25, D-64)
 status: executing
-stopped_at: Cycle 4 planned (plans 24-27, owner-approved scope) — wave 24 dispatching; приёмка цикла 3: спираль/таблица не ok, бейдж замечание
-last_updated: "2026-12-18T11:30:00.000Z"
+stopped_at: Completed 4.1-24-SUMMARY.md (gap-cycle 4, wave 24/27); next — plan 4.1-25 (бейдж)
+last_updated: "2026-12-18T12:05:21.000Z"
 last_activity: 2026-12-18
-last_activity_desc: приёмка цикла 3 по блокам (спираль не ok → цикл 4 апрувнут, drill ok, футер ok + бейдж, таблица не ok → all-left, финал ok); планы 24–27 написаны и закоммичены
-state_head: 4c889e0
+last_activity_desc: 4.1-24 исполнен — спираль 33 шага с приход-вертикалями (числа на приходе, walk/опы не тронуты, e2e 45)
+state_head: b8855be8a0a051096a52755a54018eb5cddcf540
 progress:
   total_phases: 8
   completed_phases: 7
@@ -28,9 +28,9 @@ See: .planning/PROJECT.md (updated 2026-11-25)
 ## Current Position
 
 Phase: 04.1 (Правки UX walkthrough (INSERTED 2026-11-25, D-64)) — EXECUTING gap-cycle 4 (plans 24–27, owner-approved)
-Plan: 24 of 27 — dispatching
-Status: Executing (gap-цикл №4: спираль-приходы, бейдж, таблица-выравнивание, финал)
-Last activity: 2026-12-18 — приёмка цикла 3 по блокам (2 не ok: спираль, таблица; замечание: бейдж), планы 24–27 утверждены и закоммичены
+Plan: 24 of 27 — complete
+Status: Executing (gap-цикл №4, волна 25 следующая)
+Last activity: 2026-12-18 — 4.1-24 executed (спираль 33 шага: приход-вертикали, числа на приходе)
 
 Progress: [██████████] 7/8 фаз + 4.1 plans 23/27 (4 gap-цикла UAT: цикл 4 в работе)
 
@@ -299,6 +299,10 @@ Recent decisions affecting current work:
 
 - [Phase 04.1]: [Цикл 4] Приёмка цикла 19–23 (2026-12-18, блочный проход): спираль — не ok («пропущены шаги z1,2/a1,2/z2,2/a2,2/z3,1/ŷ и зеркально в backward»; уточнение «по вертикали загораются сразу все значения»; схема 24→33 апрувнута: forward 16 — приходы z1/a1/z2/a2/z3/ŷ после операций слоя, backward 16 — приходы ∂z3/∂z2/∂z1, приход вертикали = ОДИН шаг, числа переезжают на приход); drill — ok полностью; футер/лента — ok + замечание: бейдж forward/backward слишком высокий → компактная пилюля как до 4.1 (снять h-10 из 4.1-16; позиция слева и футер 48px не меняются); таблица — не ok («x шире y и ŷ») — диагноз: DOM-ширины равны (дельта ≤0.04px на 12 комбинациях вьюпорт×урок), корень — смешанное выравнивание (first/last left, средние right) кластеризует числа; выбор владельца: ВСЕ ВЛЕВО (центр отклонён — formatKey переменной разрядности); + гейт класса ошибки в e2e-44 (computed text-align единообразен); финал — ok
 - [Phase 04.1]: [Цикл 4] Планы 24–27: 24 — спираль 33 шага (приход-шаги hop-ами без оп, sum(ops)=21, «∂»=s16 forward, числа на приходе — зеркало урока 1); 25 — бейдж без h-10 (~20px); 26 — таблица all-left + гейт text-align в тесте 44; 27 — финал (baseline ×2 shasum, NFR-01, D-68, DOCS-01 M=9/9/33). Волны sequential: 24→25→26→27; после 27 — re-приёмка 3 «не ok», затем /gsd-verify-work 4.1
+
+- [Phase 04.1]: [4.1-24] Спираль — 33 шага (16F/16B/1U, sum(ops)=21): приход-вертикали одним шагом — forward 3/5/8/10/13/15 (z1/a1/z2/a2/z3/ŷ), backward 19/24/29 (∂z3/∂z2/∂z1), hop-ы без оп; «∂»=s16 forward, update s33; числа переезжают на приход (гейты биндингов: value z1→s3 НЕ s2 и т.д., ∂z-грады с приходов, ∂a-гейты tanh-станций — с arrival слоя 21/26 по прежней семантике); поведенческие e2e-пины обеих сторон канона (после s2 н/д → после s3 все z1 разом); walk/опы/эталон/drill-рефы не тронуты
+- [Phase 04.1]: [4.1-24] Отклонения: Rule 1 (∂a-гейты tanh-станций — arrival слоя, юнит-гейт поймал), Rule 3 (пути тестов: compGraph в src/ui/graph/, formulaSubstitution в src/ui/operation/; scenarioTables снимок 24→33, formulaSubstitution records[11]→[17] — механическая переиндексация); гейты: 362 unit, lint 0, e2e 45 (новый тест 45 — backward-приходы), tsc 0; визуальный приход-маппинг — owner-UAT 🚩
+- [Phase 04.1]: [4.1-24] Индексы для приёмки: «∂» = клик 16; приходы forward 3/5/8/10/13/15, backward 19/24/29; update 33; L3_CLICKS=33 (динамический из спека); лента 33 пилюль — гейты 4.1-21 зелёные; для плана 25: blockers нет
 
 ### Pending Todos
 
