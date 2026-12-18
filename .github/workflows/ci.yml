@@ -65,6 +65,9 @@ jobs:
       - uses: gitleaks/gitleaks-action@dcedce43c6f43de0b836d1fe38946645c9c638dc # v2
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          # Пин версии: дефолт экшена 8.24.3 не понимает [[allowlists]]
+          # из .gitleaks.toml; 8.30.1 проверена локально (0 находок)
+          GITLEAKS_VERSION: "8.30.1"
       # OWASP-проверка кода; сканируем исходники, node_modules не нужны
       - name: semgrep (OWASP top-10 + javascript rules)
         run: |
