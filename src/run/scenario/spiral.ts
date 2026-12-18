@@ -522,6 +522,11 @@ const SPIRAL_EDGES: readonly RenderEdge[] = [
  * update (s33). Приход вертикали = ОДИН шаг: все элементы вертикали в nodes
  * разом (уточнение владельца «по вертикали загораются сразу все значения»);
  * приход-шаги — hop-ы БЕЗ вызова движка (sum(ops) = walk.length = 21).
+ * Веер = «·» + b ВМЕСТЕ — потребители градиента (канон владельца
+ * 2026-12-18, re-приёмка cycle 5, план 4.1-30): anchor вееров s21/s26/s31 —
+ * «·»-станция, lit — b-узлы своего слоя (зеркало s7 урока 1), рёбра
+ * «·»→«+»-станция + b→«+»-станция (реверс до lit); «+»-grad шаги
+ * (s20/s25/s30) горят только «+» — b до веера чист (без подсветки и ∂).
  * Рёбра: forward выводится из топологии (edgesInto — входящие станции,
  * анимация до lit-станции), backward — ЯВНЫЕ рёбра у КАЖДОГО шага (канон
  * детерминированности владельца 2026-12-18 — re-приёмка cycle 4 блок 1,
@@ -589,8 +594,15 @@ const SPIRAL_STEP_TABLE: readonly StepDef[] = [
   { ops: [], phase: 'backward', nodes: ['z3'], edges: [flow('z3', 'op:sigmoid')], sourceOp: 11 },
   // «+»3-grad: волна от z3 (b3 не lit — его сторона не анимируется)
   { ops: [12], phase: 'backward', nodes: ['op:add3'], edges: [flow('op:add3', 'z3')] },
-  // веер L3: волна от «+»3
-  { ops: [13], phase: 'backward', nodes: ['op:matvec3'], edges: [flow('op:matvec3', 'op:add3')] },
+  // веер L3: волна от «+»3 — веер = «·» + b3 ВМЕСТЕ (потребители градиента;
+  // канон владельца 2026-12-18 — re-приёмка cycle 5, план 4.1-30): зеркало
+  // s7 урока 1 — anchor «·», lit b3, рёбра «·»→«+» и b→«+» (реверс до lit)
+  {
+    ops: [13],
+    phase: 'backward',
+    nodes: ['op:matvec3', 'b3[0]'],
+    edges: [flow('op:matvec3', 'op:add3'), flow('b3[0]', 'op:add3')],
+  },
   // arrival L3: ∂W3 под весами, ∂a2 под активациями (волна пришла в слой —
   // значения отдельным шагом, как ∂w₁,₁/∂x урока 1). ТОЛЬКО value-узлы:
   // станции tanh2 не горят и не посчитаны на приходе (их шаг — s23; вердикт
@@ -626,15 +638,19 @@ const SPIRAL_STEP_TABLE: readonly StepDef[] = [
     nodes: ['op:add2[0]', 'op:add2[1]', 'op:add2[2]'],
     edges: [flow('op:add2[0]', 'z2[0]'), flow('op:add2[1]', 'z2[1]'), flow('op:add2[2]', 'z2[2]')],
   },
-  // веер L2: волна от «+»2
+  // веер L2: волна от «+»2 — веер = «·» + b2 (канон cycle 6, план 4.1-30):
+  // по каждому нейрону рёбра «·»→«+» и b→«+» (реверс до lit «·»/b2)
   {
     ops: [16],
     phase: 'backward',
-    nodes: ['op:matvec2[0]', 'op:matvec2[1]', 'op:matvec2[2]'],
+    nodes: ['op:matvec2[0]', 'op:matvec2[1]', 'op:matvec2[2]', 'b2[0]', 'b2[1]', 'b2[2]'],
     edges: [
       flow('op:matvec2[0]', 'op:add2[0]'),
       flow('op:matvec2[1]', 'op:add2[1]'),
       flow('op:matvec2[2]', 'op:add2[2]'),
+      flow('b2[0]', 'op:add2[0]'),
+      flow('b2[1]', 'op:add2[1]'),
+      flow('b2[2]', 'op:add2[2]'),
     ],
   },
   // arrival L2: ∂W2 под весами, ∂a1 под активациями — только value-узлы
@@ -668,15 +684,19 @@ const SPIRAL_STEP_TABLE: readonly StepDef[] = [
     nodes: ['op:add1[0]', 'op:add1[1]', 'op:add1[2]'],
     edges: [flow('op:add1[0]', 'z1[0]'), flow('op:add1[1]', 'z1[1]'), flow('op:add1[2]', 'z1[2]')],
   },
-  // веер L1: волна от «+»1
+  // веер L1: волна от «+»1 — веер = «·» + b1 (канон cycle 6, план 4.1-30):
+  // по каждому нейрону рёбра «·»→«+» и b→«+» (реверс до lit «·»/b1)
   {
     ops: [19],
     phase: 'backward',
-    nodes: ['op:matvec1[0]', 'op:matvec1[1]', 'op:matvec1[2]'],
+    nodes: ['op:matvec1[0]', 'op:matvec1[1]', 'op:matvec1[2]', 'b1[0]', 'b1[1]', 'b1[2]'],
     edges: [
       flow('op:matvec1[0]', 'op:add1[0]'),
       flow('op:matvec1[1]', 'op:add1[1]'),
       flow('op:matvec1[2]', 'op:add1[2]'),
+      flow('b1[0]', 'op:add1[0]'),
+      flow('b1[1]', 'op:add1[1]'),
+      flow('b1[2]', 'op:add1[2]'),
     ],
   },
   // arrival L1: ∂W1 под весами, ∂x под входами (у входов tanh-аналога нет —
