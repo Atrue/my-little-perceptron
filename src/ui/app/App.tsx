@@ -192,9 +192,12 @@ export function App() {
           {/* Панель шага (п.10) — верхний трек, xl 4: операция / drill-down;
               экрана эпохи нет (ревью 2026-12-15, бесшовная граница);
               высота = карточке графа (общий трек ряда);
-              мобильный тир — панель сразу под графом */}
+              мобильный тир — панель сразу под графом. Гейт ТОЛЬКО по drill
+              (план 4.1-20, ответ владельца 3): drill открывается и до первого
+              шага (record === null — «н/д»-разбор из спека), «кликабельно
+              всё — всегда» с начального экрана */}
           <section aria-label="Панель шага" className="flex min-h-0 flex-col md:col-span-1 xl:col-span-4">
-            {drill !== null && record !== null ? (
+            {drill !== null ? (
               <NumberDrilldown record={record} drill={drill} />
             ) : (
               <OperationPanel record={record} />

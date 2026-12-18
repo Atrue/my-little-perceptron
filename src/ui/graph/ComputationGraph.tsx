@@ -9,6 +9,7 @@ import { NODE_H, NODE_W, valueOverY, type GraphNode } from './geometry'
 import { visibleRepresentative } from './inventory'
 import { FRAME_TITLE_H } from './frames'
 import { bindingGrad, bindingValue, nodeGrad, nodeValue, renderNodeOf, type RenderNodeLookup } from './graphHint'
+import { drillTargetOf } from '../numbers/drillOwnership'
 import { Button } from '../kit'
 import { useScenario } from '../scenario/ScenarioProvider'
 
@@ -30,6 +31,15 @@ import { useScenario } from '../scenario/ScenarioProvider'
  * амбером подсвечиваются
  * параметры (значения обновляются живым прогоном). Автоскролл (D-64 п.12):
  * якорь группы вне видимой области канвы — плавная прокрутка к узлу.
+ *
+ * КЛИКАБЕЛЬНО ВСЁ — ВСЕГДА (план 4.1-20, ответ владельца 3 от 2026-12-18 —
+ * суперседит «drill недоступен без ошибки»): каждый узел с drill-рефом
+ * открывает drill с НАЧАЛЬНОГО ЭКРАНА до первого шага; владелец клика —
+ * drillTargetOf (собственный шаг элемента / константа сэмпла), исполненность
+ * шага различает режимы рендера drill («н/д»-разбор из спека / замороженная
+ * запись), не кликабельность. Коллапс-блок рамки — drill значения своего
+ * нейрона (шаг гейта output-биндинга). Узел без click в спеке —
+ * некликабелен (спек-данные, не гейт).
  *
  * Значения — live-срезы прогона (инвариант «граф = drill-down = движок»):
  * узел показывает число тогда, когда его операция исполнена в текущем сэмпле,
@@ -257,9 +267,13 @@ export function ComputationGraph({ record }: { record: StepRecord | null }) {
     })
   }, [stepIdx, zoom, anchorX, anchorY])
 
+  // Клик узла — drill ВСЕГДА (ответ владельца 3, план 4.1-20): цель-владелец
+  // — drillTargetOf (собственный шаг / константа); без вычислимой цели —
+  // прежнее поведение (запись текущего шага). no-op-ветки нет.
   const runClick = (node: GraphNode): void => {
     const action = clickOf(renderNodeById, node)
-    if (action !== null) run.openDrill(action.ref)
+    if (action === null) return
+    run.openDrill(action.ref, drillTargetOf(spec, node.id) ?? undefined)
   }
 
   return (
@@ -502,7 +516,14 @@ export function ComputationGraph({ record }: { record: StepRecord | null }) {
                 role="button"
                 tabIndex={0}
                 aria-label={`${f.title} свёрнут: значение ${value === undefined ? 'н/д' : formatKey(value)}; двойной клик раскрывает`}
-                onClick={() => run.openDrill(frame.drill)}
+                onClick={() =>
+                  run.openDrill(
+                    frame.drill,
+                    frame.output !== undefined && 'step' in frame.output && frame.output.step !== undefined
+                      ? { kind: 'step', step: frame.output.step }
+                      : undefined,
+                  )
+                }
                 onDoubleClick={() => toggleFrame(f.id)}
                 onKeyDown={onActivate(() => toggleFrame(f.id))}
               />

@@ -235,6 +235,8 @@ const LESSON2_STEPS: readonly ScenarioStepMeta[] = [
 /**
  * Рамка-нейрон урока 2 (2.1-03): параметры (W×2, b) и операции «·»/«+» —
  * внутри; ŷ — вне. Коллапс-блок несёт живое значение суммы (zPost).
+ * drill — реф суммы z (план 4.1-20: резолвится из записи add-шага — шаг
+ * гейта output-биндинга; прежний реф «ŷ» не резолвился; прецедент спирали).
  */
 const LESSON2_FRAMES: readonly RenderFrame[] = [
   {
@@ -242,7 +244,7 @@ const LESSON2_FRAMES: readonly RenderFrame[] = [
     title: 'Нейрон 1',
     nodes: ['W[0]', 'W[1]', 'b[0]', 'op:matvec', 'op:add'],
     output: ten('zPost', 0, 0, 1),
-    drill: 'ŷ',
+    drill: 'z',
   },
 ]
 
