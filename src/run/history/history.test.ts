@@ -18,7 +18,8 @@ import { SPIRAL_SCENARIO } from '../scenario'
 
 const SPEC = SPIRAL_SCENARIO
 const SAMPLE_COUNT = SPEC.samples.length
-const OPS = SPEC.ops.length
+/** Длина цепочки презентации спирали (кликов на сэмпл) — шаги сэмплов в e2e-стиле. */
+const STEPS = SPEC.render.steps.length
 /** Всех плоских весов спирали: W1×6, b1×3, W2×9, b2×3, W3×3, b3. */
 const WEIGHT_COUNT = 25
 
@@ -91,7 +92,7 @@ describe('Геометрия сессии: sessionGeometryOf + buildLossChartDat
 
   it('сброс внутри эпохи: граница прогона без точки эпохи (эпоха не завершена)', () => {
     // сэмплы 1–2 эпохи 1
-    for (let i = 0; i < 2 * OPS; i++) run.advance()
+    for (let i = 0; i < 2 * STEPS; i++) run.advance()
     run.reset()
     const g = sessionGeometryOf(run.sampleHistory, run.completedEpochs.length, SPEC)
     expect(g.runBounds).toEqual([2])
@@ -113,7 +114,7 @@ describe('Геометрия сессии: sessionGeometryOf + buildLossChartDat
     // текущая эпоха прогона 2 чиста
     expect(chart.line).toHaveLength(0)
     // первые два сэмпла прогона 2: линия растёт правее границы — по точке на сэмпл
-    for (let i = 0; i < 2 * OPS; i++) run.advance()
+    for (let i = 0; i < 2 * STEPS; i++) run.advance()
     const geometry2 = sessionGeometryOf(run.sampleHistory, run.completedEpochs.length, SPEC, {
       runId: run.runId,
       epoch: run.epoch,
@@ -135,7 +136,7 @@ describe('historyLine: непрерывная полилиния всей лос
   it('точки эпох соединены: сортированное слияние dots+line по x монотонно; стык «dot эпохи → сэмпл новой эпохи» без разрыва', () => {
     run.runEpoch() // эпоха 1 завершена: dot на границе SAMPLE_COUNT
     run.advance() // старт эпохи 2 — лосс-точек ещё нет
-    for (let i = 0; i < 2 * OPS; i++) run.advance() // два сэмпла эпохи 2
+    for (let i = 0; i < 2 * STEPS; i++) run.advance() // два сэмпла эпохи 2
     const geometry = sessionGeometryOf(run.sampleHistory, run.completedEpochs.length, SPEC, {
       runId: run.runId,
       epoch: run.epoch,
@@ -178,7 +179,7 @@ describe('historyLine: непрерывная полилиния всей лос
   it('инвариант «график = движок»: числа historyLine — только lossAfter summaries / lossPoints (допуск 1e-9)', () => {
     runTwoEpochs()
     run.advance() // эпоха 3
-    for (let i = 0; i < OPS; i++) run.advance() // один сэмпл текущей эпохи
+    for (let i = 0; i < STEPS; i++) run.advance() // один сэмпл текущей эпохи
     const geometry = sessionGeometryOf(run.sampleHistory, run.completedEpochs.length, SPEC, {
       runId: run.runId,
       epoch: run.epoch,

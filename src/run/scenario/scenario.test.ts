@@ -378,8 +378,8 @@ describe('SPIRAL_SCENARIO: состав (D-52/D-53, константы апру�
       const internal = n.role === 'param' || (n.kind === 'op' && (n.label === '·' || n.label === '+'))
       expect(members.has(n.id), `${n.id} ${internal ? '— внутренний — член рамки' : '— последующее вычисление — вне рамки'}`).toBe(internal)
     }
-    // группы шагов без dangling-ссылок; шагов = 21; anchor/lit/рёбра существуют
-    expect(r.steps).toHaveLength(21)
+    // группы шагов без dangling-ссылок; шагов = 24; anchor/lit/рёбра существуют
+    expect(r.steps).toHaveLength(24)
     const edgeIds = new Set(r.edges.map((e) => `${e.from}->${e.to}`))
     for (const [step, s] of r.steps.entries()) {
       expect(known.has(s.anchor), `шаг ${String(step)}: якорь ${s.anchor} существует`).toBe(true)
@@ -637,29 +637,31 @@ const LINEAR_HOPS: Readonly<Record<string, number>> = {
   'x[1]': 7,
 }
 
-/** Ожидаемые шаги хопов спирали — по слоям от выхода (презентационные
- *  индексы: «∂» 9, приход ŷ 10, sigmoid-grad 11, add/matvec-grad L3 12/13,
- *  tanh-grad L2 14, add/matvec-grad L2 15/16, tanh-grad L1 17,
- *  add/matvec-grad L1 18/19; walked ≥ 11 = презентационным индексам). */
+/** Ожидаемые шаги хопов спирали — по правилу прихода (канон владельца
+ *  2026-12-18: значение на станции, куда пришла волна; 0-based индексы):
+ *  «∂» 9, приход ŷ 10, sigmoid-grad 11, add-grad L3 12, веер L3 13,
+ *  arrival L3 14 (a2/W3), tanh-grad L2 15, add-grad L2 16, веер L2 17,
+ *  arrival L2 18 (a1/W2), tanh-grad L1 19, add-grad L1 20, веер L1 21,
+ *  arrival L1 22 (x/W1); walked ≥ 11 = презентационным индексам. */
 const SPIRAL_HOPS: Readonly<Record<string, number>> = Object.fromEntries(
   [
-    ...['x[0]', 'x[1]'].map((id) => [id, 19] as const),
-    ...Array.from({ length: 6 }, (_, m) => [`W1[${String(m)}]`, 19] as const),
-    ...Array.from({ length: 3 }, (_, j) => [`b1[${String(j)}]`, 18] as const),
-    ...Array.from({ length: 3 }, (_, j) => [`op:matvec1[${String(j)}]`, 17] as const),
-    ...Array.from({ length: 3 }, (_, j) => [`op:add1[${String(j)}]`, 17] as const),
-    ...Array.from({ length: 3 }, (_, j) => [`z1[${String(j)}]`, 17] as const),
-    ...Array.from({ length: 3 }, (_, j) => [`op:tanh1[${String(j)}]`, 16] as const),
-    ...Array.from({ length: 3 }, (_, j) => [`a1[${String(j)}]`, 16] as const),
-    ...Array.from({ length: 9 }, (_, m) => [`W2[${String(m)}]`, 16] as const),
-    ...Array.from({ length: 3 }, (_, j) => [`b2[${String(j)}]`, 15] as const),
-    ...Array.from({ length: 3 }, (_, j) => [`op:matvec2[${String(j)}]`, 14] as const),
-    ...Array.from({ length: 3 }, (_, j) => [`op:add2[${String(j)}]`, 14] as const),
-    ...Array.from({ length: 3 }, (_, j) => [`z2[${String(j)}]`, 14] as const),
-    ...Array.from({ length: 3 }, (_, j) => [`op:tanh2[${String(j)}]`, 13] as const),
-    ...Array.from({ length: 3 }, (_, j) => [`a2[${String(j)}]`, 13] as const),
-    ...Array.from({ length: 3 }, (_, m) => [`W3[${String(m)}]`, 13] as const),
-    ...[['b3[0]', 12], ['op:matvec3', 11], ['op:add3', 11], ['z3', 11], ['op:sigmoid', 9], ['ŷ', 10]] as const,
+    ...['x[0]', 'x[1]'].map((id) => [id, 22] as const),
+    ...Array.from({ length: 6 }, (_, m) => [`W1[${String(m)}]`, 22] as const),
+    ...Array.from({ length: 3 }, (_, j) => [`b1[${String(j)}]`, 21] as const),
+    ...Array.from({ length: 3 }, (_, j) => [`op:matvec1[${String(j)}]`, 21] as const),
+    ...Array.from({ length: 3 }, (_, j) => [`op:add1[${String(j)}]`, 20] as const),
+    ...Array.from({ length: 3 }, (_, j) => [`z1[${String(j)}]`, 20] as const),
+    ...Array.from({ length: 3 }, (_, j) => [`op:tanh1[${String(j)}]`, 18] as const),
+    ...Array.from({ length: 3 }, (_, j) => [`a1[${String(j)}]`, 18] as const),
+    ...Array.from({ length: 9 }, (_, m) => [`W2[${String(m)}]`, 18] as const),
+    ...Array.from({ length: 3 }, (_, j) => [`b2[${String(j)}]`, 17] as const),
+    ...Array.from({ length: 3 }, (_, j) => [`op:matvec2[${String(j)}]`, 17] as const),
+    ...Array.from({ length: 3 }, (_, j) => [`op:add2[${String(j)}]`, 16] as const),
+    ...Array.from({ length: 3 }, (_, j) => [`z2[${String(j)}]`, 16] as const),
+    ...Array.from({ length: 3 }, (_, j) => [`op:tanh2[${String(j)}]`, 14] as const),
+    ...Array.from({ length: 3 }, (_, j) => [`a2[${String(j)}]`, 14] as const),
+    ...Array.from({ length: 3 }, (_, m) => [`W3[${String(m)}]`, 14] as const),
+    ...[['b3[0]', 13], ['op:matvec3', 13], ['op:add3', 12], ['z3', 12], ['op:sigmoid', 11], ['ŷ', 10]] as const,
   ].map(([id, step]) => [id, step]),
 )
 
@@ -716,25 +718,50 @@ describe('волна ∂: значения градиентов появляют
     }
   })
 
-  it('(волна) спираль: хопы по слоям от выхода — «∂» 9; ŷ 10; z3 11; b3 12; a2/W3 13; z2 14; b2 15; a1/W2 16; z1 17; b1 18; x/W1 19', () => {
+  it('(волна) спираль: хопы по правилу прихода — «∂» 9; ŷ 10; σ 11; z3 12; веер L3 13; a2/W3 14; z2 16; веер L2 17; a1/W2 18; z1 20; веер L1 21; x/W1 22', () => {
     const spec = SPIRAL_SCENARIO
     // через «∂» (9): на узлах ещё ничего; hop (10) — ŷ
     expect(gradAfter(spec, 9, 'ŷ'), 'ŷ до hop-прихода — «н/д»').toBeUndefined()
     expect(gradAfter(spec, 10, 'ŷ'), 'ŷ с hop-прихода').toBeDefined()
     expect(gradAfter(spec, 10, 'z3'), 'z3 до sigmoid-grad — «н/д»').toBeUndefined()
-    // через matvec-grad L3 (13): z3-семейство, b3, a2/W3 — числа; z2-семейство ещё нет
-    for (const id of ['z3', 'op:add3', 'op:matvec3', 'b3[0]', 'a2[0]', 'W3[0]']) {
-      expect(gradAfter(spec, 13, id), `${id}: хопы слоёв 11–13`).toBeDefined()
+    // через sigmoid-grad (11): σ — число (∂ŷ); z3-семейство ещё нет
+    expect(gradAfter(spec, 11, 'op:sigmoid'), '∂ŷ под σ — шагом sigmoid-grad').toBeDefined()
+    // через add-grad L3 (12): z3/op:add3 — числа; веер L3 ещё нет
+    for (const id of ['z3', 'op:add3']) {
+      expect(gradAfter(spec, 12, id), `${id}: хоп 12`).toBeDefined()
     }
-    expect(gradAfter(spec, 13, 'z2[0]'), 'z2 до tanh-grad L2 — «н/д»').toBeUndefined()
-    // через matvec-grad L2 (16): z2/b2/a1/W2 — числа; z1-семейство ещё нет
-    for (const id of ['z2[1]', 'op:add2[1]', 'b2[1]', 'a1[1]', 'W2[4]']) {
-      expect(gradAfter(spec, 16, id), `${id}: хопы слоёв 14–16`).toBeDefined()
+    expect(gradAfter(spec, 12, 'op:matvec3'), 'веер L3 — следующий шаг').toBeUndefined()
+    // через веер L3 (13): matvec3/b3 — числа; a2/W3 ещё нет (arrival)
+    expect(gradAfter(spec, 13, 'op:matvec3'), 'веер L3 — число').toBeDefined()
+    expect(gradAfter(spec, 13, 'b3[0]'), 'веер L3: b3 — число').toBeDefined()
+    expect(gradAfter(spec, 13, 'a2[0]'), 'a2 до arrival L3 — «н/д»').toBeUndefined()
+    // через arrival L3 (14): a2/W3/tanh2 — числа; z2-семейство ещё нет
+    for (const id of ['a2[0]', 'W3[0]', 'op:tanh2[0]']) {
+      expect(gradAfter(spec, 14, id), `${id}: arrival L3`).toBeDefined()
     }
-    expect(gradAfter(spec, 16, 'z1[2]'), 'z1 до tanh-grad L1 — «н/д»').toBeUndefined()
-    // через matvec-grad L1 (19): всё
+    expect(gradAfter(spec, 14, 'z2[0]'), 'z2 до tanh-grad L2 — «н/д»').toBeUndefined()
+    // через add-grad L2 (16): z2/op:add2 — числа; веер L2 ещё нет
+    for (const id of ['z2[1]', 'op:add2[1]']) {
+      expect(gradAfter(spec, 16, id), `${id}: хоп 16`).toBeDefined()
+    }
+    expect(gradAfter(spec, 16, 'op:matvec2[1]'), 'веер L2 — следующий шаг').toBeUndefined()
+    // через веер L2 (17): matvec2/b2 — числа; a1/W2 ещё нет (arrival)
+    expect(gradAfter(spec, 17, 'b2[1]'), 'веер L2: b2 — число').toBeDefined()
+    expect(gradAfter(spec, 17, 'a1[1]'), 'a1 до arrival L2 — «н/д»').toBeUndefined()
+    // через arrival L2 (18): a1/W2/tanh1 — числа; z1-семейство ещё нет
+    for (const id of ['a1[1]', 'W2[4]', 'op:tanh1[1]']) {
+      expect(gradAfter(spec, 18, id), `${id}: arrival L2`).toBeDefined()
+    }
+    expect(gradAfter(spec, 18, 'z1[2]'), 'z1 до tanh-grad L1 — «н/д»').toBeUndefined()
+    // через add-grad L1 (20): z1/op:add1 — числа; веер L1 ещё нет
+    expect(gradAfter(spec, 20, 'z1[0]'), 'z1 — хоп 20').toBeDefined()
+    expect(gradAfter(spec, 20, 'op:matvec1[0]'), 'веер L1 — следующий шаг').toBeUndefined()
+    // через веер L1 (21): matvec1/b1 — числа; x/W1 ещё нет (arrival)
+    expect(gradAfter(spec, 21, 'b1[0]'), 'веер L1: b1 — число').toBeDefined()
+    expect(gradAfter(spec, 21, 'W1[0]'), 'W1 до arrival L1 — «н/д»').toBeUndefined()
+    // через arrival L1 (22): всё
     for (const id of ['z1[0]', 'op:add1[0]', 'b1[0]', 'W1[0]', 'x[0]', 'x[1]']) {
-      expect(gradAfter(spec, 19, id), `${id}: backward завершён`).toBeDefined()
+      expect(gradAfter(spec, 22, id), `${id}: backward завершён`).toBeDefined()
     }
   })
 
