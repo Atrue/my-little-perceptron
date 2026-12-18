@@ -1,0 +1,59 @@
+name: deploy
+
+# Релиз = мердж в main. Сборка выполняется в CI (vercel build), затем выкат,
+# healthz + smoke; при падении смоука — автоматический откат на предыдущую выкатку.
+# Git Integration в Vercel НЕ подключаем, чтобы не было двойных деплоев.
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+concurrency:
+  group: production
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    env:
+      VERCEL_TOKEN: ${{ secrets.VERCEL_TOKEN }}
+      VERCEL_ORG_ID: ${{ secrets.VERCEL_ORG_ID }}
+      VERCEL_PROJECT_ID: ${{ secrets.VERCEL_PROJECT_ID }}
+    steps:
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
+      - uses: pnpm/action-setup@f40ffcd9367d9f12939873eb1018b921a783ffaa # v4
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
+        with:
+          node-version: 22
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+
+      # vercel CLI не входит в зависимости проекта (dev-only инструмент CI)
+      - name: install vercel CLI
+        run: npm install -g vercel@69.5.0
+
+      # Сборка локально в CI, а не на билдерах Vercel: детерминированный тулчейн,
+      # prebuild-хук пишет public/healthz.json с sha проверяемого коммита.
+      - name: vercel pull + build
+        run: |
+          vercel pull --yes --environment=production --token="$VERCEL_TOKEN"
+          vercel build --prod --token="$VERCEL_TOKEN"
+
+      - name: deploy to production
+        run: |
+          vercel deploy --prebuilt --prod --token="$VERCEL_TOKEN" | tee deploy.log
+          # последний .vercel.app URL в выводе — immutable-адрес этого выката
+          grep -Eo 'https://[^[:space:]]+\.vercel\.app' deploy.log | tail -1 > deploy_url.txt
+
+      - name: healthz + smoke
+        run: scripts/smoke.sh "$(cat deploy_url.txt)" "$(git rev-parse --short HEAD)"
+
+      # Смоук красный — уводим прод обратно на предыдущую выкатку
+      - name: rollback (smoke не прошёл)
+        if: failure()
+        run: |
+          vercel rollback "$(cat deploy_url.txt)" --token="$VERCEL_TOKEN" \
+            || echo "rollback пропущен: нет предыдущей production-выкатки (первый деплой)"

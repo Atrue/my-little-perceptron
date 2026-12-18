@@ -1,0 +1,7 @@
+# CodeRabbit: независимое AI-ревью PR. Фокус — на коде;
+# планировочные артефакты GSD и лок-файл не ревьюим.
+reviews:
+  path_filters:
+    - "!.planning/**"
+    - "!artifacts/**"
+    - "!pnpm-lock.yaml"
