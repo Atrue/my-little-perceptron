@@ -4,16 +4,16 @@ milestone: v1.3
 current_phase: "04.1"
 current_phase_name: Правки UX walkthrough (INSERTED 2026-11-25, D-64)
 status: executing
-stopped_at: Completed 4.1-17-SUMMARY.md (gap-цикл re-ревью 2026-12-15; далее — финальный план 18)
-last_updated: "2026-12-17T19:25:31.000Z"
-last_activity: 2026-12-17
-last_activity_desc: 4.1-17 исполнен — лосс-чарт непрерывной полилинией, таблица колонной сеткой + доскролл, absence ✓ подтверждён
-state_head: 1011a5ca917a6b5b9c943d2a9082ec2a1730a469
+stopped_at: Phase 04.1 execution complete — 18/18 SUMMARY (gap-цикл re-ревью 2026-12-15 закрыт планами 13–18); next command /gsd-verify-work 4.1
+last_updated: "2026-12-18T06:12:12.000Z"
+last_activity: 2026-12-18
+last_activity_desc: 4.1-18 исполнен — финал цикла: e2e ×2 бит-идентично (13/13 кадров shasum), NFR-01 5.165 мкс/клик (запас ×19 361), docs-sync D-66
+state_head: 053961f663887d0d0abea35b3bcb13c3e44a0865
 progress:
   total_phases: 8
   completed_phases: 7
   total_plans: 62
-  completed_plans: 61
+  completed_plans: 62
 ---
 
 # Project State
@@ -27,12 +27,12 @@ See: .planning/PROJECT.md (updated 2026-11-25)
 
 ## Current Position
 
-Phase: 04.1 (Правки UX walkthrough (INSERTED 2026-11-25, D-64)) — EXECUTING (gap-цикл 14–18)
-Plan: 17 of 18 — complete
-Status: Executing
-Last activity: 2026-12-17 — 4.1-17 executed (лосс-полилиния, колонная сетка таблицы, доскролл)
+Phase: 04.1 (Правки UX walkthrough (INSERTED 2026-11-25, D-64)) — PLANS COMPLETE (18/18), ready for verify-work
+Plan: 18 of 18 — complete
+Status: Plans complete — next command /gsd-verify-work 4.1
+Last activity: 2026-12-18 — 4.1-18 executed (e2e ×2 бит-идентично, NFR-01 5.165 мкс/клик, docs-sync D-66)
 
-Progress: [███████▌--] 87% (7/8 фаз v1.3+4.1)
+Progress: [████████▊-] 94% (7/8 фаз + 4.1 plans 18/18)
 
 ## Performance Metrics
 
@@ -111,6 +111,7 @@ Progress: [███████▌--] 87% (7/8 фаз v1.3+4.1)
 | Phase 04.1 P15 | 28 min | 3 tasks | 15 files |
 | Phase 04.1 P16 | 13 min | 3 tasks | 5 files |
 | Phase 04.1 P17 | 11 min | 3 tasks | 5 files |
+| Phase 04.1 P18 | 17 min | 3 tasks | 9 files |
 
 ## Accumulated Context
 
@@ -268,6 +269,11 @@ Recent decisions affecting current work:
 - [Phase 04.1]: [4.1-17] Таблица «Примеров» (блоки 8.1–8.3): колонная сетка одной таблицей (table-row; legacy .sample-row{display:flex} был корнем расцентровки колонок — Rule 1, table-layout:fixed не лечил и резал бы float-входы спирали); чёрная обводка снизу ячеек убрана; доскролл до активной строки в обе стороны (toPass rect + trackPageErrors; клик от завершённого сэмпла стартует следующую эпоху — контракт nextSampleStart); reduced-motion instant — human_judgment (не эмулируется Playwright)
 - [Phase 04.1]: [4.1-17] Absence ✓ — только подтверждение removal 4.1-13 (док-комментарии ExamplesPanel синхронизированы; повторной реализации нет); остаток stale ✓-док-комментариев вне файлов плана (datasetColumns.test.ts:7–8, ScatterView.tsx:38) — наблюдение для docs-sync/UAT
 
+- [Phase 04.1]: [4.1-18] Финал gap-цикла re-ревью 2026-12-15: e2e двойной прогон бит-идентичен (D-59) — shasum -a 256 e2e/screenshots 13/13 кадров идентичны (тройное подтверждение, включая контрольный прогон после docs-правок); baseline поверхности цикла = op-01…08 (модель-цепочка) + scatter ×2 + spiral-step-01 + lecture ×2
+- [Phase 04.1]: [4.1-18] NFR-01 на форме цикла: 5.165 мкс/клик «Шаг» (воспроизведение 4.730; прогрев 200 → 5×200 батчей; hop-шаги движок не зовут) — запас ×19 361 к порогу 100 мс; замер временным vitest-итом, не закоммичен (прецедент 07/12)
+- [Phase 04.1]: [4.1-18] Docs-sync цикла (D-66 в DECISIONS.md): DOCS-01 ревизован под фактическую длину цепочки (M = длине spec.render.steps — 8 линейных/21 спираль; «7 у линейных» переформулированы), UI-SPEC §по факту планов 14–17, DESIGN §4/§9a, глоссарий PROJECT (модель-цепочка/hop-шаг/∂-цель/подстановка), модульные README; freeze — .oxlintrc.json/package.json/pnpm-lock.yaml/structure.test.ts diff 0
+- [Phase 04.1 → исполнение gap-цикла завершено, 2026-12-18]: планы 14–18 исполнены за 5 волн (14 мин/28/13/11/17, 10+ коммитов, отклонения — только Rules 1–3, Rule 4 ни разу); финальные гейты — 347 юнитов / lint 0 ошибок / e2e 42×2 бит-идентично; 18/18 SUMMARY; блокеров для verify-work нет — следующая команда /gsd-verify-work 4.1
+
 ### Pending Todos
 
 - `.planning/todos/pending/deferred-h2-h3-validation.md` — отложенный этап H2/H3 (сбор данных + вердикт). **Активация: только явный запрос владельца, после завершения разработки; в планы фаз не включать** (D-24).
@@ -297,6 +303,6 @@ Recent decisions affecting current work:
 
 ## Session Continuity
 
-Last session: 2026-12-17T19:25:31.000Z
-Stopped at: Completed 4.1-17-SUMMARY.md (next: plan 4.1-18 — финал gap-цикла)
+Last session: 2026-12-18T06:12:12.000Z
+Stopped at: Phase 04.1 plans complete 18/18 — ready for /gsd-verify-work 4.1
 Resume file: None
