@@ -407,7 +407,9 @@ const SPIRAL_EDGES: readonly RenderEdge[] = [
     flow(`op:add1[${String(j)}]`, `z1[${String(j)}]`),
     flow(`z1[${String(j)}]`, `op:tanh1[${String(j)}]`),
     flow(`op:tanh1[${String(j)}]`, `a1[${String(j)}]`),
-    flow(`a1[${String(j)}]`, `op:matvec2[${String(j)}]`),
+    // dense W2: каждая строка matvec2[j] читает все три a1 (ревью PR #3 —
+    // было только совпадение по индексу, 6 зависимостей терялись)
+    ...[0, 1, 2].map((m) => flow(`a1[${String(m)}]`, `op:matvec2[${String(j)}]`)),
   ]),
   ...BASE_ROWS.flatMap((_, j): RenderEdge[] => [
     ...[0, 1, 2].map((m) => flow(W2_IDS[j * 3 + m]!, `op:matvec2[${String(j)}]`)),

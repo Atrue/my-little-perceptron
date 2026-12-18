@@ -81,7 +81,8 @@ const LESSONS: readonly LessonCase[] = [
     spec: SPIRAL_SCENARIO,
     snap: {
       nodes: 62,
-      edges: 65,
+      // 71 = 65 + 6 плотных рёбер a1→matvec2 (ревью PR #3, fix #4)
+      edges: 71,
       steps: 18,
       segments: ['x', 'z1', 'a1', 'z2', 'a2', 'z3', 'yhat', 'L', 'W'],
       symbols: 15,
