@@ -2047,7 +2047,10 @@ test('41) сводный гейт каркаса и селекторной ги�
   // (вторая перевозка: шапка → рядом с «Шагом» 4.1-09 → левый край),
   // Kbd-чипы ВНУТРИ кнопок СПРАВА от текста (паттерн «← к шагу Esc»),
   // отступ контролов от границы футера, лекция — высота кнопок (единый ряд
-  // одной высоты)
+  // одной высоты). Цикл 4 (блок 3 приёмки цикла 19–23, 2026-12-18:
+  // «слишком большой по высоте, оставить в том же виде, что был до фазы
+  // 4.1»): бейдж — компактная пилюля естественной высоты (h-10 40px снят,
+  // .phase-badge padding 2px 8px), self-center — по вертикали ряда
   await expect(page.locator('header [data-testid="phase-badge"]'), 'бейдж фазы не в шапке (№5)').toHaveCount(0)
   const footerBox = await page.locator('footer').evaluate((el) => el.getBoundingClientRect().height)
   expect(footerBox, 'высота футера — по высоте кнопки + паддинги (48px на xl, ответ владельца п.5 2026-12-18)').toBeCloseTo(48, 0)
@@ -2073,6 +2076,8 @@ test('41) сводный гейт каркаса и селекторной ги�
     return {
       badgeFirst: footer.firstElementChild === badge,
       badgeLeftOfIndicator: bb.left < ib.left,
+      badgeHeight: bb.height,
+      badgeCenterVsRow: Math.abs((bb.top + bb.bottom) / 2 - (ib.top + ib.bottom) / 2),
       kbdInsideButton: chip !== null,
       kbdRightOfLabel: labelBox !== null && kb !== null && labelBox.right <= kb.left,
       lectureHeightEqualsButtons: Math.abs(lb.height - nb.height) <= 0.5,
@@ -2082,6 +2087,13 @@ test('41) сводный гейт каркаса и селекторной ги�
   })
   expect(footerLayout.badgeFirst, 'бейдж фазы — самый первый элемент футера (блок 6.3)').toBe(true)
   expect(footerLayout.badgeLeftOfIndicator, 'бейдж — левый край, левее индикатора позиции').toBe(true)
+  // Компактная высота бейджа (цикл 4, блок 3 приёмки 2026-12-18): h-10
+  // (40px, высота ряда кнопок, 4.1-16) снят — пилюля контентной высоты
+  // (.phase-badge padding 2px 8px + ui-label 12px × 1.2); факт прогона
+  // 18.39px — пин ±0.5px (прецедент фикс-величин 4.1-21/22); self-center
+  // держит пилюлю на центральной линии ряда (факт 1.5px — допуск 3px)
+  expect(footerLayout.badgeHeight, 'бейдж — компактная пилюля естественной высоты (h-10 снят, цикл 4; факт 18.4px)').toBeCloseTo(18.39, 0)
+  expect(footerLayout.badgeCenterVsRow, 'бейдж — по вертикали ряда футера (self-center, цикл 4)').toBeLessThanOrEqual(3)
   expect(footerLayout.kbdInsideButton, 'Kbd-чип — ВНУТРИ кнопки (6.3 ревью 2026-12-18)').toBe(true)
   expect(footerLayout.kbdRightOfLabel, 'чип клавиши — СПРАВА от лейбла (rect-гейт)').toBe(true)
   expect(footerLayout.lectureHeightEqualsButtons, 'лекция — та же высота, что кнопки контролов (блок 6.3)').toBe(true)
