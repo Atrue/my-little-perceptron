@@ -22,7 +22,9 @@ jobs:
     steps:
       - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
       - name: healthz + контент главной
+        env:
+          # input из workflow_dispatch — недоверенный ввод: в run не интерполируем
+          INPUT_URL: ${{ github.event.inputs.url }}
         run: |
-          TARGET="${{ github.event.inputs.url }}"
-          TARGET="${TARGET:-https://opus-hw.vercel.app}"
+          TARGET="${INPUT_URL:-https://opus-hw.vercel.app}"
           scripts/smoke.sh "$TARGET"
