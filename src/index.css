@@ -1,0 +1,1161 @@
+/* Hallmark · shape: rail workbench (рельс 2 · сцена 6 · результат+панель 4) · genre: modern-minimal · theme: brand (DESIGN.md) · redesign: full · scope: app · job: шаг
+ * paper: #0f131c (панель прибора) · accent: #4edea3 (мята = forward/успех) · display: Space Grotesk · body: Geist · code: JetBrains Mono
+ * nav: шапка-транспорт (заголовок, фаза, контролы, лекционный режим) + рельс шагов · footer: статус-бар LOSS/LR/позиция/hotkeys · signature: ResultZone — ŷ/y/L всегда на экране
+ * axes: dark-paper/display-grotesk/accent-mint · posture: workbench (app screen) · contrast: pass (AA, DESIGN.md §2.2) · v2.0.0 */
+/* Hallmark · pre-emit critique: P4 H4 E4 S5 R4 V5 · weakest: E, запись «до» нашла скролл 320–375 и перенос «Шаг →»; заложил overflow-x: clip, nowrap на кнопках, без стрелок на лейблах — проверяю рендером */
+/* Hallmark · waive 37 · четвёртый font-slot — Material Symbols, иконочные лигатуры · не текстовая гарнитура: текстовых три (SG/Geist/JBMono), символы не несут прозу */
+/* Hallmark · kept «Эпоха N · пример N · шаг N» в step-indicator · точный e2e-контракт smoke.spec.ts:48, тест не правится · 63 names it */
+/* Hallmark · reworded "XOR — backprop по шагам" to "XOR: backprop по шагам" · 19 names the dash */
+@import "tailwindcss";
+@import "tw-animate-css";
+@import "@fontsource-variable/space-grotesk";
+@import "@fontsource-variable/geist";
+@import "@fontsource-variable/jetbrains-mono";
+@import "@fontsource/material-symbols-outlined/400.css";
+
+/*
+ * Дизайн-токены DESIGN.md «Backprop без магии» (D-25, суперсессия D-06):
+ * тёмная «приборная» тема — панель измерительного прибора. Единственный
+ * источник цветов/кеглей (Tailwind 4 CSS-first). Правило 60-30-10:
+ * поверхности 60% / текст-структура 30% / акценты 10%.
+ *
+ * Знак числа — Okabe-Ito (colorblind-safe), роль «знак числа» зафиксирована
+ * в DESIGN.md §Знак числа: чистые цвета — SVG-заливки/рёбра (≥3:1 на тёмном),
+ * светлые *-text — текст чисел (AA ≥4.5:1 на всех поверхностях, проверено).
+ * Знак никогда не кодируется только цветом: минус U+2212 + цвет (Pitfall 6).
+ *
+ * Space Grotesk не содержит кириллицу: RU-заголовки рендерятся стеком
+ * SG → Geist (близкие гротески); латиница/греч. подписи узлов — чистый SG.
+ */
+@theme {
+  --font-sans: "Geist Variable", system-ui, sans-serif;
+  --font-display: "Space Grotesk Variable", "Geist Variable", system-ui, sans-serif;
+  --font-mono: "JetBrains Mono Variable", ui-monospace, monospace;
+  --font-symbols: "Material Symbols Outlined";
+  --font-outlier: var(--font-mono); /* числовой слой — outlier-роль: моно */
+
+  /* 60% — поверхности */
+  --color-background: #0f131c;
+  --color-surface: #0f131c;
+  --color-surface-container-lowest: #0a0e16; /* «экран»: SVG-канвас, код, инпуты */
+  --color-surface-container-low: #181c24;    /* база карточек */
+  --color-surface-container: #1c2028;        /* ячейки, вкладки, вложенные блоки */
+  --color-surface-container-high: #262a33;   /* hover, активные ячейки */
+  --color-surface-container-highest: #31353e;
+
+  /* 30% — текст/структура */
+  --color-on-surface: #dfe2ee;
+  --color-on-surface-variant: #bbcabf;
+  --color-outline: #86948a;
+  --color-outline-variant: #3c4a42;
+
+  /* 10% — акценты; семантика фиксирована: мята=forward/успех,
+   * циан=градиент/интерактив, амбер=backward/текущий шаг, error=расхождение */
+  --color-primary: #4edea3;
+  --color-secondary: #4cd7f6;
+  --color-tertiary: #ffb95f;
+  --color-error: #ffb4ab;
+  --color-primary-container: #10b981;
+  --color-on-primary-container: #00422b;
+  --color-tertiary-container: #e29100;
+  --color-on-tertiary-container: #523200;
+
+  /* Фазная семантика (D-25): fwd=мята, loss=error, bwd=амбер, upd=циан */
+  --color-phase-fwd: var(--color-primary);
+  --color-phase-loss: var(--color-error);
+  --color-phase-bwd: var(--color-tertiary);
+  --color-phase-upd: var(--color-secondary);
+
+  /* Знак числа — Okabe-Ito: чистые — SVG/заливки; светлые — текст (AA на тёмном) */
+  --color-neg: #D55E00;   /* Vermillion — отрицательные значения/градиенты */
+  --color-pos: #009E73;   /* Bluish Green — положительные */
+  --color-neg-text: #FF8A50;
+  --color-pos-text: #00C489;
+
+  /* Тени приборной темы (тёмный холст — мягкие, с оффетом) */
+  --shadow-card: 0 1px 2px rgb(0 0 0 / 0.35);
+  --shadow-panel: 0 4px 12px rgb(0 0 0 / 0.5);
+
+  /* Кегли: лекционный режим меняет ТОЛЬКО переменные (D-06 сохранён) */
+  --num-size: 16px;   /* числа/формулы → 32px в .lecture */
+  --ui-size: 16px;    /* UI-текст/контролы → 20px в .lecture */
+  --diag-scale: 1;    /* масштаб подписей диаграммы → 1.25 в .lecture */
+}
+
+/* Лекционный режим (D-06): класс на корне, без JS-пересчёта layout.
+   --edge-scale ×2 — толщина SVG-рёбер. Хром (рельс/статус-бар) не масштабируется. */
+.lecture {
+  --num-size: 32px;
+  --ui-size: 20px;
+  --diag-scale: 1.25;
+  --edge-scale: 2;
+}
+
+/*
+ * Токен-мост кит ↔ DESIGN.md (D-39, фаза 3; механика — 03-RESEARCH §1.4):
+ * слоты shadcn объявляются АЛИАСАМИ на @theme-токены выше — hex-дублей нет,
+ * правка палитры @theme распространяется на кит автоматически (контракт —
+ * src/ui/kit/token-bridge.test.ts). @theme inline реэкспортирует слоты в
+ * утилити-неймспейс Tailwind (bg-card / bg-popover / ring), НЕ эмитя их как
+ * отдельные CSS-переменные; цепочка: bg-popover → var(--popover) →
+ * var(--color-surface-container-high). Коллизионные слоты primary/secondary/
+ * accent НЕ реэкспортируются (проектные --color-primary мята / --color-secondary
+ * циан остаются как есть) — kit-варианты ссылаются на проектные утилиты
+ * напрямую (bg-primary-container и т.д.). --radius 4px + производная шкала
+ * 2/4/8/12 (DESIGN §4, потолок 12 не возникает математически).
+ */
+:root {
+  --background: var(--color-background);
+  --foreground: var(--color-on-surface);
+  --card: var(--color-surface-container-low);
+  --card-foreground: var(--color-on-surface);
+  --popover: var(--color-surface-container-high);
+  --popover-foreground: var(--color-on-surface);
+  --muted: var(--color-surface-container-high);
+  --muted-foreground: var(--color-on-surface-variant);
+  --accent: var(--color-surface-container-high);
+  --accent-foreground: var(--color-on-surface);
+  --destructive: var(--color-error);
+  --destructive-foreground: var(--color-background);
+  --border: var(--color-outline-variant);
+  --input: var(--color-outline-variant);
+  --ring: var(--color-primary);
+  --radius: 4px;
+}
+@theme inline {
+  --color-card: var(--card);
+  --color-card-foreground: var(--card-foreground);
+  --color-popover: var(--popover);
+  --color-popover-foreground: var(--popover-foreground);
+  --color-muted: var(--muted);
+  --color-muted-foreground: var(--muted-foreground);
+  --color-destructive: var(--destructive);
+  --color-destructive-foreground: var(--destructive-foreground);
+  --color-ring: var(--ring);
+  --radius-sm: calc(var(--radius) * 0.5); /* 2 — карточка */
+  --radius-md: var(--radius);             /* 4 — кнопка/инпут */
+  --radius-lg: calc(var(--radius) * 2);   /* 8 */
+  --radius-xl: calc(var(--radius) * 3);   /* 12 — потолок DESIGN §4 */
+}
+
+
+/* База Floor: клип горизонтали, поверхности браузера в теме палитры */
+html,
+body {
+  overflow-x: clip;
+}
+html {
+  scrollbar-color: var(--color-outline-variant) var(--color-background);
+}
+::selection {
+  background: color-mix(in srgb, var(--color-primary) 25%, transparent);
+  color: var(--color-on-surface);
+}
+body {
+  background: var(--color-background);
+  color: var(--color-on-surface);
+  caret-color: var(--color-primary);
+}
+
+/*
+ * Типографика (DESIGN.md §3): числовой слой продукта моноширинный;
+ * числа всегда weight 400 — акцент через фон-тинт и цвет, не через вес.
+ * Лейблы — sentence case, без трекинга (шаг мельче body).
+ */
+.num { /* числа/формулы — JetBrains Mono + табличные цифры, leading-tight */
+  font-family: var(--font-mono);
+  font-size: var(--num-size);
+  font-weight: 400;
+  line-height: 1.3;
+  font-variant-numeric: tabular-nums;
+}
+.ui-text { /* нарратив, пояснения — body, Geist */
+  font-size: var(--ui-size);
+  font-weight: 400;
+  line-height: 1.5;
+}
+.ui-label { /* кнопки, бейджи, метки — на шаг мельче body, sentence case */
+  font-size: calc(var(--ui-size) * 0.75);
+  font-weight: 600;
+  line-height: 1.2;
+}
+.app-heading { /* заголовок сценария (1 на экране) — Space Grotesk */
+  font-family: var(--font-display);
+  font-size: calc(var(--ui-size) + 4px);
+  font-weight: 600;
+  line-height: 1.2;
+}
+
+sub { /* подстрочные индексы (план Б §5.5: ASCII z1 + <sub>-рендер) */
+  line-height: 0;
+}
+
+/* Иконки — Material Symbols Outlined (ligatures), только 400 */
+.icon {
+  font-family: var(--font-symbols);
+  font-weight: normal;
+  font-style: normal;
+  line-height: 1;
+  font-size: 20px;
+  letter-spacing: normal;
+  text-transform: none;
+  display: inline-block;
+  white-space: nowrap;
+  word-wrap: normal;
+  direction: ltr;
+  color: var(--color-outline);
+  -webkit-font-smoothing: antialiased;
+  user-select: none;
+}
+
+/* Карточки — kit Card (D-43, 03-02): .card-семейство удалено с последним
+   потребителем; .screen/.screen-scroll — продуктовые классы «экрана» внутри
+   карточек, остаются */
+.screen { /* «экран» внутри карточки: SVG-канвас, код — container-lowest */
+  border-radius: 2px;
+  background: var(--color-surface-container-lowest);
+}
+.screen-scroll { /* экран со внутренним скроллом (таблица весов) */
+  padding: 8px 4px 8px 8px;
+}
+
+/* Фазный бейдж: тинт 14% по фазному токену + точка чистого цвета + on-surface.
+   min-width гарантирует, что смена фазы не сдвигает соседние элементы. */
+.phase-badge {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 4px;
+  min-width: 124px;
+  padding: 2px 8px;
+  border-radius: 9999px;
+  color: var(--color-on-surface);
+}
+.phase-dot {
+  width: 8px;
+  height: 8px;
+  border-radius: 9999px;
+  flex: none;
+}
+
+/* Кнопки — kit Button (D-43, 03-02): .btn/.btn-primary удалены с последним
+   потребителем; toggle-состояние — variant toggle кита. Focus-ring остаётся
+   глобальным (kit Button наследует как нативная button). */
+:is(button, a, [tabindex]):focus-visible {
+  outline: 2px solid var(--color-primary);
+  outline-offset: 2px;
+}
+
+/* Кликабельные числа (drill-down): подсветка кликабельности. */
+.value-btn {
+  border: 0;
+  margin: 0;
+  padding: 0 2px;
+  border-radius: 4px;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  cursor: pointer;
+  text-decoration: underline dotted;
+  text-underline-offset: 4px;
+}
+.value-btn:active {
+  color: var(--color-primary);
+}
+.value-changed { /* изменившееся: on-surface + tertiary-тинт 10% (D-25);
+   фаза 3 (точка 1, A6): значение шага «приезжает» fade+rise ≤ 200 мс
+   ease-out (DESIGN §8) — класс вешается на смене числа, анимация играется
+   на добавлении класса; reduced-motion/print гасят глобальные гейты */
+  background: color-mix(in srgb, var(--color-tertiary) 10%, transparent);
+  color: var(--color-on-surface);
+  animation: step-value-rise 200ms ease-out;
+}
+@keyframes step-value-rise {
+  from {
+    opacity: 0;
+    translate: 0 3px;
+  }
+}
+.value-unchanged { /* неизменившееся: вторичный текст */
+  color: var(--color-on-surface-variant);
+}
+
+/* Лента шагов (01.2-01, пункт 5 ТЗ): ОДНА горизонтальная строка над сценой —
+   grid-auto-flow: column + overflow-x: auto, пилюли не переносятся (высота
+   полосы фиксирована), активная пилюля скроллится в центр (scrollIntoView в
+   StepperBand; reduced-motion → behavior auto). Пилюлы done/active(pulse)/
+   future; индикатор, не навигация: forward-only — клика назад нет
+   (AGENTS.md; конфликт с DESIGN.md §7 в D-25). Точка пилюли — фазный цвет
+   (четвёртый канал фазы). Значения — sampleOpValues (и после fast-forward). */
+.step-nav {
+  padding: 8px 16px;
+  border-bottom: 1px solid var(--color-outline-variant);
+}
+.step-band {
+  position: relative; /* positional-предок travel-гало (точка 1 D-47) */
+  display: grid;
+  grid-auto-flow: column;
+  grid-auto-columns: minmax(108px, max-content);
+  gap: 4px;
+  overflow-x: auto;
+  scrollbar-width: thin;
+}
+/* Travel-гало (точка 1 D-47, движок D-50): акцент активной пилюли (ring +
+   тинт) переезжает к новой пилюле одним оверлеем — позиция = f(структуры)
+   (offsetLeft/offsetWidth активной пилюли, StepperBand-эффект), плавность —
+   transition (retarget = interrupt-restart, rapid-interact без стеков);
+   reduced-motion гасится глобальным гейтом (мгновенная установка) */
+.step-halo {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  left: 0;
+  border-radius: 4px;
+  background: var(--color-surface-container-high);
+  box-shadow: inset 0 0 0 1px var(--color-primary); /* ring-1 primary */
+  pointer-events: none;
+  transition: transform 250ms cubic-bezier(0, 0, 0.2, 1), width 250ms cubic-bezier(0, 0, 0.2, 1);
+  will-change: transform;
+}
+.step-pill {
+  position: relative;
+  display: flex;
+  align-items: baseline;
+  gap: 4px;
+  min-width: 0;
+  padding: 4px 8px;
+  border-radius: 4px;
+  background: var(--color-surface-container);
+  overflow: hidden;
+  white-space: nowrap; /* одна строка: пилюли не переносятся */
+}
+.step-pill-dot {
+  align-self: center;
+  width: 4px;
+  height: 4px;
+  border-radius: 9999px;
+  flex: none;
+}
+.step-pill-label { /* моно-лейбл LHS формулы: z1, ŷ, ∂L/∂W1… (waive 64) */
+  font-family: var(--font-mono);
+  font-size: 11px;
+  line-height: 1.2;
+  color: var(--color-on-surface-variant);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.step-pill-value { /* mono-значение шага — табличные цифры; пусто до вычисления */
+  margin-left: auto;
+  min-width: 4ch;
+  font-family: var(--font-mono);
+  font-size: 12px;
+  line-height: 1.2;
+  font-variant-numeric: tabular-nums;
+  color: var(--color-on-surface);
+  white-space: nowrap;
+}
+.step-pill-done { opacity: 80%; }
+.step-pill-future { opacity: 60%; }
+/* активная пилюля: фон/ринг переехали в travel-гало (.step-halo) — пилюля
+   прозрачна, чтобы гало (под пилюлями) читалось; пульс ::after не меняется */
+.step-pill-active {
+  background: transparent;
+}
+.step-pill-active::after { /* оверлей primary/10, пульс 2 s */
+  content: "";
+  position: absolute;
+  inset: 0;
+  background: color-mix(in srgb, var(--color-primary) 10%, transparent);
+  animation: step-pill-pulse 2s cubic-bezier(0.4, 0, 0.6, 1) infinite;
+  pointer-events: none;
+}
+@keyframes step-pill-pulse {
+  50% { opacity: 0.4; }
+}
+
+/* Формула-строка (01.2-01) — навигационное ядро: полная формула сети
+   (forward · лосс · update) полосой на всю ширину между шапкой и лентой.
+   Числовой слой продукта — моно; символы — кнопки выбора звена (aria-pressed
+   → primary-тинт 12%), скобки/операторы — текст; разделитель · несёт фазный
+   цвет токена (inline-стилем из компонента). Hand-rolled, без KaTeX. */
+.formula-strip {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  column-gap: 20px;
+  row-gap: 4px;
+  padding: 8px 16px;
+  border-bottom: 1px solid var(--color-outline-variant);
+  font-family: var(--font-mono);
+  font-size: var(--num-size);
+  line-height: 1.3;
+  font-variant-numeric: tabular-nums;
+}
+.formula-seg {
+  display: inline-flex;
+  align-items: baseline;
+  gap: 3px;
+  white-space: nowrap;
+}
+.formula-sep {
+  font-weight: 700;
+}
+.formula-sym {
+  margin: 0;
+  padding: 0 1px;
+  border: 0;
+  border-radius: 3px;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  cursor: pointer;
+  text-decoration: underline dotted;
+  text-underline-offset: 4px;
+  transition: background-color 150ms ease-out, color 150ms ease-out;
+}
+.formula-sym:hover {
+  color: var(--color-primary);
+}
+.formula-sym[aria-pressed="true"] {
+  background: color-mix(in srgb, var(--color-primary) 12%, transparent);
+  color: var(--color-primary);
+}
+
+/* Панель звена (01.2-01): раскрывается под формульной строкой при выборе
+   символа — заголовок + формула звена (крупно) + живые числа звена;
+   крестик/Esc снимают выбор. Существующие токены, без новых цветов. */
+.link-panel {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 24px;
+  padding: 8px 16px;
+  border-bottom: 1px solid var(--color-outline-variant);
+  background: var(--color-surface-container-low);
+}
+.link-close { /* компактный крестик снятия выбора (меньше .btn-стандарта) */
+  min-height: 0;
+  padding: 4px;
+}
+.link-panel-main {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+.link-formula { /* формула звена — крупно (паттерн result-value) */
+  font-size: calc(var(--num-size) * 1.25);
+}
+.link-numbers {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 4px 24px;
+}
+
+/* История звена (01.2-02, пункт 4 ТЗ): раскрывающаяся секция панели звена
+   (details-паттерн, свёрнута по умолчанию) — спарклайн/мини-таблица по
+   сэмплам; границы эпох — тик/левая граница столбца, границы прогонов —
+   вертикаль/жирная граница; live-значение отдельной строкой; потолок ~40
+   точек («+N раньше»). Существующие токены, без новых цветов. */
+.link-history {
+  flex-basis: 100%; /* панель звена — flex-wrap: история на всю ширину */
+  min-width: 0;
+}
+.link-history-summary {
+  cursor: pointer;
+  color: var(--color-on-surface-variant);
+  user-select: none;
+}
+.link-history-summary:hover {
+  color: var(--color-primary);
+}
+.link-history-body {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  padding-top: 2px;
+}
+.link-history-cap { /* «+N раньше» — индикация скрытых точек за потолком */
+  color: var(--color-on-surface-variant);
+}
+.link-history-single {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 16px;
+}
+.link-sparkline {
+  display: block;
+  width: 100%;
+  max-width: 280px;
+  height: 44px;
+}
+.link-history-last,
+.link-history-live {
+  color: var(--color-on-surface);
+}
+.link-history-scroll {
+  overflow-x: auto;
+  max-width: 100%;
+}
+.link-history-table {
+  width: 100%;
+  border-collapse: collapse;
+  white-space: nowrap;
+}
+.link-history-table th,
+.link-history-table td {
+  padding: 0 6px;
+  font-size: calc(var(--num-size) * 0.75);
+}
+.link-history-table .text-right {
+  text-align: right;
+}
+.link-history-rowhead { /* метки компонент звена (W1[0,0]…) — моно, weight 400 */
+  text-align: left;
+  font-weight: 400;
+  color: var(--color-on-surface);
+}
+.link-history-table .col-epoch-start { /* граница эпохи — волосок */
+  border-left: 1px solid var(--color-outline-variant);
+}
+.link-history-table .col-run-start { /* граница прогона — жирнее */
+  border-left: 2px solid var(--color-outline);
+}
+
+/* Статус-бар (DESIGN.md §4; 01.2-05): фиксированный футер 48px (sticky
+   bottom — прибит к нижней кромке вьюпорта), слева индикатор позиции,
+   справа hotkeys; LOSS/LR живут в карточке «Результат»; backdrop-blur
+   разрешён только хрому. */
+.status-bar {
+  position: sticky;
+  bottom: 0;
+  z-index: 10;
+  border-top: 1px solid var(--color-outline-variant);
+  background: color-mix(in srgb, var(--color-background) 85%, transparent);
+  backdrop-filter: blur(8px);
+}
+.meta-sep { /* волосяной разделитель мета-групп (вместо middle-dot строк) */
+  width: 1px;
+  height: 14px;
+  background: var(--color-outline-variant);
+}
+/* Kbd — kit Kbd (D-43, 03-02): .kbd удалён с последним потребителем */
+
+/* Зона результата (redesign): ŷ/y/L крупным моно — акцент на результате.
+   Лекционный режим масштабирует через --num-size; вес 400 (DESIGN.md §3). */
+.result-value {
+  font-family: var(--font-mono);
+  font-size: calc(var(--num-size) * 1.25);
+  font-weight: 400;
+  line-height: 1.2;
+  font-variant-numeric: tabular-nums;
+}
+.result-trend { /* тренд L против предыдущей лосс-точки — нейтральный глиф */
+  font-size: 0.7em;
+  color: var(--color-on-surface-variant);
+}
+
+/* «Примеры» (01.2-02; 01.2-05 — карточка полосы истории): вся обучающая
+   выборка — вход x → метка y, у пройденных текущей эпохи ŷ + вердикт ✓/✗;
+   текущий пример подсвечен primary-тинтом и обводкой. Строки — индикаторы
+   (forward-only): не кнопки, клика назад нет. */
+.samples-list {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+.sample-row {
+  display: flex;
+  align-items: baseline;
+  gap: 12px;
+  padding: 2px 8px;
+  border: 1px solid transparent;
+  border-radius: 4px;
+}
+.sample-row-current {
+  border-color: var(--color-primary);
+  background: color-mix(in srgb, var(--color-primary) 8%, transparent);
+}
+.sample-io { /* вход → метка: моно, всегда видна */
+  white-space: nowrap;
+  color: var(--color-on-surface);
+}
+.sample-out { /* ŷ + вердикт пройденного примера текущей эпохи */
+  margin-left: auto;
+  white-space: nowrap;
+  color: var(--color-on-surface);
+}
+.sample-verdict-ok {
+  color: var(--color-primary);
+}
+.sample-verdict-miss {
+  color: var(--color-error);
+}
+
+/* SVG-диаграмма 2-3-1 (Interaction Contract). Толщина ребра 1.5–4px ∝ |w|
+   задаётся инлайн-переменной --w; лекционный режим умножает её только
+   CSS-переменной --edge-scale — без JS-пересчёта layout. */
+.diag-edge {
+  stroke-linecap: round;
+  stroke-width: calc(var(--w) * var(--edge-scale, 1));
+}
+.diag-edge-casing { /* обводка активной op: tertiary (амбер = текущий шаг), +3px */
+  stroke-linecap: round;
+  stroke-width: calc((var(--w) + 3) * var(--edge-scale, 1));
+}
+.diag-edge-label { /* подпись веса: скрыта по умолчанию, видна на активной op и hover;
+    гало — цвет «экрана» (container-lowest), не белый */
+  font-family: var(--font-mono);
+  font-variant-numeric: tabular-nums;
+  font-size: calc(14px * var(--diag-scale));
+  fill: var(--color-on-surface);
+  opacity: 0;
+  paint-order: stroke;
+  stroke: var(--color-surface-container-lowest);
+  stroke-width: 3px;
+}
+.diag-edge-g.active .diag-edge-label,
+.diag-edge-g:hover .diag-edge-label {
+  opacity: 1;
+}
+.diag-node-label { /* подписи узлов (x₁, h₁, ŷ) — Space Grotesk (DESIGN.md §3) */
+  font-family: var(--font-display);
+  font-size: calc(14px * var(--diag-scale));
+  fill: var(--color-on-surface);
+}
+.chart-label { /* числовые оси графика лосса — моно, вторичный текст */
+  font-family: var(--font-mono);
+  font-size: 11px;
+  fill: var(--color-on-surface-variant);
+}
+.diag-node-active { /* glow разрешён ТОЛЬКО на активном узле (DESIGN.md §10) */
+  filter: drop-shadow(0 0 6px color-mix(in srgb, var(--color-tertiary) 55%, transparent));
+}
+.diag-hit {
+  cursor: pointer;
+}
+.diag-hit:focus,
+.diag-hit:focus-visible {
+  outline: 2px solid var(--color-primary);
+  outline-offset: 2px;
+}
+line.diag-hit:focus,
+line.diag-hit:focus-visible {
+  /* фокус-поводок ребра: outline на SVG-line не красится, инлайн-стиль мишени
+     прозрачен — видимая мятная полоса поверх ребра (!important против инлайна,
+     26a, контраст ≥3:1) */
+  outline: none;
+  stroke: color-mix(in srgb, var(--color-primary) 40%, transparent) !important;
+}
+.diag-edge-g:focus-within {
+  /* сигнал фокуса на группе (в цепочке computed-стилей фокус-детектора);
+     видимый индикатор — мятный кейсинг активного ребра ниже */
+  color: var(--color-primary);
+}
+.diag-edge-g:focus-within .diag-edge-casing {
+  opacity: 1;
+  stroke: var(--color-primary);
+}
+circle.diag-hit:focus,
+circle.diag-hit:focus-visible {
+  fill: color-mix(in srgb, var(--color-primary) 22%, transparent) !important;
+}
+
+/*
+ * R5: поток вычислений + transitions подсветки: презентационный слой поверх
+ * УЖЕ отрисованного финального состояния шага, никогда не гейтит числа.
+ * «Бегущий пунктир» .diag-flow: forward — мята (прямой проход), backward —
+ * амбер (градиентная волна, DESIGN.md §7/§8); направление разворачивает
+ * ОДИН селектор по data-flow-атрибуту корня svg. CSS-only, 0 зависимостей.
+ */
+/* Конверт подсветки рёбер графа (точка 1 D-47): 250 мс ease-out —
+   единый ритм с travel-гало ленты; обводки УЗЛОВ переключаются мгновенно
+   (ревью владельца 03-05: «скорость внутри обводки — как было»), их переезд
+   несёт якорное кольцо .g-step-halo ниже */
+.diag-node,
+.diag-edge,
+.diag-edge-casing,
+.diag-flow,
+.diag-edge-label {
+  transition:
+    stroke 250ms ease-out,
+    fill 250ms ease-out,
+    opacity 250ms ease-out,
+    stroke-width 250ms ease-out;
+}
+.diag-edge-casing {
+  /* постоянный рендер кейсинга: условный mount не анимируется transition'ом —
+     видимость переключается классом active (R5 §3a) */
+  opacity: 0;
+}
+.diag-edge-g.active .diag-edge-casing {
+  opacity: 1;
+}
+.diag-flow {
+  stroke: var(--color-primary); /* forward: поток к выходу — мята */
+  stroke-linecap: round;
+  stroke-dasharray: 8 6;
+  stroke-width: calc(var(--w) * var(--edge-scale, 1));
+  opacity: 0;
+  pointer-events: none;
+}
+.diag-edge-g.active .diag-flow {
+  opacity: 1;
+  animation: diag-flow-run 1.2s linear infinite;
+  /* Точка 3 D-47 — delay-каскад: ребро вступает в волну через индекс × 60 мс
+     (индекс --flow-i — детерминированный порядок в цепочке активных рёбер,
+     inline-переменная на группе из структуры, без DOM-измерений) */
+  animation-delay: calc(var(--flow-i, 0) * 60ms);
+}
+[data-flow="backward"] .diag-edge-g.active .diag-flow {
+  stroke: var(--color-tertiary); /* градиентная волна амбер: ŷ → h → x */
+  animation-direction: reverse;
+}
+@keyframes diag-flow-run {
+  to {
+    stroke-dashoffset: -14; /* период штриха 8+6 — бесшовный бесконечный цикл */
+  }
+}
+
+/* Переезд обводки активного шага (ревью владельца 03-05 Task 3: «переход
+   обводки — как над графом»): якорное кольцо группы (оп-узел, иначе первый
+   узел) переезжает к следующему шагу 250 мс cubic-bezier(0,0,0.2,1) — тот
+   же ритм и кривая, что travel-гало ленты; позиция = детерминированная
+   геометрия узла (без DOM-измерений); собственные обводки узлов группы
+   переключаются мгновенно, как до фазы 3; reduced-motion/print гасят
+   глобальные гейты */
+.g-step-halo {
+  fill: none;
+  stroke: var(--color-tertiary);
+  stroke-width: 2;
+  pointer-events: none;
+  transition: transform 250ms cubic-bezier(0, 0, 0.2, 1);
+}
+
+/*
+ * Цепь-станций диаграммы (01.2-04, пункты 1/2/4/6/7 UAT): раскладка по
+ * формуле пример → x → z1(+b1) → tanh → a1 → z2(+b2) → σ → ŷ → BCE → L.
+ * Значения станций — ВНУТРИ узлов (буква сверху, живое число снизу); вход x
+ * вписан в цепь маркером «пример k» и подводами-пунктирами (звено x
+ * подсвечивает и их); биасы — чипы «+b₁ⱼ» станций сумм; лосс — плашка BCE +
+ * узел L. Стили — строго на существующих токенах.
+ *
+ * Подсветка выбранного звена (selectionGeometry) — primary: мятный внешний
+ * кейсинг рёбер (+6px против амбер-кейсинга +3px активной op), ринг узлов,
+ * обводка+тинт 10% плашек/чипов/подводов — отличима от амбера активной
+ * операции (D-25) и сосуществует с ней. Подписи весов видны и на выбранном
+ * звене. data-selection на svg-корне — e2e-хук (01.2-03).
+ */
+.diag-edge-selcasing {
+  stroke-linecap: round;
+  stroke-width: calc((var(--w) + 6) * var(--edge-scale, 1));
+  opacity: 0; /* постоянный рендер, видимость классом (паттерн кейсинга R5) */
+}
+.diag-edge-g.diag-selected .diag-edge-selcasing {
+  opacity: 1;
+}
+.diag-node-selring {
+  fill: none;
+  stroke: var(--color-primary);
+  stroke-width: 2;
+  opacity: 0;
+}
+.diag-node-selring.on {
+  opacity: 1;
+}
+.diag-sample-marker { /* маркер источника-примера «пример k» */
+  fill: var(--color-surface-container);
+  stroke: var(--color-outline-variant);
+  stroke-width: 1;
+}
+.diag-sample-marker-label {
+  font-family: var(--font-mono);
+  font-size: calc(11px * var(--diag-scale));
+  font-variant-numeric: tabular-nums;
+  fill: var(--color-on-surface-variant);
+}
+.diag-feed { /* подвод пример → x: тонкий пунктир, не вес (pointer-events off) */
+  stroke: var(--color-outline-variant);
+  stroke-width: 1.5;
+  stroke-dasharray: 2 3;
+  fill: none;
+  pointer-events: none;
+}
+.diag-feed-g.diag-selected .diag-feed {
+  stroke: var(--color-primary); /* звено x подсвечивает и подводы (Gap 1) */
+}
+.diag-node-value { /* живое число станции внутри узла (буква сверху, число снизу) */
+  font-family: var(--font-mono);
+  font-size: calc(10.5px * var(--diag-scale));
+  font-variant-numeric: tabular-nums;
+  fill: var(--color-on-surface-variant);
+}
+.diag-bias-chip { /* чип «+b₁ⱼ» станции сумм: клик → drill биаса (Gap 7) */
+  fill: var(--color-surface-container);
+  stroke: var(--color-outline-variant);
+  stroke-width: 1;
+}
+.diag-bias-chip-label {
+  font-family: var(--font-mono);
+  font-size: calc(10.5px * var(--diag-scale));
+  fill: var(--color-on-surface);
+  pointer-events: none;
+}
+.diag-plate { /* плашка-станция tanh/σ/bce: полупрозрачна — цепь читается под ней */
+  fill: color-mix(in srgb, var(--color-surface-container-lowest) 80%, transparent);
+  stroke: var(--color-outline);
+  stroke-width: 1.5;
+  cursor: pointer;
+  transition: stroke 180ms ease-out, fill 180ms ease-out;
+}
+.diag-plate-label {
+  font-family: var(--font-mono);
+  fill: var(--color-on-surface-variant);
+  pointer-events: none;
+}
+.diag-out-label { /* метка y у BCE-станции — моно */
+  font-family: var(--font-mono);
+  font-size: calc(13px * var(--diag-scale));
+  font-variant-numeric: tabular-nums;
+  fill: var(--color-on-surface);
+  cursor: pointer;
+}
+/* амбер активной op на станциях-плашках и биас-чипах (тинт 12% — паттерн узлов) */
+.diag-plate-g.active .diag-plate {
+  stroke: var(--color-tertiary);
+  fill: color-mix(in srgb, var(--color-tertiary) 12%, transparent);
+}
+.diag-bias-g.active .diag-bias-chip {
+  stroke: var(--color-tertiary);
+  fill: color-mix(in srgb, var(--color-tertiary) 12%, var(--color-surface-container));
+}
+/* выбранное звено: primary на станциях (тинт 10% — паттерн активной op) */
+.diag-selected .diag-bias-chip {
+  stroke: var(--color-primary);
+  fill: color-mix(in srgb, var(--color-primary) 10%, var(--color-surface-container));
+}
+.diag-selected .diag-bias-chip-label {
+  fill: var(--color-primary);
+}
+.diag-selected .diag-node-value {
+  fill: var(--color-primary);
+}
+.diag-selected .diag-plate {
+  stroke: var(--color-primary);
+  fill: color-mix(in srgb, var(--color-primary) 10%, transparent);
+}
+.diag-selected .diag-plate-label {
+  fill: var(--color-primary);
+}
+.diag-selected .diag-out-label {
+  fill: var(--color-primary);
+}
+/* подписи весов: активная op, hover и выбранное звено (анти-«стена цифр») */
+.diag-edge-g.diag-selected .diag-edge-label {
+  opacity: 1;
+}
+
+/*
+ * Гейты (R5 §4.2): prefers-reduced-motion гасит анимации и переходы ГЛОБАЛЬНО
+ * (e2e проверяет computed animation-name активного .diag-flow === 'none');
+ * JS-слой motion (D-50: коллапс рамки-нейрона) гасится MotionConfig
+ * reducedMotion="user" на корне App (transform мгновенно; opacity-фейд
+ * конечен 250 мс) — per-point ассерты конечных состояний в e2e (тест 19).
+ * @media print останавливает пунктир, пульс и пиннит коллапс-блок в конечном
+ * состоянии — статичный кадр (JS-анимации конечны: завершаются в
+ * детерминированные кадры за 250 мс). .lecture поток НЕ выключает:
+ * направление вычисления — дидактический контент.
+ */
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation: none !important;
+    transition: none !important;
+  }
+}
+@media print {
+  .diag-edge-g.active .diag-flow,
+  .step-pill-active::after {
+    animation: none;
+  }
+  /* D-50 (03-04): коллапс-блок свёрнутой рамки — терминальное состояние,
+     печать ловит его полным (fade-in блока пиннится в 1) */
+  .g-frame-block {
+    opacity: 1;
+  }
+  /* 03-05 (финализация): печать ловит конечное состояние ВСЕХ новых
+     анимаций фазы — enter/exit кита (тултип/коллапсибл, tw-animate-css),
+     travel-гало ленты (transition → мгновенная позиция), fade+rise
+     значений; delay-каскад волны погашен выше (.diag-flow) */
+  [data-slot='tooltip-content'],
+  [data-slot='collapsible-content'],
+  .step-halo,
+  .value-changed,
+  .graph-zoom-layer,
+  .samples-row-halo,
+  .sample-arrive,
+  .sample-verdict-ok,
+  .sample-verdict-miss,
+  .g-step-halo {
+    animation: none;
+    transition: none;
+  }
+}
+
+/* Exact-repr в NumberDrilldown: отдельная строка с горизонтальным скроллом
+   внутри панели (UI Considerations: overflow). */
+.exact-row {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  min-width: 0;
+}
+.exact-value {
+  overflow-x: auto;
+  white-space: nowrap;
+  color: var(--color-on-surface);
+}
+.terminal-panel { /* граница графа (шаг 12, ∂L/∂x) — терминальная панель, не пустой экран */
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+  padding: 16px;
+  border-radius: 2px;
+  border: 1px dashed var(--color-outline);
+  background: var(--color-surface-container-lowest);
+  color: var(--color-on-surface);
+}
+
+/* Тултип tier 1 (R5, NumberHint): контент — .num/.ui-text, лекционный режим
+   масштабирует через --num-size/--ui-size; portal + collision flip/shift. */
+.num-hint {
+  z-index: 50;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  max-width: min(420px, calc(100vw - 32px));
+  padding: 8px 12px;
+  border-radius: 4px;
+  border: 1px solid var(--color-outline-variant);
+  background: var(--color-surface-container-high);
+  box-shadow: var(--shadow-panel);
+  color: var(--color-on-surface);
+  overflow-wrap: break-word;
+}
+
+/* ═══ Граф вычислений (01.2-06, правила владельца) ═══
+   Звено-значение — закруглённый квадрат: константа — белая рамка
+   (--color-on-surface), параметр — зелёная (--color-pos, семантика только
+   «обновляемый», знак не переносится), вычисленное — нейтральная. Звено-
+   операция — круг. Внутри звена — живое значение (station-value), под звеном
+   — градиент (node-grad) после backward-шагов. Канва детерминирована
+   (compGraph: ранг×строка), рамки не сжимаются — скролл по обеим осям. */
+.graph-scroll {
+  overflow: auto; /* обе оси: рамки канвы не сжимаются (ответ владельца) */
+  min-height: 0;
+  height: 100%;
+}
+/* Точка «zoom» (дополнение владельца, ревью 03-05 Task 3; движок D-50 —
+   CSS-слой): плавный зум канвы 0.5–2.0 — transform + габариты обёртки
+   единым transition (габарит = масштаб канвы — скролл остаётся честным);
+   250 мс cubic-bezier(0,0,0.2,1) в конверте D-48; rapid-клики ретаргетят.
+   Pitfall 6 соблюдён: канал зум-обёртки отдельен от motion-групп коллапса
+   (внутри svg) и от --diag-scale; reduced-motion/print гасят глобальные
+   гейты (мгновенный зум — детерминизм e2e) */
+.graph-zoom-layer {
+  transition:
+    transform 250ms cubic-bezier(0, 0, 0.2, 1),
+    width 250ms cubic-bezier(0, 0, 0.2, 1),
+    height 250ms cubic-bezier(0, 0, 0.2, 1);
+}
+.graph-canvas {
+  display: block;
+  font-variant-numeric: tabular-nums;
+  /* канал зума (inline transform scale — уровень 0.5–2.0) плавный вместе с
+     габаритами обёртки (.graph-zoom-layer): единый 250 мс переход, ревью
+     03-05 Task 3; reduced-motion/print гасят глобальные гейты */
+  transition: transform 250ms cubic-bezier(0, 0, 0.2, 1);
+}
+.g-node-box {
+  fill: var(--color-surface-container-lowest);
+  stroke: var(--color-outline-variant);
+  stroke-width: 1.5;
+}
+.g-node-const .g-node-box {
+  stroke: var(--color-on-surface); /* белая рамка констант (x, y) */
+}
+.g-node-param .g-node-box {
+  stroke: var(--color-pos); /* зелёная рамка параметров (W1/b1/W2/b2) */
+}
+.g-node-label {
+  fill: var(--color-on-surface-variant);
+  font-size: calc(9.5px * var(--diag-scale, 1));
+}
+.g-node-value,
+.g-op .g-node-value {
+  fill: var(--color-on-surface);
+  font-size: calc(10px * var(--diag-scale, 1));
+}
+.g-node-value-over { /* значение НАД блоком, когда не влезло (2.1-02, фикс 5) */
+  fill: var(--color-on-surface-variant);
+  font-size: calc(9px * var(--diag-scale, 1));
+}
+/* Рамка-нейрон (2.1-03, фикс 4): слабый полупрозрачный фон-контейнер */
+.g-frame-box {
+  fill: color-mix(in srgb, var(--color-surface-container) 45%, transparent);
+  stroke: var(--color-outline-variant);
+  stroke-width: 1;
+  stroke-dasharray: 4 3;
+}
+.g-frame-title-hit {
+  fill: transparent;
+  cursor: pointer;
+}
+.g-frame-title {
+  fill: var(--color-on-surface-variant);
+  font-size: calc(9.5px * var(--diag-scale, 1));
+  pointer-events: none;
+}
+.g-frame-block .g-node-box {
+  stroke: var(--color-secondary); /* свёрнутый нейрон — рамка вторичного контура */
+}
+.node-grad { /* ∂L/∂· под звеном — приглушённый моно (после backward) */
+  fill: var(--color-on-surface-variant);
+  opacity: 0.85;
+  font-size: calc(9px * var(--diag-scale, 1));
+  pointer-events: none; /* тексты звеньев не перехватывают hover рёбер */
+}
+.g-node-label,
+.g-node-value,
+.g-op-label {
+  pointer-events: none;
+}
+.g-node-selring,
+.g-op circle {
+  fill: var(--color-surface-container);
+  stroke: var(--color-outline-variant);
+  stroke-width: 1.5;
+}
+.g-op circle.g-op-main,
+.g-op > circle:first-of-type {
+  stroke: var(--color-outline-variant);
+}
+.g-op-label {
+  fill: var(--color-on-surface);
+  font-size: calc(10px * var(--diag-scale, 1));
+}
+.g-op.active circle,
+.g-node.active .g-node-box {
+  stroke: var(--color-tertiary); /* амбер активного шага (лента) */
+  stroke-width: 3;
+}
+.g-op.diag-selected circle,
+.g-node.diag-selected .g-node-box {
+  stroke: var(--color-primary); /* мятный primary выбранного звена цепи */
+  stroke-width: 3;
+}
+.g-node-selring {
+  fill: none;
+  stroke: var(--color-primary);
+  stroke-width: 2;
+  opacity: 0;
+}
+.g-node.diag-selected .g-node-selring,
+.g-op.diag-selected .g-node-selring {
+  opacity: 1;
+}
+.g-tip { /* hover-тултип рёбра: fwd/bwd значения источника; верхний слой SVG (2.1-02) */
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity 120ms ease;
+  text-anchor: middle;
+}
+.g-tip.visible {
+  opacity: 1;
+}
+.g-tip rect {
+  fill: var(--color-surface-container-high);
+  stroke: var(--color-outline-variant);
+}
+.g-tip text {
+  fill: var(--color-on-surface);
+  font-size: calc(10px * var(--diag-scale, 1));
+}
+.g-tip .g-tip-bwd {
+  fill: var(--color-on-surface-variant);
+}
+@media (prefers-reduced-motion: reduce) {
+  .g-tip {
+    transition: none;
+  }
+}
+.graph-zoom { /* контролы масштаба канвы: sticky-угол полосы прокрутки */
+  position: sticky;
+  top: 6px;
+  margin-left: auto;
+  z-index: 5;
+  display: flex;
+  gap: 4px;
+  width: fit-content;
+}
+/* зум-кнопки — kit Button size icon-sm (min-width 34, padding 2×8 — D-38
+   locked-исключение); .graph-zoom .btn-оверрайд удалён с последним потребителем */
+.samples-table-wrap { /* таблица-датасет «Примеры» (01.2-07): колонки = переменные;
+   фаза 3 (ревью владельца 03-05): подсветка текущей строки переезжает
+   гало-оверлеем .samples-row-halo — как гало ленты; позиция = offsetTop
+   строки (функция структуры) */
+  position: relative;
+  overflow-x: auto;
+  min-height: 0;
+}
+.samples-row-halo {
+  position: absolute;
+  left: 0;
+  right: 0;
+  top: 0;
+  border-left: 3px solid var(--color-primary);
+  border-radius: 2px 0 0 2px;
+  background: color-mix(in srgb, var(--color-primary) 10%, transparent);
+  pointer-events: none;
+  transition: transform 250ms cubic-bezier(0, 0, 0.2, 1), height 250ms cubic-bezier(0, 0, 0.2, 1);
+  will-change: transform;
+}
+.samples-table {
+  width: 100%;
+  border-collapse: collapse;
+  font-variant-numeric: tabular-nums;
+  position: relative; /* текст строк — над гало-подсветкой (paint order) */
+  z-index: 1;
+}
+.samples-table th,
+.samples-table td {
+  padding: 6px 10px;
+  text-align: right;
+  border-bottom: 1px solid var(--color-surface-container);
+}
+.samples-table th:first-child,
+.samples-table td:first-child,
+.samples-table th:last-child,
+.samples-table td:last-child {
+  text-align: left;
+}
+.samples-table thead th {
+  border-bottom: 1px solid var(--color-outline-variant);
+}
+.sample-row-current td {
+  /* визуальную подсветку несёт .samples-row-halo (переезд); класс остаётся
+     контрактом (e2e) и смысловым маркером текущей строки */
+}
+.samples-table td:first-child {
+  text-align: left;
+}
+/* ŷ/вердикты «Примеров» приезжают fade+rise — как значения пилюль ленты
+   (step-value-rise, точка 1); mount-span играет анимацию один раз */
+.sample-arrive,
+.sample-verdict-ok,
+.sample-verdict-miss {
+  animation: step-value-rise 200ms ease-out;
+}
