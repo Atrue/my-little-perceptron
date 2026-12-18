@@ -1,0 +1,16 @@
+# Gitleaks: дефолтные правила + один allowlist с обоснованием.
+#
+# .claude/gsd-core/ — vendored GSD-тулулинг. Внутри него собственные сканеры
+# секретов, и их РЕГЭКСП-литералы (xoxb-/sk-/ghp-/JWT-паттерны в
+# bin/lib/profile-output.cjs и workflows/{docs-update,map-codebase}.md)
+# триггерят дефолтные правила gitleaks. Это код сканера, а не ключи.
+# Реальных секретов в истории нет — проверено вручную по git log -p
+# (2026-12-18, см. security-джобу и discussion PR #1).
+[extend]
+useDefault = true
+
+[allowlist]
+  description = "Vendored GSD tooling: regex literals of its own secret scanners, not secrets"
+  paths = [
+    '''^\.claude/gsd-core/''',
+  ]
