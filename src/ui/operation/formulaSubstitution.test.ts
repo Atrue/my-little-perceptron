@@ -136,8 +136,8 @@ describe('formulaSubstitution — строка подстановки из за�
     // z1/W1/x — векторы: глифы сохраняются, итог — первый компонент записи
     const line = substitutionLines(matvec, matvec.formulas ?? [matvec.formula])[0]!
     expect(line).toBe(`z1 = W1 · x = ${formatKey(firstOpValue(matvec))}`)
-    const sigmoid = records[11]!
-    // sigmoid-grad: ∂z3/∂ŷ — скаляры (числа записи), ŷ — глиф-фактор (нет в записи)
+    const sigmoid = records[17]!
+    // sigmoid-grad (s18 цепочки 33 — план 4.1-24): ∂z3/∂ŷ — скаляры (числа записи), ŷ — глиф-фактор (нет в записи)
     const sLine = substitutionLines(sigmoid, sigmoid.formulas ?? [sigmoid.formula])[0]!
     expect(sLine).toContain('ŷ(1 − ŷ) · ')
     // BCE (скрытая loss-опа — записи walked-опы, презентационного шага нет):

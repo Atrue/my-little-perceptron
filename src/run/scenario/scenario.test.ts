@@ -378,8 +378,8 @@ describe('SPIRAL_SCENARIO: состав (D-52/D-53, константы апру�
       const internal = n.role === 'param' || (n.kind === 'op' && (n.label === '·' || n.label === '+'))
       expect(members.has(n.id), `${n.id} ${internal ? '— внутренний — член рамки' : '— последующее вычисление — вне рамки'}`).toBe(internal)
     }
-    // группы шагов без dangling-ссылок; шагов = 24; anchor/lit/рёбра существуют
-    expect(r.steps).toHaveLength(24)
+    // группы шагов без dangling-ссылок; шагов = 33 (цепочка 4.1-24); anchor/lit/рёбра существуют
+    expect(r.steps).toHaveLength(33)
     const edgeIds = new Set(r.edges.map((e) => `${e.from}->${e.to}`))
     for (const [step, s] of r.steps.entries()) {
       expect(known.has(s.anchor), `шаг ${String(step)}: якорь ${s.anchor} существует`).toBe(true)
@@ -496,7 +496,8 @@ describe('ScenarioRender без звеньевого слоя (D-64 п.1 — ф�
  * узел-метка y — биндинг target сэмпла, «н/д» никогда — и станция «∂» с живым
  * ∂L/∂ŷ: биндинг {kind:'grad'} тензора h выходного слоя, step = индекс
  * loss-grad-опы — гейт видимости, число появляется после loss-grad-шага).
- * Спираль — зеркально (единое правило A1): op:bce-grad, h[2], шаг 10.
+ * Спираль — зеркально (единое правило A1): op:bce-grad, h[2], шаг 15
+ * (цепочка 33 — план 4.1-24: «∂» — последний forward-шаг s16).
  */
 describe('Граф: узлы y и «∂» — backward-опа лосс-градиента (D-64 п.5, план 4.1-03)', () => {
   it('урок 1: y {value/const, target, drill y}; op:mse-grad {op, «∂», grad h/0/0 шаг 3, drill ∂L/∂ŷ}; рёбра ŷ→∂, y→∂', () => {
@@ -538,7 +539,7 @@ describe('Граф: узлы y и «∂» — backward-опа лосс-град�
     expect(r.edges.some((e) => e.from === 'y' && e.to === 'op:mse-grad'), 'ребро y→∂').toBe(true)
   })
 
-  it('спираль: y и op:bce-grad {grad h/2/0 шаг 9 — клик «∂»} — единое правило A1 (приход на ŷ — шаг 10)', () => {
+  it('спираль: y и op:bce-grad {grad h/2/0 шаг 15 — клик «∂» s16} — единое правило A1 (приход на ŷ — шаг 16)', () => {
     const r = SPIRAL_SCENARIO.render
     const y = r.nodes.find((n) => n.id === 'y')
     expect(y, 'узел-метка y на графе спирали').toBeDefined()
@@ -548,12 +549,12 @@ describe('Граф: узлы y и «∂» — backward-опа лосс-град�
     expect(dg, 'станция backward-опы лосс-градиента на графе').toBeDefined()
     expect(dg!.kind).toBe('op')
     expect(dg!.label).toBe('∂')
-    expect(dg!.value, '∂L/∂ŷ спирали — grad тензора h[2], шаг клика «∂»').toEqual({
+    expect(dg!.value, '∂L/∂ŷ спирали — grad тензора h[2], шаг клика «∂» (s16)').toEqual({
       kind: 'grad',
       slot: 'h',
       layer: 2,
       index: 0,
-      step: 9,
+      step: 15,
     })
   })
 })
@@ -638,30 +639,33 @@ const LINEAR_HOPS: Readonly<Record<string, number>> = {
 }
 
 /** Ожидаемые шаги хопов спирали — по правилу прихода (канон владельца
- *  2026-12-18: значение на станции, куда пришла волна; 0-based индексы):
- *  «∂» 9, приход ŷ 10, sigmoid-grad 11, add-grad L3 12, веер L3 13,
- *  arrival L3 14 (a2/W3), tanh-grad L2 15, add-grad L2 16, веер L2 17,
- *  arrival L2 18 (a1/W2), tanh-grad L1 19, add-grad L1 20, веер L1 21,
- *  arrival L1 22 (x/W1); walked ≥ 11 = презентационным индексам. */
+ *  2026-12-18; цепочка 33 — план 4.1-24: приход ∂z на вертикаль отдельным
+ *  шагом, числа вертикалей — на приходе; 0-based индексы):
+ *  «∂» 15, приход ŷ 16, sigmoid-grad 17, приход ∂z3 18, add-grad L3 19
+ *  (∂z3 на «+»), веер L3 20, arrival L3 21 (a2/tanh2/W3 — ∂a горит на
+ *  станции слоя с прихода), tanh-grad L2 22, приход ∂z2 23, add-grad L2 24,
+ *  веер L2 25, arrival L2 26 (a1/tanh1/W2), tanh-grad L1 27, приход ∂z1 28,
+ *  add-grad L1 29, веер L1 30, arrival L1 31 (x/W1);
+ *  walked ≥ 11 = презентационным индексам. */
 const SPIRAL_HOPS: Readonly<Record<string, number>> = Object.fromEntries(
   [
-    ...['x[0]', 'x[1]'].map((id) => [id, 22] as const),
-    ...Array.from({ length: 6 }, (_, m) => [`W1[${String(m)}]`, 22] as const),
-    ...Array.from({ length: 3 }, (_, j) => [`b1[${String(j)}]`, 21] as const),
-    ...Array.from({ length: 3 }, (_, j) => [`op:matvec1[${String(j)}]`, 21] as const),
-    ...Array.from({ length: 3 }, (_, j) => [`op:add1[${String(j)}]`, 20] as const),
-    ...Array.from({ length: 3 }, (_, j) => [`z1[${String(j)}]`, 20] as const),
-    ...Array.from({ length: 3 }, (_, j) => [`op:tanh1[${String(j)}]`, 18] as const),
-    ...Array.from({ length: 3 }, (_, j) => [`a1[${String(j)}]`, 18] as const),
-    ...Array.from({ length: 9 }, (_, m) => [`W2[${String(m)}]`, 18] as const),
-    ...Array.from({ length: 3 }, (_, j) => [`b2[${String(j)}]`, 17] as const),
-    ...Array.from({ length: 3 }, (_, j) => [`op:matvec2[${String(j)}]`, 17] as const),
-    ...Array.from({ length: 3 }, (_, j) => [`op:add2[${String(j)}]`, 16] as const),
-    ...Array.from({ length: 3 }, (_, j) => [`z2[${String(j)}]`, 16] as const),
-    ...Array.from({ length: 3 }, (_, j) => [`op:tanh2[${String(j)}]`, 14] as const),
-    ...Array.from({ length: 3 }, (_, j) => [`a2[${String(j)}]`, 14] as const),
-    ...Array.from({ length: 3 }, (_, m) => [`W3[${String(m)}]`, 14] as const),
-    ...[['b3[0]', 13], ['op:matvec3', 13], ['op:add3', 12], ['z3', 12], ['op:sigmoid', 11], ['ŷ', 10]] as const,
+    ...['x[0]', 'x[1]'].map((id) => [id, 31] as const),
+    ...Array.from({ length: 6 }, (_, m) => [`W1[${String(m)}]`, 31] as const),
+    ...Array.from({ length: 3 }, (_, j) => [`b1[${String(j)}]`, 30] as const),
+    ...Array.from({ length: 3 }, (_, j) => [`op:matvec1[${String(j)}]`, 30] as const),
+    ...Array.from({ length: 3 }, (_, j) => [`op:add1[${String(j)}]`, 29] as const),
+    ...Array.from({ length: 3 }, (_, j) => [`z1[${String(j)}]`, 28] as const),
+    ...Array.from({ length: 3 }, (_, j) => [`op:tanh1[${String(j)}]`, 26] as const),
+    ...Array.from({ length: 3 }, (_, j) => [`a1[${String(j)}]`, 26] as const),
+    ...Array.from({ length: 9 }, (_, m) => [`W2[${String(m)}]`, 26] as const),
+    ...Array.from({ length: 3 }, (_, j) => [`b2[${String(j)}]`, 25] as const),
+    ...Array.from({ length: 3 }, (_, j) => [`op:matvec2[${String(j)}]`, 25] as const),
+    ...Array.from({ length: 3 }, (_, j) => [`op:add2[${String(j)}]`, 24] as const),
+    ...Array.from({ length: 3 }, (_, j) => [`z2[${String(j)}]`, 23] as const),
+    ...Array.from({ length: 3 }, (_, j) => [`op:tanh2[${String(j)}]`, 21] as const),
+    ...Array.from({ length: 3 }, (_, j) => [`a2[${String(j)}]`, 21] as const),
+    ...Array.from({ length: 3 }, (_, m) => [`W3[${String(m)}]`, 21] as const),
+    ...[['b3[0]', 20], ['op:matvec3', 20], ['op:add3', 19], ['z3', 18], ['op:sigmoid', 17], ['ŷ', 16]] as const,
   ].map(([id, step]) => [id, step]),
 )
 
@@ -718,50 +722,64 @@ describe('волна ∂: значения градиентов появляют
     }
   })
 
-  it('(волна) спираль: хопы по правилу прихода — «∂» 9; ŷ 10; σ 11; z3 12; веер L3 13; a2/W3 14; z2 16; веер L2 17; a1/W2 18; z1 20; веер L1 21; x/W1 22', () => {
+  it('(волна) спираль: хопы по правилу прихода — «∂» 15; ŷ 16; σ 17; приход ∂z3 18; «+»3 19; веер L3 20; a2/W3 21; приход ∂z2 23; «+»2 24; веер L2 25; a1/W2 26; приход ∂z1 28; «+»1 29; веер L1 30; x/W1 31', () => {
     const spec = SPIRAL_SCENARIO
-    // через «∂» (9): на узлах ещё ничего; hop (10) — ŷ
-    expect(gradAfter(spec, 9, 'ŷ'), 'ŷ до hop-прихода — «н/д»').toBeUndefined()
-    expect(gradAfter(spec, 10, 'ŷ'), 'ŷ с hop-прихода').toBeDefined()
-    expect(gradAfter(spec, 10, 'z3'), 'z3 до sigmoid-grad — «н/д»').toBeUndefined()
-    // через sigmoid-grad (11): σ — число (∂ŷ); z3-семейство ещё нет
-    expect(gradAfter(spec, 11, 'op:sigmoid'), '∂ŷ под σ — шагом sigmoid-grad').toBeDefined()
-    // через add-grad L3 (12): z3/op:add3 — числа; веер L3 ещё нет
-    for (const id of ['z3', 'op:add3']) {
-      expect(gradAfter(spec, 12, id), `${id}: хоп 12`).toBeDefined()
-    }
-    expect(gradAfter(spec, 12, 'op:matvec3'), 'веер L3 — следующий шаг').toBeUndefined()
-    // через веер L3 (13): matvec3/b3 — числа; a2/W3 ещё нет (arrival)
-    expect(gradAfter(spec, 13, 'op:matvec3'), 'веер L3 — число').toBeDefined()
-    expect(gradAfter(spec, 13, 'b3[0]'), 'веер L3: b3 — число').toBeDefined()
-    expect(gradAfter(spec, 13, 'a2[0]'), 'a2 до arrival L3 — «н/д»').toBeUndefined()
-    // через arrival L3 (14): a2/W3/tanh2 — числа; z2-семейство ещё нет
+    // через «∂» (15): на узлах ещё ничего; hop (16) — ŷ
+    expect(gradAfter(spec, 15, 'ŷ'), 'ŷ до hop-прихода — «н/д»').toBeUndefined()
+    expect(gradAfter(spec, 16, 'ŷ'), 'ŷ с hop-прихода').toBeDefined()
+    expect(gradAfter(spec, 16, 'z3'), 'z3 до sigmoid-grad — «н/д»').toBeUndefined()
+    // через sigmoid-grad (17): σ — число (∂ŷ); z3 ещё нет (приход — отдельный шаг)
+    expect(gradAfter(spec, 17, 'op:sigmoid'), '∂ŷ под σ — шагом sigmoid-grad').toBeDefined()
+    // через приход ∂z3 (18): z3 — число; «+» ещё нет
+    expect(gradAfter(spec, 17, 'z3'), 'z3 до прихода ∂z3 — «н/д»').toBeUndefined()
+    expect(gradAfter(spec, 18, 'z3'), '∂z3 на вертикали — своим приход-шагом').toBeDefined()
+    expect(gradAfter(spec, 18, 'op:add3'), '∂z3 под «+» — шаг add3-grad (следующий)').toBeUndefined()
+    // через add-grad L3 (19): «+»3 — число; веер L3 ещё нет
+    expect(gradAfter(spec, 19, 'op:add3'), 'op:add3: хоп 19').toBeDefined()
+    expect(gradAfter(spec, 19, 'op:matvec3'), 'веер L3 — следующий шаг').toBeUndefined()
+    // через веер L3 (20): matvec3/b3 — числа; a2/W3 ещё нет (arrival)
+    expect(gradAfter(spec, 20, 'op:matvec3'), 'веер L3 — число').toBeDefined()
+    expect(gradAfter(spec, 20, 'b3[0]'), 'веер L3: b3 — число').toBeDefined()
+    expect(gradAfter(spec, 20, 'a2[0]'), 'a2 до arrival L3 — «н/д»').toBeUndefined()
+    // через arrival L3 (21): a2/W3/tanh2 — числа; z2-семейство ещё нет
     for (const id of ['a2[0]', 'W3[0]', 'op:tanh2[0]']) {
-      expect(gradAfter(spec, 14, id), `${id}: arrival L3`).toBeDefined()
+      expect(gradAfter(spec, 21, id), `${id}: arrival L3`).toBeDefined()
     }
-    expect(gradAfter(spec, 14, 'z2[0]'), 'z2 до tanh-grad L2 — «н/д»').toBeUndefined()
-    // через add-grad L2 (16): z2/op:add2 — числа; веер L2 ещё нет
+    expect(gradAfter(spec, 21, 'z2[0]'), 'z2 до tanh-grad L2 — «н/д»').toBeUndefined()
+    // через tanh-grad L2 (22): ∂a2 под tanh-станциями — с arrival L3 (21); z2 ещё нет
+    expect(gradAfter(spec, 22, 'op:tanh2[1]'), '∂a2 под tanh2 — с arrival L3 (21)').toBeDefined()
+    expect(gradAfter(spec, 22, 'z2[1]'), 'z2 до прихода ∂z2 — «н/д»').toBeUndefined()
+    // через приход ∂z2 (23): z2 — число; «+»2 ещё нет
+    expect(gradAfter(spec, 23, 'z2[1]'), '∂z2 на вертикали — своим приход-шагом').toBeDefined()
+    expect(gradAfter(spec, 23, 'op:add2[1]'), '∂z2 под «+» — шаг add2-grad (следующий)').toBeUndefined()
+    // через add-grad L2 (24): z2/op:add2 — числа; веер L2 ещё нет
     for (const id of ['z2[1]', 'op:add2[1]']) {
-      expect(gradAfter(spec, 16, id), `${id}: хоп 16`).toBeDefined()
+      expect(gradAfter(spec, 24, id), `${id}: хоп 24`).toBeDefined()
     }
-    expect(gradAfter(spec, 16, 'op:matvec2[1]'), 'веер L2 — следующий шаг').toBeUndefined()
-    // через веер L2 (17): matvec2/b2 — числа; a1/W2 ещё нет (arrival)
-    expect(gradAfter(spec, 17, 'b2[1]'), 'веер L2: b2 — число').toBeDefined()
-    expect(gradAfter(spec, 17, 'a1[1]'), 'a1 до arrival L2 — «н/д»').toBeUndefined()
-    // через arrival L2 (18): a1/W2/tanh1 — числа; z1-семейство ещё нет
+    expect(gradAfter(spec, 24, 'op:matvec2[1]'), 'веер L2 — следующий шаг').toBeUndefined()
+    // через веер L2 (25): matvec2/b2 — числа; a1/W2 ещё нет (arrival)
+    expect(gradAfter(spec, 25, 'b2[1]'), 'веер L2: b2 — число').toBeDefined()
+    expect(gradAfter(spec, 25, 'a1[1]'), 'a1 до arrival L2 — «н/д»').toBeUndefined()
+    // через arrival L2 (26): a1/W2/tanh1 — числа; z1-семейство ещё нет
     for (const id of ['a1[1]', 'W2[4]', 'op:tanh1[1]']) {
-      expect(gradAfter(spec, 18, id), `${id}: arrival L2`).toBeDefined()
+      expect(gradAfter(spec, 26, id), `${id}: arrival L2`).toBeDefined()
     }
-    expect(gradAfter(spec, 18, 'z1[2]'), 'z1 до tanh-grad L1 — «н/д»').toBeUndefined()
-    // через add-grad L1 (20): z1/op:add1 — числа; веер L1 ещё нет
-    expect(gradAfter(spec, 20, 'z1[0]'), 'z1 — хоп 20').toBeDefined()
-    expect(gradAfter(spec, 20, 'op:matvec1[0]'), 'веер L1 — следующий шаг').toBeUndefined()
-    // через веер L1 (21): matvec1/b1 — числа; x/W1 ещё нет (arrival)
-    expect(gradAfter(spec, 21, 'b1[0]'), 'веер L1: b1 — число').toBeDefined()
-    expect(gradAfter(spec, 21, 'W1[0]'), 'W1 до arrival L1 — «н/д»').toBeUndefined()
-    // через arrival L1 (22): всё
+    expect(gradAfter(spec, 26, 'z1[2]'), 'z1 до tanh-grad L1 — «н/д»').toBeUndefined()
+    // через tanh-grad L1 (27): ∂a1 под tanh-станциями — с arrival L2 (26); z1 ещё нет
+    expect(gradAfter(spec, 27, 'op:tanh1[1]'), '∂a1 под tanh1 — с arrival L2 (26)').toBeDefined()
+    expect(gradAfter(spec, 27, 'z1[2]'), 'z1 до прихода ∂z1 — «н/д»').toBeUndefined()
+    // через приход ∂z1 (28): z1 — число; «+»1 ещё нет
+    expect(gradAfter(spec, 28, 'z1[0]'), '∂z1 на вертикали — своим приход-шагом').toBeDefined()
+    expect(gradAfter(spec, 28, 'op:add1[0]'), '∂z1 под «+» — шаг add1-grad (следующий)').toBeUndefined()
+    // через add-grad L1 (29): z1/op:add1 — числа; веер L1 ещё нет
+    expect(gradAfter(spec, 29, 'op:add1[0]'), 'op:add1: хоп 29').toBeDefined()
+    expect(gradAfter(spec, 29, 'op:matvec1[0]'), 'веер L1 — следующий шаг').toBeUndefined()
+    // через веер L1 (30): matvec1/b1 — числа; x/W1 ещё нет (arrival)
+    expect(gradAfter(spec, 30, 'b1[0]'), 'веер L1: b1 — число').toBeDefined()
+    expect(gradAfter(spec, 30, 'W1[0]'), 'W1 до arrival L1 — «н/д»').toBeUndefined()
+    // через arrival L1 (31): всё
     for (const id of ['z1[0]', 'op:add1[0]', 'b1[0]', 'W1[0]', 'x[0]', 'x[1]']) {
-      expect(gradAfter(spec, 22, id), `${id}: backward завершён`).toBeDefined()
+      expect(gradAfter(spec, 31, id), `${id}: backward завершён`).toBeDefined()
     }
   })
 
@@ -776,6 +794,108 @@ describe('волна ∂: значения градиентов появляют
       }
     },
   )
+})
+
+/**
+ * Гейты цепочки 33 спирали (gap-цикл 4, направление A — план 4.1-24; апрув
+ * владельца 2026-12-18, схема дословно): волна ходит по op-станциям И по
+ * вертикалям значений — после каждой операции слоя отдельный приход-шаг
+ * (forward s3/s5/s8/s10/s13/s15, backward s19/s24/s29), «∂» — последний
+ * forward-шаг (s16), update — s33. Приход вертикали = ОДИН шаг: все
+ * элементы вертикали в узлах одного шага (уточнение владельца «по
+ * вертикали загораются сразу все значения»); приход-шаги — hop-ы БЕЗ оп
+ * (sum(ops) = walk.length = 21 держится на 33 шагах). Числа вертикалей —
+ * гейтами value-биндингов на шаге прихода (на клик позже шага операции —
+ * канон; суперседит «молчаливое» появление на опе слоя).
+ */
+describe('Спираль: цепочка 33 — приход-шаги вертикалей (план 4.1-24, цикл 4)', () => {
+  const steps = SPIRAL_SCENARIO.render.steps
+
+  it('фазовая карта 16F/16B/1U: «∂» = s16 (последний forward), update = s33; sum(ops) = 21 на 33 шагах', () => {
+    expect(steps).toHaveLength(33)
+    const phases = steps.map((s) => s.phase)
+    expect(phases.filter((p) => p === 'forward'), 'forward 16').toHaveLength(16)
+    expect(phases.filter((p) => p === 'backward'), 'backward 16').toHaveLength(16)
+    expect(phases.filter((p) => p === 'update'), 'update 1').toHaveLength(1)
+    const total = steps.reduce((acc, s) => acc + s.ops.length, 0)
+    expect(total, 'гейт полноты: покрытие walked-оп полное').toBe(SPIRAL_SCENARIO.ops.length)
+    expect(total, 'sum(ops) = walk.length = 21').toBe(21)
+    // «∂» — 1-based s16 = 0-based 15, фаза forward, лосс молча в клике
+    expect(steps[15]!.phase, '«∂» — ПОСЛЕДНИЙ forward-шаг (канон)').toBe('forward')
+    expect(steps[15]!.anchor).toBe('op:bce-grad')
+    expect(steps[15]!.ops, 'лосс + ∂ŷ — молча в клике «∂»').toEqual([9, 10])
+    // первый backward — s17 (приход ∂ŷ на ŷ), update — s33
+    expect(steps.findIndex((s) => s.phase === 'backward')).toBe(16)
+    expect(steps[32]!.phase).toBe('update')
+    expect(steps[32]!.ops, 'update — sgd-опа').toEqual([20])
+  })
+
+  it('9 приходов вертикалей — hop-ы без оп, вертикаль ОДНИМ шагом (все элементы в узлах): forward s3/s5/s8/s10/s13/s15, backward s19/s24/s29', () => {
+    /** Группа шага: anchor + lit. */
+    const groupOf = (i: number): readonly string[] => [steps[i]!.anchor, ...steps[i]!.lit]
+    const arrivals: readonly (readonly [number, readonly string[]])[] = [
+      [2, ['z1[0]', 'z1[1]', 'z1[2]']],
+      [4, ['a1[0]', 'a1[1]', 'a1[2]']],
+      [7, ['z2[0]', 'z2[1]', 'z2[2]']],
+      [9, ['a2[0]', 'a2[1]', 'a2[2]']],
+      [12, ['z3']],
+      [14, ['ŷ']],
+      [18, ['z3']],
+      [23, ['z2[0]', 'z2[1]', 'z2[2]']],
+      [28, ['z1[0]', 'z1[1]', 'z1[2]']],
+    ]
+    for (const [i, vertical] of arrivals) {
+      expect(steps[i]!.ops, `s${String(i + 1)}: приход — hop без оп (движок не вызывается)`).toEqual([])
+      expect(steps[i]!.phase === 'backward', `s${String(i + 1)}: forward-приходы — до backward`).toBe(i >= 16)
+      expect([...groupOf(i)].sort(), `s${String(i + 1)}: вертикаль разом, не по-элементно`).toEqual([...vertical].sort())
+      expect(steps[i]!.edges.length, `s${String(i + 1)}: явные рёбра прихода`).toBeGreaterThan(0)
+    }
+    // явные рёбра приходов — рёбра В узлы вертикали (образец edgesInto)
+    expect(steps[2]!.edges.map((e) => `${e.from}->${e.to}`).sort()).toEqual(
+      ['op:add1[0]->z1[0]', 'op:add1[1]->z1[1]', 'op:add1[2]->z1[2]'].sort(),
+    )
+    expect(steps[12]!.edges.map((e) => `${e.from}->${e.to}`)).toEqual(['op:add3->z3'])
+    expect(steps[14]!.edges.map((e) => `${e.from}->${e.to}`)).toEqual(['op:sigmoid->ŷ'])
+    expect(steps[18]!.edges.map((e) => `${e.from}->${e.to}`)).toEqual(['op:add3->z3'])
+    // backward-фазы у ∂z-приходов
+    expect(steps[18]!.phase, 's19 — backward').toBe('backward')
+    expect(steps[23]!.phase, 's24 — backward').toBe('backward')
+    expect(steps[28]!.phase, 's29 — backward').toBe('backward')
+  })
+
+  it('числа вертикалей — гейты value-биндингов на шаге прихода: z1,1 на s3 (0-based 2), НЕ на s2 (шаге «+»)', () => {
+    const stepOf = (id: string, kind: 'value' | 'grad'): number | undefined => {
+      const n = SPIRAL_SCENARIO.render.nodes.find((x) => x.id === id)
+      const b = kind === 'value' ? n?.value : n?.grad
+      return b !== undefined && 'step' in b ? b.step : undefined
+    }
+    // forward: значение появляется на приходе (sourceOp — опа add/tanh слоя)
+    expect(stepOf('z1[0]', 'value'), 'z1 — приход s3').toBe(2)
+    expect(stepOf('z1[2]', 'value'), 'z1 — вся вертикаль одним гейтом').toBe(2)
+    expect(stepOf('a1[1]', 'value'), 'a1 — приход s5').toBe(4)
+    expect(stepOf('z2[0]', 'value'), 'z2 — приход s8').toBe(7)
+    expect(stepOf('a2[2]', 'value'), 'a2 — приход s10').toBe(9)
+    expect(stepOf('z3', 'value'), 'z3,1 — приход s13').toBe(12)
+    expect(stepOf('ŷ', 'value'), 'ŷ — приход s15').toBe(14)
+    // op-станции — на своих оп-шагах (число на станции, куда пришла волна)
+    expect(stepOf('op:add1[0]', 'value'), '«+»1 — шаг add-опы s2').toBe(1)
+    expect(stepOf('op:tanh1[0]', 'value'), 'tanh1 — шаг activate-опы s4').toBe(3)
+    expect(stepOf('op:sigmoid', 'value'), 'σ — шаг sigmoid-опы s14').toBe(13)
+    expect(stepOf('op:bce-grad', 'value'), '«∂» — клик s16').toBe(15)
+    // backward: ∂z — на приходе, НЕ на веере/опе
+    expect(stepOf('z3', 'grad'), '∂z3 — приход s19').toBe(18)
+    expect(stepOf('z2[1]', 'grad'), '∂z2 — приход s24').toBe(23)
+    expect(stepOf('z1[2]', 'grad'), '∂z1 — приход s29').toBe(28)
+    expect(stepOf('op:add3', 'grad'), '∂z3 под «+» — add3-grad s20 (следом)').toBe(19)
+    expect(stepOf('op:matvec3', 'grad'), '∂z3 под «·» — веер s21').toBe(20)
+    expect(stepOf('ŷ', 'grad'), '∂ŷ — hop s17').toBe(16)
+    // гейт полноты: каждый приход вертикали гейтится ровно своим шагом
+    const arrivalSteps = [2, 4, 7, 9, 12, 14]
+    const verticals = ['z1[0]', 'a1[0]', 'z2[0]', 'a2[0]', 'z3', 'ŷ']
+    for (const [k, id] of verticals.entries()) {
+      expect(stepOf(id, 'value'), `${id}: гейт = 0-based индекс прихода`).toBe(arrivalSteps[k])
+    }
+  })
 })
 
 /**
