@@ -81,9 +81,12 @@ import { LESSON1_SCENARIO, LESSON2_SCENARIO, LESSON_CATALOG, SPIRAL_SCENARIO, ty
  *     (∂L/∂W = 0 — тултипы символов формулы; панель — цель-именованные
  *     ∂b1/∂w1,1, веер построчно — блок 5.2 re-ревью 2026-12-15).
  *
- * УРОК 3 «Спираль: два класса» (goto('/lesson-3-spiral'); 50 сэмплов × 24 шага
- * цепочки (21 оп), 2-(3-3)-1 tanh/tanh/sigmoid + BCE) — рамки-нейроны и тихие
- * прыжки:
+ * УРОК 3 «Спираль: два класса» (goto('/lesson-3-spiral'); 50 сэмплов × 33 шага
+ * цепочки (21 оп; приход-шаги вертикалей — gap-цикл 4, ревью владельца
+ * 2026-12-18: волна доходит до каждой вертикали значений отдельным шагом —
+ * forward s3/s5/s8/s10/s13/s15, backward ∂z s19/s24/s29, «∂» — s16 последний
+ * forward-шаг; числа вертикалей — на шаге прихода), 2-(3-3)-1
+ * tanh/tanh/sigmoid + BCE) — рамки-нейроны и тихие прыжки:
  * (16) семь рамок нейронов (D-36; рамка «Лосс» удалена — ревью 2026-12-15):
  *     члены нейронов — веса и «·»/«+»; двойной клик — коллапс в блок с живым
  *     числом (z), подсветка активного шага — представитель группы (план 14),
@@ -112,11 +115,12 @@ import { LESSON1_SCENARIO, LESSON2_SCENARIO, LESSON_CATALOG, SPIRAL_SCENARIO, ty
  *     функция структуры), переезжает по шагам; лента — все 9 пилюль цепочки
  *     (модель-цепочка, ревью 2026-12-15); каскад волны — индексы --flow-i
  *     0..k-1 на активных рёбрах, анимация погашена reduce-гейтом; якорное
- *     кольцо шага центрировано на якоре группы; лента урока 3 (24 пилюли)
- *     без скролла (ответ владельца п.2 2026-12-18): вертикального скролла
- *     нет никогда (overflow-y hidden), горизонтальный скроллбар невидим
- *     (scrollbar-width none — дискреция «что проще»), пилюли целиком видны
- *     (вместимость scrollHeight ≤ clientHeight+1), автоскролл жив;
+ *     кольцо шага центрировано на якоре группы; лента урока 3 (33 пилюли,
+ *     цепочка 4.1-24) без скролла (ответ владельца п.2 2026-12-18):
+ *     вертикального скролла нет никогда (overflow-y hidden), горизонтальный
+ *     скроллбар невидим (scrollbar-width none — дискреция «что проще»),
+ *     пилюли целиком видны (вместимость scrollHeight ≤ clientHeight+1),
+ *     автоскролл жив;
  * (20) урок 1 по прямой ссылке /lesson-1-line (DOCS-04);
  * (21) переключатель уроков (D-57): 3 пункта, текущий aria-checked, выбор
  *     урока 3 — pushState без перезагрузки (window-маркер жив), LOSS нового
@@ -244,9 +248,11 @@ const L1_GRAD_NODES = L1.render.nodes.filter((n) => n.grad !== undefined).length
 const L1_FRAMES = L1.render.frames.length
 const L3_NODES = L3.render.nodes.length
 
-/** Урок 3: 24 шага цепочки/сэмпла (канон 2026-12-18 — «∂» forward, arrival-шаги
- *  по слоям), 50 примеров в эпохе, 7 рамок нейронов (рамка «Лосс» удалена) —
- *  спек. */
+/** Урок 3: 33 шага цепочки/сэмпла (канон 2026-12-18 + gap-цикл 4 — ревью
+ *  владельца 2026-12-18: приход-шаги вертикалей forward s3/s5/s8/s10/s13/s15,
+ *  backward ∂z s19/s24/s29; «∂» — s16 последний forward-шаг; числа вертикалей
+ *  — на шаге прихода), 50 примеров в эпохе, 7 рамок нейронов (рамка «Лосс»
+ *  удалена) — спек. */
 const L3_OPS = L3.ops.length
 const L3_CLICKS = L3.render.steps.length
 const L3_SAMPLES = L3.samples.length
@@ -910,7 +916,8 @@ test('16) рамки спирали: 7 нейронов (рамка «Лосс»
   await page.goto('/lesson-3-spiral')
   const svg = page.getByTestId('architecture-diagram')
   await expect(svg.locator('g[data-frame]'), 'рамок семь — нейроны 1–7 (рамка «Лосс» удалена, ревью 2026-12-15)').toHaveCount(L3_FRAMES)
-  // лента спирали — все 24 шага цепочки (канон 2026-12-18; лосс внутри клика «∂» — forward)
+  // лента спирали — все 33 шага цепочки (канон 2026-12-18 + цикл 4 — план
+  // 4.1-24: приход-шаги вертикалей; лосс внутри клика «∂» — forward)
   await expect(page.getByTestId('step-band').locator('.step-pill'), 'пилюль = шаги цепочки').toHaveCount(L3_CLICKS)
   const frame = svg.locator('g[data-frame="n1"]')
   await expect(frame).not.toHaveAttribute('data-collapsed')
@@ -954,6 +961,17 @@ test('16) рамки спирали: 7 нейронов (рамка «Лосс»
   await expect(block.locator('[data-testid="station-value"]'), 'блок несёт живое z (числа спека)').toHaveText(
     formatKey(zExpected),
   )
+
+  // канон прихода (цикл 4, ревью владельца 2026-12-18 — ключевой поведенческий
+  // пин): число z1,1 появляется на шаге ПРИХОДА s3, не на шаге операции «+»
+  // (s2): после двух кликов вертикаль — «н/д»; после s3 — все три z1 разом
+  // (приход вертикали = ОДИН шаг)
+  await expect(svg.locator('g[data-node="z1[0]"] [data-testid="station-value"]'), 's2 исполнен: z1,1 — «н/д» (не на шаге операции)').toHaveText('н/д')
+  await expect(svg.locator('g[data-node="z1[2]"] [data-testid="station-value"]'), 's2 исполнен: z1,3 — «н/д»').toHaveText('н/д')
+  await page.getByTestId('btn-next').click()
+  await expect(svg.locator('g[data-node="z1[0]"] [data-testid="station-value"]'), 's3 (приход z1): число под z1,1').not.toHaveText('н/д')
+  await expect(svg.locator('g[data-node="z1[1]"] [data-testid="station-value"]'), 's3: z1,2 разом').not.toHaveText('н/д')
+  await expect(svg.locator('g[data-node="z1[2]"] [data-testid="station-value"]'), 's3: z1,3 разом — вертикаль одним шагом').not.toHaveText('н/д')
 
   // клик по блоку — drill выходного значения (tier 2)
   await block.locator('.diag-hit').click()
@@ -1144,12 +1162,12 @@ test('19) точки 1/3: travel-гало ленты совпадает с ак�
   // параметров»): вертикального скролла нет НИКОГДА, горизонтальный
   // скроллбар невидим (дискреция владельца «невидимый или всплывает при
   // наведении — что проще»), пилюли целиком видны — скроллбар больше не
-  // съедает часть полосы. 24 пилюли спирали — гарантированный
+  // съедает часть полосы. 33 пилюли спирали (цепочка 4.1-24) — гарантированный
   // горизонтальный перелив (гейт осмыслен)
   const pageErrors = trackPageErrors(page)
   await page.goto('/lesson-3-spiral')
   const band3 = page.getByTestId('step-band')
-  await expect(band3.locator('.step-pill'), 'спираль: пилюль = шаги цепочки (24)').toHaveCount(L3_CLICKS)
+  await expect(band3.locator('.step-pill'), 'спираль: пилюль = шаги цепочки (33)').toHaveCount(L3_CLICKS)
   const bandGate = await band3.evaluate((el) => {
     const style = getComputedStyle(el)
     const bb = el.getBoundingClientRect()
@@ -1164,7 +1182,7 @@ test('19) точки 1/3: travel-гало ленты совпадает с ак�
       overflowsHorizontally: el.scrollWidth > el.clientWidth,
     }
   })
-  expect(bandGate.overflowsHorizontally, 'урок 3: лента горизонтально переполнена (24 пилюли × ≥108px)').toBe(true)
+  expect(bandGate.overflowsHorizontally, 'урок 3: лента горизонтально переполнена (33 пилюли × ≥108px)').toBe(true)
   expect(bandGate.overflowY, 'вертикального скролла нет никогда (overflow-y hidden)').toBe('hidden')
   expect(bandGate.scrollbarWidth, 'горизонтальный скроллбар невидим (scrollbar-width none)').toBe('none')
   expect(bandGate.verticalFit, 'вертикальная вместимость: скроллбар не съедает полосу (scrollHeight ≤ clientHeight+1)').toBe(true)
@@ -2483,4 +2501,46 @@ test('44) таблица «Примеров» — колонный грид (п�
   await settleFrames(page)
   const overflow = await wrap.evaluate((el) => ({ scroll: el.scrollWidth, client: el.clientWidth }))
   expect(overflow.scroll, 'требование 4 (узкое окно): min-width колонок не влезает — горскролл есть').toBeGreaterThan(overflow.client)
+})
+
+test('45) спираль: приход ∂z на вертикалях — своим шагом, число не обгоняет волну (s19/s24/s29 — цикл 4, ревью владельца 2026-12-18)', async ({
+  page,
+}) => {
+  const pageErrors = trackPageErrors(page)
+  const svg = page.getByTestId('architecture-diagram')
+  await page.goto('/lesson-3-spiral')
+  const gradUnder = (id: string): Locator => svg.locator(`g[data-node="${id}"] [data-testid="node-grad"]`)
+
+  // s19 (приход ∂z3): после sigmoid-grad (18 кликов) ∂z3 ЕЩЁ не на вертикали
+  // (вычисляющая опа не показывает число — канон «на станции, куда пришла
+  // волна»); клик s19 — ∂z3,1 под z3
+  await step(page, 18)
+  await expect(page.getByTestId('step-indicator'), '18 кликов — шаг 19 (sigmoid-grad исполнен)').toHaveText(
+    'Эпоха 1 · пример 1 · шаг 19',
+  )
+  await expect(gradUnder('z3'), 'до s19: ∂z3 не на вертикали (не на шаге вычисляющей опы)').toHaveCount(0)
+  await page.getByTestId('btn-next').click()
+  await expect(page.getByTestId('step-indicator'), 's19 — шаг 20').toHaveText('Эпоха 1 · пример 1 · шаг 20')
+  await expect(gradUnder('z3'), 's19: ∂z3,1 под вертикалью z3').toBeVisible()
+
+  // s24 (приход ∂z2): после tanh2-grad ∂z2 не на вертикали; клик s24 — ∂z2 под z2
+  await step(page, 4)
+  await expect(page.getByTestId('step-indicator'), '23 клика — шаг 24 (tanh2-grad исполнен)').toHaveText(
+    'Эпоха 1 · пример 1 · шаг 24',
+  )
+  await expect(gradUnder('z2[1]'), 'до s24: ∂z2 не на вертикали').toHaveCount(0)
+  await page.getByTestId('btn-next').click()
+  await expect(page.getByTestId('step-indicator'), 's24 — шаг 25').toHaveText('Эпоха 1 · пример 1 · шаг 25')
+  await expect(gradUnder('z2[1]'), 's24: ∂z2 под вертикалью z2').toBeVisible()
+
+  // s29 (приход ∂z1): после tanh1-grad ∂z1 не на вертикали; клик s29 — ∂z1 под z1
+  await step(page, 4)
+  await expect(page.getByTestId('step-indicator'), '28 кликов — шаг 29 (tanh1-grad исполнен)').toHaveText(
+    'Эпоха 1 · пример 1 · шаг 29',
+  )
+  await expect(gradUnder('z1[2]'), 'до s29: ∂z1 не на вертикали').toHaveCount(0)
+  await page.getByTestId('btn-next').click()
+  await expect(page.getByTestId('step-indicator'), 's29 — шаг 30').toHaveText('Эпоха 1 · пример 1 · шаг 30')
+  await expect(gradUnder('z1[2]'), 's29: ∂z1 под вертикалью z1').toBeVisible()
+  expect(pageErrors(), 'приходы ∂z — без pageerror').toEqual([])
 })
