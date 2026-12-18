@@ -4,10 +4,10 @@ milestone: v1.3
 current_phase: "04.1"
 current_phase_name: Правки UX walkthrough (INSERTED 2026-11-25, D-64)
 status: executing
-stopped_at: Phase 04.1 execution complete — 18/18 SUMMARY (gap-цикл re-ревью 2026-12-15 закрыт планами 13–18); next command /gsd-verify-work 4.1
-last_updated: "2026-12-18T06:12:12.000Z"
+stopped_at: Owner review 2026-12-18 of gap-cycle 14–18 — verdicts 9 ok / 3 не ok (2.2 drill, 6.3 Kbd, 8.2 table grid) logged in 04.1-UAT.md; next — gap-планы 19+
+last_updated: "2026-12-18T06:40:00.000Z"
 last_activity: 2026-12-18
-last_activity_desc: 4.1-18 исполнен — финал цикла: e2e ×2 бит-идентично (13/13 кадров shasum), NFR-01 5.165 мкс/клик (запас ×19 361), docs-sync D-66
+last_activity_desc: ревью владельцем цикла 14–18 — drill = собственный шаг (юнит-матрица урока 1), Kbd внутрь кнопки справа, таблица: равные колонки/hover/горскролл/1024px/стабильный layout
 state_head: 053961f663887d0d0abea35b3bcb13c3e44a0865
 progress:
   total_phases: 8
@@ -27,10 +27,10 @@ See: .planning/PROJECT.md (updated 2026-11-25)
 
 ## Current Position
 
-Phase: 04.1 (Правки UX walkthrough (INSERTED 2026-11-25, D-64)) — PLANS COMPLETE (18/18), ready for verify-work
+Phase: 04.1 (Правки UX walkthrough (INSERTED 2026-11-25, D-64)) — PLANS COMPLETE 18/18; owner review 2026-12-18: 3 не ok → gap-планы 19+
 Plan: 18 of 18 — complete
-Status: Plans complete — next command /gsd-verify-work 4.1
-Last activity: 2026-12-18 — 4.1-18 executed (e2e ×2 бит-идентично, NFR-01 5.165 мкс/клик, docs-sync D-66)
+Status: Owner review logged (9 ok / 3 не ok) — next: gap-планы 19+ (drill/Kbd/table), затем /gsd-verify-work 4.1
+Last activity: 2026-12-18 — блочное ревью владельцем цикла 14–18, вердикты в 04.1-UAT.md
 
 Progress: [████████▊-] 94% (7/8 фаз + 4.1 plans 18/18)
 
