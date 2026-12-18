@@ -1,6 +1,6 @@
 # RUNBOOK — production-контур
 
-Контур: `main` → GitHub Actions `deploy` (сборка в CI → Vercel → healthz + smoke, при падении авто-откат) → `https://opus-hw.vercel.app`.
+Контур: `main` → GitHub Actions `deploy` (сборка в CI → Vercel → healthz + smoke, при падении авто-откат) → `https://my-little-perceptron.vercel.app`.
 
 - **Health-эндпоинт:** `/healthz.json` — `{"status":"ok","version":"<git-sha>"}`; генерируется prebuild-хуком (`scripts/write-healthz.mjs`), версия = короткий sha выката. Сервера у проекта нет (NFR-03), поэтому health — статика на CDN.
 - **Мониторинг:** GitHub Actions `uptime` по cron раз в 30 минут; при падении GitHub шлёт email (настраивается в Settings → Notifications → Actions). Расписание Actions неточное — задержка до ~15 минут нормальна.
