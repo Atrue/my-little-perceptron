@@ -74,7 +74,7 @@ const LESSONS: readonly LessonCase[] = [
     snap: {
       nodes: 64,
       edges: 67,
-      steps: 24,
+      steps: 33,
       frames: 7,
       frameMembers: 39,
       view: { w: 1642, h: 664 },

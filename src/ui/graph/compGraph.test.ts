@@ -173,9 +173,9 @@ describe('compGraph: инвентарь звеньев спирали 2-(3-3)-1 
     expect(inv.nodes).toHaveLength(64)
   })
 
-  it('24 группы шагов ленты; 24-я (sgd) — только параметры, update-узла нет', () => {
-    expect(inv.stepGroups).toHaveLength(24)
-    const g = inv.stepGroups[23]!
+  it('33 группы шагов ленты (цепочка 4.1-24); 33-я (sgd) — только параметры, update-узла нет', () => {
+    expect(inv.stepGroups).toHaveLength(33)
+    const g = inv.stepGroups[32]!
     expect(g.nodes.has('op:update')).toBe(false)
     expect([...g.nodes].filter((id) => id.startsWith('W') || id.startsWith('b'))).toHaveLength(25)
   })
@@ -290,16 +290,51 @@ describe('compGraph: группы шага цепочки и значения н
     expect(inv.stepGroups[8]!.edges.size, 'update — подсветка параметров без рёбер').toBe(0)
   })
 
-  it('спираль: однохопные наборы backward-шагов по слоям + arrival-шаги прихода (канон 2026-12-18; hop «∂»→ŷ — шаг 11)', () => {
+  it('спираль: приход-шаги вертикалей + однохопные наборы backward-шагов по слоям + arrival вееров (канон 2026-12-18, цепочка 33 — план 4.1-24; hop «∂»→ŷ — s17)', () => {
     const spiralInv = buildInventory(SPIRAL_SCENARIO)
-    // шаг 13 (add-grad L3): одна станция «+» выхода; {matvec3→+, b3→+, +→z3}
-    expect([...spiralInv.stepGroups[12]!.nodes]).toEqual(['op:add3'])
-    expect([...spiralInv.stepGroups[12]!.edges].sort(), 'однохопный набор «+» выхода').toEqual(
+    // приход z1 (s3, 0-based 2): вертикаль разом; явные рёбра — В узлы вертикали
+    expect([...spiralInv.stepGroups[2]!.nodes].sort(), 'приход z1 — вертикаль разом').toEqual(
+      ['z1[0]', 'z1[1]', 'z1[2]'].sort(),
+    )
+    expect([...spiralInv.stepGroups[2]!.edges].sort(), 'приход z1: рёбра «+»→z по каждому элементу').toEqual(
+      ['op:add1[0]->z1[0]', 'op:add1[1]->z1[1]', 'op:add1[2]->z1[2]'].sort(),
+    )
+    // приход a1 (s5): вертикаль разом, рёбра tanh→a
+    expect([...spiralInv.stepGroups[4]!.nodes].sort(), 'приход a1').toEqual(['a1[0]', 'a1[1]', 'a1[2]'].sort())
+    expect([...spiralInv.stepGroups[4]!.edges].sort(), 'приход a1: рёбра tanh→a').toEqual(
+      ['op:tanh1[0]->a1[0]', 'op:tanh1[1]->a1[1]', 'op:tanh1[2]->a1[2]'].sort(),
+    )
+    // приходы z2 (s8) / a2 (s10) — зеркально второму слою
+    expect([...spiralInv.stepGroups[7]!.nodes].sort(), 'приход z2').toEqual(['z2[0]', 'z2[1]', 'z2[2]'].sort())
+    expect([...spiralInv.stepGroups[7]!.edges]).toHaveLength(3)
+    expect([...spiralInv.stepGroups[9]!.nodes].sort(), 'приход a2').toEqual(['a2[0]', 'a2[1]', 'a2[2]'].sort())
+    expect([...spiralInv.stepGroups[9]!.edges]).toHaveLength(3)
+    // приход z3,1 (s13) и ŷ (s15) — одиночные узлы, ребро станции-производителя
+    expect([...spiralInv.stepGroups[12]!.nodes]).toEqual(['z3'])
+    expect([...spiralInv.stepGroups[12]!.edges]).toEqual(['op:add3->z3'])
+    expect([...spiralInv.stepGroups[14]!.nodes]).toEqual(['ŷ'])
+    expect([...spiralInv.stepGroups[14]!.edges]).toEqual(['op:sigmoid->ŷ'])
+    // «∂» (s16): входы станции ∂; hop прихода (s17) — соединение ŷ→∂
+    expect([...spiralInv.stepGroups[15]!.edges].sort(), 'bce-grad — входы станции ∂').toEqual(
+      ['y->op:bce-grad', 'ŷ->op:bce-grad'].sort(),
+    )
+    expect([...spiralInv.stepGroups[16]!.nodes], 'hop прихода ∂ŷ — станция ŷ').toEqual(['ŷ'])
+    expect([...spiralInv.stepGroups[16]!.edges]).toEqual(['ŷ->op:bce-grad'])
+    // sigmoid-grad (s18): однохоп σ — вход z3, исходящий → ŷ
+    expect([...spiralInv.stepGroups[17]!.edges].sort(), 'однохопный набор σ: {z3→σ, σ→ŷ}').toEqual(
+      ['op:sigmoid->ŷ', 'z3->op:sigmoid'].sort(),
+    )
+    // приход ∂z3 на z3 (s19, backward): рёбра явные — В z3
+    expect([...spiralInv.stepGroups[18]!.nodes]).toEqual(['z3'])
+    expect([...spiralInv.stepGroups[18]!.edges]).toEqual(['op:add3->z3'])
+    // шаг 20 (add-grad L3): одна станция «+» выхода; {matvec3→+, b3→+, +→z3}
+    expect([...spiralInv.stepGroups[19]!.nodes]).toEqual(['op:add3'])
+    expect([...spiralInv.stepGroups[19]!.edges].sort(), 'однохопный набор «+» выхода').toEqual(
       ['b3[0]->op:add3', 'op:add3->z3', 'op:matvec3->op:add3'].sort(),
     )
-    // шаг 14 (веер matvec-grad L3): станции «·» выхода; входы W3×3 + a2×3, исходящий → «+»
-    expect([...spiralInv.stepGroups[13]!.nodes]).toEqual(['op:matvec3'])
-    expect([...spiralInv.stepGroups[13]!.edges].sort(), 'однохопный набор «·» выхода').toEqual(
+    // шаг 21 (веер matvec-grad L3): станции «·» выхода; входы W3×3 + a2×3, исходящий → «+»
+    expect([...spiralInv.stepGroups[20]!.nodes]).toEqual(['op:matvec3'])
+    expect([...spiralInv.stepGroups[20]!.edges].sort(), 'однохопный набор «·» выхода').toEqual(
       [
         'W3[0]->op:matvec3',
         'W3[1]->op:matvec3',
@@ -310,11 +345,11 @@ describe('compGraph: группы шага цепочки и значения н
         'op:matvec3->op:add3',
       ].sort(),
     )
-    // шаг 15 (arrival L3): станции W3×3/a2×3/tanh2×3; рёбра — В «·» выхода (реверс при backward)
-    expect([...spiralInv.stepGroups[14]!.nodes].sort(), 'arrival L3 — W3/a2/tanh2').toEqual(
+    // шаг 22 (arrival L3): станции W3×3/a2×3/tanh2×3; рёбра — В «·» выхода (реверс при backward)
+    expect([...spiralInv.stepGroups[21]!.nodes].sort(), 'arrival L3 — W3/a2/tanh2').toEqual(
       ['W3[0]', 'W3[1]', 'W3[2]', 'a2[0]', 'a2[1]', 'a2[2]', 'op:tanh2[0]', 'op:tanh2[1]', 'op:tanh2[2]'].sort(),
     )
-    expect([...spiralInv.stepGroups[14]!.edges].sort(), 'arrival L3: рёбра В «·» выхода').toEqual(
+    expect([...spiralInv.stepGroups[21]!.edges].sort(), 'arrival L3: рёбра В «·» выхода').toEqual(
       [
         'W3[0]->op:matvec3',
         'W3[1]->op:matvec3',
@@ -324,31 +359,31 @@ describe('compGraph: группы шага цепочки и значения н
         'a2[2]->op:matvec3',
       ].sort(),
     )
-    // скрытые слои: add-grad L2 (шаг 17) — 3 станции × 3 ребра; веер matvec-grad L2 (шаг 18) — 3 × 5
-    expect([...spiralInv.stepGroups[16]!.nodes].sort()).toEqual(['op:add2[0]', 'op:add2[1]', 'op:add2[2]'])
-    expect([...spiralInv.stepGroups[16]!.edges], '«+» второго слоя: по 3 однохопных ребра на станцию').toHaveLength(9)
-    expect([...spiralInv.stepGroups[17]!.nodes].sort()).toEqual(['op:matvec2[0]', 'op:matvec2[1]', 'op:matvec2[2]'])
-    expect([...spiralInv.stepGroups[17]!.edges], '«·» второго слоя: W2×3 + a1 + → «+» на станцию').toHaveLength(15)
-    // шаг 19 (arrival L2): станции W2×9/a1×3/tanh1×3; рёбра — В «·» второго слоя
-    expect([...spiralInv.stepGroups[18]!.nodes].sort(), 'arrival L2 — W2/a1/tanh1').toEqual(
+    // скрытые слои: add-grad L2 (шаг 25) — 3 станции × 3 ребра; веер matvec-grad L2 (шаг 26) — 3 × 5
+    expect([...spiralInv.stepGroups[24]!.nodes].sort()).toEqual(['op:add2[0]', 'op:add2[1]', 'op:add2[2]'])
+    expect([...spiralInv.stepGroups[24]!.edges], '«+» второго слоя: по 3 однохопных ребра на станцию').toHaveLength(9)
+    expect([...spiralInv.stepGroups[25]!.nodes].sort()).toEqual(['op:matvec2[0]', 'op:matvec2[1]', 'op:matvec2[2]'])
+    expect([...spiralInv.stepGroups[25]!.edges], '«·» второго слоя: W2×3 + a1 + → «+» на станцию').toHaveLength(15)
+    // приход ∂z2 на z2-вертикаль (s24): рёбра явные — В z2
+    expect([...spiralInv.stepGroups[23]!.nodes].sort(), 'приход ∂z2 — вертикаль разом').toEqual(
+      ['z2[0]', 'z2[1]', 'z2[2]'].sort(),
+    )
+    expect([...spiralInv.stepGroups[23]!.edges].sort(), 'приход ∂z2: рёбра «+»→z').toHaveLength(3)
+    // шаг 27 (arrival L2): станции W2×9/a1×3/tanh1×3; рёбра — В «·» второго слоя
+    expect([...spiralInv.stepGroups[26]!.nodes].sort(), 'arrival L2 — W2/a1/tanh1').toEqual(
       [...Array.from({ length: 9 }, (_, m) => `W2[${String(m)}]`), 'a1[0]', 'a1[1]', 'a1[2]', 'op:tanh1[0]', 'op:tanh1[1]', 'op:tanh1[2]'].sort(),
     )
-    expect([...spiralInv.stepGroups[18]!.edges], 'arrival L2: по 4 ребра на каждый «·» (W×3 + a1)').toHaveLength(12)
-    // шаг 23 (arrival L1): станции W1×6/x×2; рёбра — В «·» первого слоя
-    expect([...spiralInv.stepGroups[22]!.nodes].sort(), 'arrival L1 — W1/x').toEqual(
+    expect([...spiralInv.stepGroups[26]!.edges], 'arrival L2: по 4 ребра на каждый «·» (W×3 + a1)').toHaveLength(12)
+    // приход ∂z1 на z1-вертикаль (s29): рёбра явные — В z1
+    expect([...spiralInv.stepGroups[28]!.nodes].sort(), 'приход ∂z1 — вертикаль разом').toEqual(
+      ['z1[0]', 'z1[1]', 'z1[2]'].sort(),
+    )
+    expect([...spiralInv.stepGroups[28]!.edges].sort(), 'приход ∂z1: рёбра «+»→z').toHaveLength(3)
+    // шаг 32 (arrival L1): станции W1×6/x×2; рёбра — В «·» первого слоя
+    expect([...spiralInv.stepGroups[31]!.nodes].sort(), 'arrival L1 — W1/x').toEqual(
       [...Array.from({ length: 6 }, (_, m) => `W1[${String(m)}]`), 'x[0]', 'x[1]'].sort(),
     )
-    expect([...spiralInv.stepGroups[22]!.edges], 'arrival L1: по 4 ребра на каждый «·» (W×2 + x×2)').toHaveLength(12)
-    // sigmoid-grad (шаг 12): однохоп σ — вход z3, исходящий → ŷ
-    expect([...spiralInv.stepGroups[11]!.edges].sort(), 'однохопный набор σ: {z3→σ, σ→ŷ}').toEqual(
-      ['op:sigmoid->ŷ', 'z3->op:sigmoid'].sort(),
-    )
-    // «∂» (шаг 10): входы станции ∂; hop прихода (шаг 11) — соединение ŷ→∂
-    expect([...spiralInv.stepGroups[9]!.edges].sort(), 'bce-grad — входы станции ∂').toEqual(
-      ['y->op:bce-grad', 'ŷ->op:bce-grad'].sort(),
-    )
-    expect([...spiralInv.stepGroups[10]!.nodes], 'hop прихода ∂ŷ — станция ŷ').toEqual(['ŷ'])
-    expect([...spiralInv.stepGroups[10]!.edges]).toEqual(['ŷ->op:bce-grad'])
+    expect([...spiralInv.stepGroups[31]!.edges], 'arrival L1: по 4 ребра на каждый «·» (W×2 + x×2)').toHaveLength(12)
   })
 
   it('инвентарь уроков 1–2: узлы y (value) и op:mse-grad (op, «∂») присутствуют; связность держат общие гейты инвентаря', () => {
