@@ -10,8 +10,11 @@
   клампится к дефолту без 404).
 - **Шаг = вызов в описании модели — модель-цепочка `spec.render.steps`
   (D-66, re-ревью 2026-12-15, план 4.1-13; каноническая цепочка — D-67,
-  ревью 2026-12-18, план 4.1-19):** один вызов `advance()` исполняет
-  ровно один шаг цепочки (9 кликов/сэмпл у линейных уроков, 24 у спирали);
+  ревью 2026-12-18, план 4.1-19; приход-вертикали спирали — D-68,
+  приёмка цикла 4 2026-12-18, план 4.1-24):** один вызов `advance()` исполняет
+  ровно один шаг цепочки (9 кликов/сэмпл у линейных уроков, 33 у спирали —
+  16F+16B+1U; приход вертикали = ОДИН шаг — числа всей вертикали разом,
+  на клик позже шага операции слоя);
   hop-шаги (copy('ŷ'), «+»-hop ∂z) и arrival-шаги прихода градиентов
   (∂ŷ на ŷ, ∂w₁,₁/∂x под узлами) движок не вызывают — их числа строятся из
   записи опы-источника (`buildStepPresentationFromRecord`); «∂» (mse-grad) —
@@ -47,7 +50,7 @@
 | `types.ts` | `Mode`, `EpochSummaryData`, `Drill`, `SampleRecord`, `StartRecord`, `HistoryRecord`, `isSampleRecord` | типы и guard'ы истории сессии (`RunScreen`/экран эпохи удалены — D-66, план 4.1-13; `EpochSummaryData` = loss до/после — ряды `completedEpochs` для лосс-чарта) |
 | `url.ts` | путь-парсер | `LESSON_SLUGS`/`DEFAULT_LESSON`/`parsePath`/`toPath`/`canonicalRedirect`/`isLegacyHash`: путь `/lesson-N-slug` несёт только урок, невалидное клампится (D-55); дефолт — урок 1 (корень → `/lesson-1-line`); `canonicalRedirect(pathname, search, hash)` — решение канонизации адреса ДО первого рендера (04-08): корень, невалидное, любой query или хэш → канонический путь урока, в замену попадает только путь белого списка |
 | `etalon-constants.ts` | эталонные константы | plain-TS, 0 импортов (NFR-02): `ETALON_LESSON1_SAMPLE_1` — эталон-мостик урока 1 |
-| `scenario/` | `LESSON1_SCENARIO`, `LESSON2_SCENARIO`, `SPIRAL_SCENARIO`, `SPIRAL_START_WEIGHTS`, `spiralSamples`, `activeScenario`, `activateScenario`, `netShapeOf`, `SCENARIO_IDS`, `LESSON_CATALOG`, типы | декларативные модели уроков — библиотека ровно трёх (DOCS-03, D-54): types / bindings (фабрики узлов-рёбер) / lesson1 / lesson2 / spiral / registry (реестр) + баррел; урок = файл данных (слаг `url.ts` + запись реестра приходят вместе); с плана 4.1-13 спек несёт модель-цепочку `render.steps` (9/9/24 — каноническая цепочка владельца D-67/план 4.1-19: «∂» = последний forward-шаг, backward с прихода ∂ŷ, arrival-шаги, `resultSym`) |
+| `scenario/` | `LESSON1_SCENARIO`, `LESSON2_SCENARIO`, `SPIRAL_SCENARIO`, `SPIRAL_START_WEIGHTS`, `spiralSamples`, `activeScenario`, `activateScenario`, `netShapeOf`, `SCENARIO_IDS`, `LESSON_CATALOG`, типы | декларативные модели уроков — библиотека ровно трёх (DOCS-03, D-54): types / bindings (фабрики узлов-рёбер) / lesson1 / lesson2 / spiral / registry (реестр) + баррел; урок = файл данных (слаг `url.ts` + запись реестра приходят вместе); с плана 4.1-13 спек несёт модель-цепочку `render.steps` (9/9/33 — приход-вертикали цикла 4: каноническая цепочка владельца D-67/план 4.1-19 ревизована D-68/план 4.1-24 — «∂» = клик 16, последний forward-шаг, приход вертикали = один шаг разом, `resultSym`) |
 | `history/` | `sessionGeometryOf`, `buildLossChartData`, типы | история обучения (UX-05): session (геометрия сессии) / lossChart (график лосса) + баррел; построители получают спек прогона явным аргументом — модульных констант урока нет (смена урока без перезагрузки, D-59). Ряды истории звена удалены вместе с звеньевым слоем (D-64 п.1): лосс-чарт питается epochLossPoints/completedEpochs/sessionGeometry; `historyLine` — непрерывная полилиния всей лосс-истории (сортированное слияние dots+line — план 4.1-17, блок 7.2) |
 
 Собственные поля `window.*` для состояния не используются (D-33) — стейт
