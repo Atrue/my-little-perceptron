@@ -192,14 +192,15 @@ describe('compGraph: инвентарь звеньев урока 1 «Пряма
     expect(ids(inv.nodes.filter((n) => n.role === 'computed')).sort()).toEqual(['ŷ'])
   })
 
-  it('8 групп шагов цепочки; «∂»-группа (№4) одна станция; hop-группы (№3, №5) = станция прихода; веер (№7) — станция «+»; 8-я (sgd) — параметры', () => {
-    expect(inv.stepGroups).toHaveLength(8)
+  it('9 групп шагов цепочки (канон владельца 2026-12-18); «∂»-группа (№4) одна станция; hop-группы (№3, №5, №8) = станции прихода; веер (№7) — «·»+b₁; 9-я (sgd) — параметры', () => {
+    expect(inv.stepGroups).toHaveLength(9)
     expect([...inv.stepGroups[2]!.nodes], 'hop copy(ŷ) — станция прихода ŷ').toEqual(['ŷ'])
     expect([...inv.stepGroups[3]!.nodes], '«∂» — одна станция').toEqual(['op:mse-grad'])
     expect([...inv.stepGroups[4]!.nodes], 'hop приход ∂ŷ — станция ŷ').toEqual(['ŷ'])
     expect([...inv.stepGroups[5]!.nodes], '«+»-hop — горит только «+»').toEqual(['op:add'])
-    expect([...inv.stepGroups[6]!.nodes], 'веер — горит «+» (значения W/b/x появляются без подсветки)').toEqual(['op:add'])
-    const g = inv.stepGroups[7]!
+    expect([...inv.stepGroups[6]!.nodes], 'веер — горят «·» и b₁ (значения W/x появляются на приходе)').toEqual(['op:matvec', 'b[0]'])
+    expect([...inv.stepGroups[7]!.nodes], 'приход — ∂w₁,₁/∂x под узлами').toEqual(['W[0]', 'x[0]'])
+    const g = inv.stepGroups[8]!
     expect(g.nodes.has('op:update')).toBe(false)
     expect([...g.nodes].filter((id) => id === 'W[0]' || id === 'b[0]')).toHaveLength(2)
   })
@@ -216,11 +217,12 @@ describe('compGraph: инвентарь звеньев урока 2 «Плоск
     expect(ids(inv.nodes.filter((n) => n.role === 'computed')).sort()).toEqual(['ŷ'])
   })
 
-  it('8 групп шагов цепочки; backward/hop — как у урока 1; 8-я (sgd) — параметры W×2/b', () => {
-    expect(inv.stepGroups).toHaveLength(8)
+  it('9 групп шагов цепочки — зеркало урока 1 (канон 2026-12-18); backward/hop — как у урока 1; 9-я (sgd) — параметры W×2/b', () => {
+    expect(inv.stepGroups).toHaveLength(9)
     expect([...inv.stepGroups[5]!.nodes], '«+»-hop — горит только «+»').toEqual(['op:add'])
-    expect([...inv.stepGroups[6]!.nodes], 'веер — горит «+»').toEqual(['op:add'])
-    const g = inv.stepGroups[7]!
+    expect([...inv.stepGroups[6]!.nodes], 'веер — горят «·» и b₁').toEqual(['op:matvec', 'b[0]'])
+    expect([...inv.stepGroups[7]!.nodes].sort(), 'приход — ∂w под весами и ∂x под входами').toEqual(['W[0]', 'W[1]', 'x[0]', 'x[1]'])
+    const g = inv.stepGroups[8]!
     expect(g.nodes.has('op:update')).toBe(false)
     expect([...g.nodes].filter((id) => id === 'W[0]' || id === 'W[1]' || id === 'b[0]')).toHaveLength(3)
   })
@@ -269,16 +271,23 @@ describe('compGraph: группы шага цепочки и значения н
     expect([...inv.stepGroups[5]!.edges], 'одно соединение от ŷ до «+»').toEqual(['op:add->ŷ'])
   })
 
-  it('веер (шаг 7): горит «+», edges = соединения «+»—«·» и «+»—b (значения W/b/x — гейтами биндингов, без подсветки)', () => {
-    expect([...inv.stepGroups[6]!.nodes]).toEqual(['op:add'])
+  it('веер (шаг 7): горят «·» и b₁, edges = соединения «·»—«+» и b₁—«+» (значения W/x — гейтами биндингов на приходе, без подсветки)', () => {
+    expect([...inv.stepGroups[6]!.nodes]).toEqual(['op:matvec', 'b[0]'])
     const groupEdges = [...inv.stepGroups[6]!.edges]
     expect(groupEdges, 'два соединения веера').toHaveLength(2)
     expect(groupEdges).toEqual(expect.arrayContaining(['op:matvec->op:add', 'b[0]->op:add']))
   })
 
-  it('update-группа (шаг 8): edges пусты (без анимации), nodes = параметры', () => {
-    expect([...inv.stepGroups[7]!.nodes].sort()).toEqual(['W[0]', 'b[0]'])
-    expect(inv.stepGroups[7]!.edges.size, 'update — подсветка параметров без рёбер').toBe(0)
+  it('приход (шаг 8, hop): станции W/x, edges = рёбра В «·» (реверсируются data-flow=backward)', () => {
+    expect([...inv.stepGroups[7]!.nodes].sort()).toEqual(['W[0]', 'x[0]'])
+    expect([...inv.stepGroups[7]!.edges].sort(), 'приход: рёбра x→«·» и W→«·»').toEqual(
+      ['W[0]->op:matvec', 'x[0]->op:matvec'].sort(),
+    )
+  })
+
+  it('update-группа (шаг 9): edges пусты (без анимации), nodes = параметры', () => {
+    expect([...inv.stepGroups[8]!.nodes].sort()).toEqual(['W[0]', 'b[0]'])
+    expect(inv.stepGroups[8]!.edges.size, 'update — подсветка параметров без рёбер').toBe(0)
   })
 
   it('спираль: однохопные наборы backward-шагов по слоям (UAT 2026-12-03 №8; hop «∂»→ŷ — шаг 11)', () => {

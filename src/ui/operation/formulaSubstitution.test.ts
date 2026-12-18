@@ -111,7 +111,7 @@ describe('formulaSubstitution — строка подстановки из за�
 
   it('sgd урока 1: пара «до → после» — итог несёт значение ПОСЛЕ (число ленты)', () => {
     const records = presentationRecords(LESSON1_SCENARIO)
-    const record = records[7]!
+    const record = records[8]!
     expect(record.op).toBe('sgd')
     const before = (etalon[6]!.outputs as number[])[0]!
     const after = (etalon[6]!.outputs as number[])[1]!

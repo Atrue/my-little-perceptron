@@ -91,15 +91,16 @@ const L2_SYM = { z: 'z', h: 'ŷ', w: 'W', b: 'b' } as const
  * биндинги не меняются. Клики op-станциям возвращены (блок 2.2): «·»/«+» →
  * реф z, «∂» → реф ∂L/∂ŷ. Подписи ∂ именуются целью (gradLabel): op —
  * явно (∂z/∂ŷ), value — дефолт рендера «∂» + label.
- * Grad-гейты — индексы ПРЕЗЕНТАЦИОННЫХ шагов цепочки (0-based; ревью
- * 2026-12-15): ∂z на «+» — шаг 5, ∂ на «·»/W/b/x — шаг 6 (веер), ∂ŷ на ŷ —
- * шаг 4 (приход), значение ŷ — шаг 2 (copy('ŷ')).
+ * Grad-гейты — индексы ПРЕЗЕНТАЦИОННЫХ шагов цепочки (0-based; канон
+ * владельца 2026-12-18, план 4.1-19): ∂z на «+» — шаг 5, ∂z/∂b₁ — шаг 6
+ * (веер, станции «·»/b₁), ∂w/∂x — шаг 7 (приход), ∂ŷ на ŷ — шаг 4
+ * (приход), значение ŷ — шаг 2 (copy('ŷ')).
  */
 const LESSON2_NODES: readonly RenderNode[] = [
-  { id: 'x[0]', kind: 'value', role: 'const', label: 'x1', col: 0, row: 3, value: inB(0), grad: inB(0, 6), click: { drill: 'x[0]' } },
-  { id: 'x[1]', kind: 'value', role: 'const', label: 'x2', col: 0, row: 5, value: inB(1), grad: inB(1, 6), click: { drill: 'x[1]' } },
-  { id: 'W[0]', kind: 'value', role: 'param', label: 'w1,1', col: 1, row: 2, value: wB(0, 0), grad: wB(0, 0, 6), click: { drill: 'W[0]' } },
-  { id: 'W[1]', kind: 'value', role: 'param', label: 'w2,1', col: 1, row: 6, value: wB(0, 1), grad: wB(0, 1, 6), click: { drill: 'W[1]' } },
+  { id: 'x[0]', kind: 'value', role: 'const', label: 'x1', col: 0, row: 3, value: inB(0), grad: inB(0, 7), click: { drill: 'x[0]' } },
+  { id: 'x[1]', kind: 'value', role: 'const', label: 'x2', col: 0, row: 5, value: inB(1), grad: inB(1, 7), click: { drill: 'x[1]' } },
+  { id: 'W[0]', kind: 'value', role: 'param', label: 'w1,1', col: 1, row: 2, value: wB(0, 0), grad: wB(0, 0, 7), click: { drill: 'W[0]' } },
+  { id: 'W[1]', kind: 'value', role: 'param', label: 'w2,1', col: 1, row: 6, value: wB(0, 1), grad: wB(0, 1, 7), click: { drill: 'W[1]' } },
   { id: 'op:matvec', kind: 'op', role: 'op', label: '·', col: 2, row: 4, value: dot(0, 0, 0), grad: ten('zPost', 0, 0, 6), gradLabel: '∂z', click: { drill: 'z' } },
   { id: 'b[0]', kind: 'value', role: 'param', label: 'b1', col: 2, row: 6, value: bB(0, 0), grad: bB(0, 0, 6), click: { drill: 'b[0]' } },
   { id: 'op:add', kind: 'op', role: 'op', label: '+', col: 3, row: 4, value: ten('zPost', 0, 0, 1), grad: ten('zPost', 0, 0, 5), gradLabel: '∂z', click: { drill: 'z' } },
@@ -121,9 +122,10 @@ const LESSON2_EDGES: readonly RenderEdge[] = [
 ]
 
 /**
- * Цепочка шагов сэмпла — зеркало урока 1 (ревью владельца 2026-12-15,
- * блок 1): 8 кликов; hop-шаги s3/s5 движок не вызывают; лосс молча в
- * клике «∂» (s4); веер (s7) — один сдвиг, градиенты W×2/b/x только здесь.
+ * Цепочка шагов сэмпла — зеркало канонической цепочки урока 1 (владелец
+ * 2026-12-18, план 4.1-19): 9 кликов; «∂» (s4) — последний forward-шаг
+ * (лосс молча); hop-шаги s3/s5/s8 движок не вызывают; веер (s7) горит
+ * «·»+b₁ без значений W/x; приход ∂w/∂x — s8; update — s9.
  */
 const LESSON2_STEPS: readonly ScenarioStepMeta[] = [
   {
@@ -162,13 +164,13 @@ const LESSON2_STEPS: readonly ScenarioStepMeta[] = [
   {
     id: 's4',
     ops: [2, 3],
-    phase: 'backward',
+    phase: 'forward',
     anchor: 'op:mse-grad',
     edges: [flow('ŷ', 'op:mse-grad'), flow('y', 'op:mse-grad')],
     lit: [],
     formula: '∂ŷ = 2 · (ŷ − y)',
     formulas: ['∂ŷ = 2 · (ŷ − y)'],
-    narrative: 'Лосс L исполняется тихо — его значение пишется в график «Лосс». Backward стартует: ∂ŷ — насколько сдвинуть прогноз.',
+    narrative: 'Последний прямой шаг: станция «∂» вычисляет ∂ŷ — насколько нужно сдвинуть прогноз, чтобы ошибка уменьшилась. Лосс L уже записан в график «Лосс»; следом волна развернётся и пойдёт в обратную сторону.',
   },
   {
     id: 's5',
@@ -196,15 +198,26 @@ const LESSON2_STEPS: readonly ScenarioStepMeta[] = [
     id: 's7',
     ops: [5],
     phase: 'backward',
-    anchor: 'op:add',
+    anchor: 'op:matvec',
     edges: [flow('op:matvec', 'op:add'), flow('b[0]', 'op:add')],
-    lit: [],
+    lit: ['b[0]'],
     formula: '∂w1,1 = x · ∂z',
     formulas: ['∂w1,1 = x · ∂z', '∂x = W · ∂z'],
-    narrative: 'Веер от «+»: градиенты обоих весов, биаса и входов считаются только здесь. Обе строки заканчиваются входящим ∂z. Учебный момент: на примере (0, 0) оба входа нулевые — веса не двигаются, сдвигается только биас. ∂x дальше не распространяется.',
+    narrative: 'Веер от «+»: горят «·» и b₁ — потребители градиента. ∂b₁ появляется под b₁; значения обоих весов и входов — на следующем шаге. Учебный момент: на примере (0, 0) оба входа нулевые — веса не двигаются.',
   },
   {
     id: 's8',
+    ops: [],
+    phase: 'backward',
+    anchor: 'W[0]',
+    lit: ['W[1]', 'x[0]', 'x[1]'],
+    edges: [flow('x[0]', 'op:matvec'), flow('x[1]', 'op:matvec'), flow('W[0]', 'op:matvec'), flow('W[1]', 'op:matvec')],
+    formula: '∂w1,1 = x · ∂z',
+    formulas: ['∂w1,1 = x · ∂z', '∂x = W · ∂z'],
+    narrative: 'Приход градиентов: ∂w₁,₁/∂w₂,₁ появляются под весами, ∂x₁/∂x₂ — под входами. Дальше волна не идёт: x — вход, старт цепного правила.',
+  },
+  {
+    id: 's9',
     ops: [6],
     phase: 'update',
     anchor: 'W[0]',

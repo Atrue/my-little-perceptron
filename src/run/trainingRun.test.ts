@@ -81,7 +81,7 @@ describe('TrainingRun: курсор прогона', () => {
     expect(run.currentRecord?.op).toBe('add')
   })
 
-  it('пересекает границу сэмпла: 8 кликов (вся цепочка сэмпла) → пример 2, шаг 1', () => {
+  it('пересекает границу сэмпла: вся цепочка сэмпла (9 кликов) → пример 2, шаг 1', () => {
     for (let i = 0; i < STEPS; i++) run.advance()
     expect(run.epoch).toBe(1)
     expect(run.sampleIndex).toBe(1)
@@ -109,7 +109,7 @@ describe('TrainingRun: курсор прогона', () => {
     expect(run.drill).toBeNull()
   })
 
-  it('лосс исполняется молча в клике «∂» (s4 = mse + mse-grad): лосс-точка записана, предъявлен mse-grad (ревью 2026-12-15)', () => {
+  it('лосс исполняется молча в клике «∂» (s4 = mse + mse-grad): лосс-точка записана, предъявлен mse-grad; «∂» — последний forward-шаг (канон 2026-12-18)', () => {
     for (let i = 0; i < 3; i++) run.advance()
     expect(run.epochLossPoints, 'клики 1–3 — forward без лосс-точки').toHaveLength(0)
     // клик 4 «∂»: лосс-опа исполняется тихо, предъявляется mse-grad
@@ -117,7 +117,7 @@ describe('TrainingRun: курсор прогона', () => {
     expect(run.epochLossPoints).toHaveLength(1)
     expect(run.epochLossPoints[0]).toBe(FIRST_LOSS)
     expect(run.currentRecord?.op, 'предъявлена mse-grad (лосс молча)').toBe('mse-grad')
-    expect(run.currentRecord?.phase).toBe('backward')
+    expect(run.currentRecord?.phase, '«∂» — ВСЁ ЕЩЁ ПРЯМОЙ ПРОХОД (канон владельца 2026-12-18)').toBe('forward')
     expect(run.stepInSample, 'после «∂» индикатор на hop-приходе (s5)').toBe(5)
   })
 
@@ -225,19 +225,19 @@ describe('TrainingRun: эпохи и fast-forward (R3)', () => {
     expect(flatModelWeights()).toEqual(stepwiseWeights)
   })
 
-  describe('TrainingRun: stepInSample — клик = шаг цепочки (ревью 2026-12-15)', () => {
-    it('последовательность позиций 1 → … → 8; кликов «Шаг» на сэмпл = 8', () => {
+  describe('TrainingRun: stepInSample — клик = шаг цепочки (канон владельца 2026-12-18)', () => {
+    it('последовательность позиций 1 → … → 9; кликов «Шаг» на сэмпл = 9', () => {
       const seq: number[] = []
       for (let i = 0; i < STEPS; i++) {
         seq.push(run.stepInSample)
         run.advance()
       }
-      expect(seq, 'индикатор = номер следующего шага цепочки (hop-шаги — полноценные клики)').toEqual([1, 2, 3, 4, 5, 6, 7, 8])
-      expect(run.sampleIndex, '8 кликов = весь сэмпл — курсор на примере 2').toBe(1)
+      expect(seq, 'индикатор = номер следующего шага цепочки (hop-шаги — полноценные клики)').toEqual([1, 2, 3, 4, 5, 6, 7, 8, 9])
+      expect(run.sampleIndex, '9 кликов = весь сэмпл — курсор на примере 2').toBe(1)
       expect(run.stepInSample).toBe(1)
     })
 
-    it('последовательность предъявляемых оп: matvec, add, hop(add), mse-grad, hop(mse-grad), add-grad, matvec-grad, sgd', () => {
+    it('последовательность предъявляемых оп: matvec, add, hop(add), mse-grad, hop(mse-grad), add-grad, веер(matvec-grad), hop(приход), sgd', () => {
       const ops: (string | undefined)[] = []
       for (let i = 0; i < STEPS; i++) {
         run.advance()
@@ -247,10 +247,11 @@ describe('TrainingRun: эпохи и fast-forward (R3)', () => {
         'matvec',
         'add',
         'add', // hop copy('ŷ')
-        'mse-grad', // «∂» — лосс молча
+        'mse-grad', // «∂» — последний forward-шаг, лосс молча
         'mse-grad', // hop приход на ŷ
         'add-grad',
-        'matvec-grad',
+        'matvec-grad', // веер «·»+b₁
+        'matvec-grad', // hop прихода ∂w₁,₁/∂x
         'sgd',
       ])
     })
@@ -264,7 +265,7 @@ describe('TrainingRun: эпохи и fast-forward (R3)', () => {
       expect([...phases].sort()).toEqual(['backward', 'forward', 'update'])
     })
 
-    it('на завершённом сэмпле индикатор = STEPS (8) — панель остаётся на update', () => {
+    it('на завершённом сэмпле индикатор = STEPS (9) — панель остаётся на update', () => {
       for (let i = 0; i < SAMPLE_COUNT * STEPS; i++) run.advance()
       expect(run.stepInSample).toBe(STEPS)
     })
