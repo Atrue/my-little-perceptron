@@ -48,7 +48,7 @@ const LESSONS: readonly LessonCase[] = [
     snap: {
       nodes: 8,
       edges: 7,
-      steps: 8,
+      steps: 9,
       frames: 1,
       frameMembers: 4,
       view: { w: 628, h: 440 },
@@ -61,7 +61,7 @@ const LESSONS: readonly LessonCase[] = [
     snap: {
       nodes: 10,
       edges: 9,
-      steps: 8,
+      steps: 9,
       frames: 1,
       frameMembers: 5,
       view: { w: 628, h: 440 },
