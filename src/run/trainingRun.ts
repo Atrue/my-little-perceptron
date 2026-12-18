@@ -8,8 +8,8 @@
 
 import { buildModel, SampleCursor, type ScenarioNet, type StepRecord } from '../tensor'
 import { activeScenario, type ScenarioModel } from './scenario'
-import { buildStepPresentation, buildStepRecord, firstOpValue, flatWeights } from './stepRecords'
-import type { Drill, EpochSummaryData, HistoryRecord, Mode } from './types'
+import { buildStepPresentation, buildStepPresentationFromRecord, buildStepRecord, firstOpValue, flatWeights } from './stepRecords'
+import type { Drill, DrillSource, EpochSummaryData, HistoryRecord, Mode } from './types'
 
 type Listener = () => void
 
@@ -42,6 +42,18 @@ export class TrainingRun {
    *  режимах — после fast-forward лента завершённого сэмпла заполнена теми
    *  же числами, что и после пошагового прохода). */
   sampleOpValues: readonly number[] = []
+  /** Замороженные ПРЕЗЕНТАЦИОННЫЕ записи шагов текущего сэмпла (план 4.1-20,
+   *  «drill = собственный шаг» ревью 2026-12-18 блок 2.2 + дополнение 5.1):
+   *  индексация — по цепочке spec.render.steps, как sampleOpValues;
+   *  undefined/null — шаг ещё не исполнен (drill рендерится из спека со
+   *  значением «н/д» — ответ владельца 3). Пишутся в обоих режимах
+   *  (onOp-рекордер — общий код исполнения, R3) презентационной обёрткой
+   *  buildStepPresentationFromRecord НАД эталонным buildStepRecord (сам
+   *  эталонный путь не тронут — NFR-02); hop-шаги — обёртка над замороженной
+   *  записью шага-источника. История «до reload»: в пределах сэмпла записи
+   *  живут, чистятся на границах сэмпла/эпохи/reset (везде, где чистится
+   *  sampleOpValues). */
+  sampleStepRecords: readonly (StepRecord | null)[] = []
   /** Сводки завершённых эпох (L до/после, точность). */
   completedEpochs: readonly EpochSummaryData[] = []
   /** Номер прогона (01.2-02): инкремент в reset() — история переживает сброс. */
@@ -138,10 +150,20 @@ export class TrainingRun {
     const step = this.scenario.render.steps[this.stepIndex]!
     for (let i = 0; i < step.ops.length; i++) this.execOp(true)
     const sourceOp = step.ops.length > 0 ? step.ops[step.ops.length - 1]! : this.lastSourceOp
-    this.currentRecord = buildStepPresentation(this.cursor, step, this.stepIndex, sourceOp, this.scenario)
+    if (step.ops.length === 0) {
+      // hop-шаг движок не вызывает: обёртка над ЗАМОРОЖЕННОЙ записью шага-
+      // источника из sampleStepRecords (не rebuild из живого курсора —
+      // числа собственной записи шага-источника, план 4.1-20)
+      const src = this.sampleStepRecords[this.stepOfOp[sourceOp]!] ?? null
+      const records = [...this.sampleStepRecords]
+      records[this.stepIndex] = src !== null ? buildStepPresentationFromRecord(src, step, this.stepIndex) : null
+      this.sampleStepRecords = records
+    }
+    // запись собственного слота — единый источник ленты/панели и drill
+    this.currentRecord = this.sampleStepRecords[this.stepIndex] ?? null
     this.lastSourceOp = sourceOp
     const values = [...this.sampleOpValues]
-    values[this.stepIndex] = firstOpValue(this.currentRecord)
+    values[this.stepIndex] = this.currentRecord !== null ? firstOpValue(this.currentRecord) : values[this.stepIndex - 1]
     this.sampleOpValues = values
     this.stepIndex += 1
     this.drill = null
@@ -152,17 +174,42 @@ export class TrainingRun {
 
   /** Тихое пакетное исполнение остатка сэмпла и всех оставшихся сэмплов
    *  эпохи (record:false — тот же код исполнения, что advance(), R3);
-   *  recording восстанавливается; hop-значения добиваются бэктолом. */
+   *  recording восстанавливается; hop-значения/записи добиваются бэктолом.
+   *  На границе каждого FF-уемого сэмпла лента (sampleOpValues) и записи
+   *  (sampleStepRecords) чистятся — иначе hop-слоты прежнего сэмпла
+   *  переживали бы следующий («после FF лента завершённого сэмпла заполнена
+   *  теми же числами, что и после пошагового прохода», R3). */
   private flushRestOfEpoch(): void {
     while (!this.cursor.done) this.execOp(false)
     this.backfillHopValues()
+    this.backfillHopRecords()
     while (this.sampleIndex + 1 < this.sampleCount) {
       this.sampleIndex += 1
       this.cursor = this.newCursor(this.sampleIndex)
+      this.sampleOpValues = []
+      this.sampleStepRecords = []
       while (!this.cursor.done) this.execOp(false)
       this.backfillHopValues()
+      this.backfillHopRecords()
     }
     this.recording = true
+  }
+
+  /** Hop-записи (аналог backfillHopValues для sampleStepRecords, план
+   *  4.1-20): hop-шаг не исполняет оп — его замороженная запись = обёртка
+   *  над записью предыдущего шага-источника (числа те же, meta — hop-шага);
+   *  бэктол после fast-forward (пошагово их пишет advance()). */
+  private backfillHopRecords(): void {
+    const steps = this.scenario.render.steps
+    const records = [...this.sampleStepRecords]
+    for (let i = 1; i < steps.length; i++) {
+      const step = steps[i]!
+      const prev = records[i - 1] ?? null
+      if ((records[i] ?? null) === null && step.ops.length === 0 && prev !== null) {
+        records[i] = buildStepPresentationFromRecord(prev, step, i)
+      }
+    }
+    this.sampleStepRecords = records
   }
 
   /** Hop-шаги не исполняют оп — их ключевые числа = числа шага-источника;
@@ -178,12 +225,16 @@ export class TrainingRun {
 
   /** Предъявляет последний шаг завершённого сэмпла (FF оставляет панель на
    *  update — ревью 2026-12-15, экрана эпохи нет); цепочка исчерпана —
-   *  следующий advance() бесшовно стартует следующую эпоху. */
+   *  следующий advance() бесшовно стартует следующую эпоху. Запись —
+   *  собственного слота sampleStepRecords (единый источник с drill, план
+   *  4.1-20); fallback — прежний rebuild из курсора (слот пуст — не должен).
+   */
   private presentCompletedSample(): void {
     const steps = this.scenario.render.steps
     const last = steps[steps.length - 1]!
     const sourceOp = last.ops[last.ops.length - 1] ?? this.scenario.ops.length - 1
-    this.currentRecord = buildStepPresentation(this.cursor, last, steps.length - 1, sourceOp, this.scenario)
+    const slot = steps.length - 1
+    this.currentRecord = this.sampleStepRecords[slot] ?? buildStepPresentation(this.cursor, last, slot, sourceOp, this.scenario)
     this.stepIndex = steps.length
     this.lastSourceOp = sourceOp
   }
@@ -225,6 +276,7 @@ export class TrainingRun {
     this.lastSourceOp = 0
     this.currentRecord = null
     this.sampleOpValues = []
+    this.sampleStepRecords = []
     this.drill = null
     this.version += 1
     this.emit()
@@ -257,6 +309,7 @@ export class TrainingRun {
       this.stepIndex = 0
       this.lastSourceOp = 0
       this.sampleOpValues = []
+      this.sampleStepRecords = []
     }
   }
 
@@ -284,6 +337,7 @@ export class TrainingRun {
     this.epochLossPoints = []
     this.currentRecord = null
     this.sampleOpValues = []
+    this.sampleStepRecords = []
     this.drill = null
     this.version += 1
     this.emit()
@@ -304,6 +358,7 @@ export class TrainingRun {
     this.currentRecord = null
     this.epochLossPoints = []
     this.sampleOpValues = []
+    this.sampleStepRecords = []
     this.appendStartRecord()
     this.drill = null
     this.version += 1
@@ -318,8 +373,12 @@ export class TrainingRun {
     ]
   }
 
-  openDrill(ref: string): void {
-    this.drill = { kind: 'number', ref }
+  /** Открывает drill (план 4.1-20): ref числа + владелец клика (source —
+   *  drillTargetOf графа; ГЕЙТА ДОСТУПНОСТИ НЕТ — цель валидна всегда,
+   *  ответ владельца 3). Без source — прежнее поведение (панельные символы,
+   *  запись текущего шага). */
+  openDrill(ref: string, source?: DrillSource): void {
+    this.drill = source === undefined ? { kind: 'number', ref } : { kind: 'number', ref, source }
     this.version += 1
     this.emit()
   }
@@ -362,6 +421,13 @@ export class TrainingRun {
         const values = [...this.sampleOpValues]
         values[step] = firstOpValue(record)
         this.sampleOpValues = values
+        // замороженная ПРЕЗЕНТАЦИОННАЯ запись слота шага (план 4.1-20):
+        // обёртка НАД эталонной записью (числа не пересчитываются) — единый
+        // источник ленты, панели и drill в обоих режимах (R3). Много-опные
+        // шаги перезаписываются — слот держит последнюю опы (sourceOp).
+        const records = [...this.sampleStepRecords]
+        records[step] = buildStepPresentationFromRecord(record, this.scenario.render.steps[step]!, step)
+        this.sampleStepRecords = records
       }
       if (this.recording) this.currentRecord = record
     })

@@ -2,7 +2,8 @@ import { beforeEach, describe, expect, it } from 'vitest'
 import { TrainingRun } from './trainingRun'
 import { flatWeights } from './stepRecords'
 import { isSampleRecord, type HistoryRecord, type SampleRecord, type StartRecord } from './types'
-import { LESSON2_SCENARIO } from './scenario'
+import { LESSON1_SCENARIO, LESSON2_SCENARIO } from './scenario'
+import { ETALON_LESSON1_SAMPLE_1 } from './etalon-constants'
 
 /**
  * Корень прогона (R3/R4): курсор (эпоха/пример/шаг), границы сэмпла и эпохи,
@@ -445,5 +446,114 @@ describe('TrainingRun: SampleRecord-история сессии (01.2-02)', () =
     // после полного шага-по-шагам сэмпла 1 значения совпадают с пошаговым прогоном
     expect(stepwiseValues).toEqual(stepwise.sampleOpValues)
     expect(ff.sampleOpValues).toEqual(stepwise.sampleOpValues)
+  })
+})
+
+describe('TrainingRun: sampleStepRecords — замороженные записи шагов сэмпла (план 4.1-20)', () => {
+  /** Носитель матрицы — урок 1: его эталон ETALON_LESSON1_SAMPLE_1. */
+  const L1 = LESSON1_SCENARIO
+  const L1_STEPS = L1.render.steps.length
+
+  /** op-источник каждого слота цепочки (механика advance: op-шаг — последняя
+   *  опа шага, hop — последняя исполненная до него). */
+  function expectedSourceOps(spec: typeof L1): string[] {
+    const out: string[] = []
+    let prev = -1
+    for (const step of spec.render.steps) {
+      if (step.ops.length > 0) prev = step.ops[step.ops.length - 1]!
+      out.push(spec.ops[prev]!.op)
+    }
+    return out
+  }
+
+  /** Ключевое число эталон-шага — тот же предикат, что firstOpValue (sgd — «после»). */
+  function etalonKey(step: (typeof ETALON_LESSON1_SAMPLE_1)[number]): number {
+    const flat = Array.isArray(step.outputs[0]) ? (step.outputs as number[][]).flat() : (step.outputs as number[])
+    return step.op === 'sgd' ? flat[flat.length - 1]! : flat[0]!
+  }
+
+  /** Слот цепочки → индекс эталон-опы (hop-слоты — запись шага-источника). */
+  const L1_SLOT_ETA = expectedSourceOps(L1).map((op) => ETALON_LESSON1_SAMPLE_1.findIndex((e) => e.op === op))
+
+  function flatOutputs(rec: { outputs: { values: number[] | number[][] } }): number[] {
+    return Array.isArray(rec.outputs.values[0]) ? (rec.outputs.values as number[][]).flat() : (rec.outputs.values as number[])
+  }
+
+  it('записи слотов заморожены в пределах сэмпла: op = источнику, число = эталону (9-й клик уже пересекает границу — полная выборка на FF-пути)', () => {
+    const l1 = new TrainingRun(L1)
+    for (let i = 0; i < L1_STEPS - 1; i++) l1.advance()
+    expect(l1.sampleStepRecords).toHaveLength(L1_STEPS - 1)
+    const sourceOps = expectedSourceOps(L1)
+    for (let i = 0; i < L1_STEPS - 1; i++) {
+      const rec = l1.sampleStepRecords[i]
+      expect(rec, `слот ${String(i)} исполнен`).not.toBeNull()
+      expect(rec!.op, `слот ${String(i)} — запись шага-источника`).toBe(sourceOps[i])
+      const etaIdx = L1_SLOT_ETA[i]!
+      expect(etaIdx, `слот ${String(i)} — эталон найден`).toBeGreaterThanOrEqual(0)
+      expect(flatOutputs(rec!), `ключевое число слота ${String(i)} = эталону`).toContain(etalonKey(ETALON_LESSON1_SAMPLE_1[etaIdx]!))
+    }
+    // последний слот (update) предъявлен панелью после 9-го клика — его запись
+    // несёт эталонное «после» sgd, хотя слоты нового сэмпла уже чисты
+    l1.advance()
+    expect(l1.currentRecord?.op).toBe('sgd')
+    expect(flatOutputs(l1.currentRecord!)).toContain(etalonKey(ETALON_LESSON1_SAMPLE_1[ETALON_LESSON1_SAMPLE_1.length - 1]!))
+  })
+
+  it('презентационная обёртка: index/phase/formula/formulas/narrative — из meta шага (числа записи не пересчитаны)', () => {
+    const l1 = new TrainingRun(L1)
+    for (let i = 0; i < L1_STEPS - 1; i++) l1.advance()
+    const steps = L1.render.steps
+    for (let i = 0; i < L1_STEPS - 1; i++) {
+      const rec = l1.sampleStepRecords[i]!
+      expect(rec.index).toBe(i)
+      expect(rec.phase).toBe(steps[i]!.phase)
+      expect(rec.formula).toBe(steps[i]!.formula)
+      expect(rec.formulas).toEqual(steps[i]!.formulas)
+      expect(rec.narrative.ru).toBe(steps[i]!.narrative)
+    }
+  })
+
+  it('resultSym: hop-copy s3 резолвит drill-реф ŷ в собственном шаге (override outputs.sym, числа эталона не тронуты)', () => {
+    const l1 = new TrainingRun(L1)
+    for (let i = 0; i < 3; i++) l1.advance()
+    const rec = l1.sampleStepRecords[2]!
+    expect(rec.op, 'запись-источник — add').toBe('add')
+    expect(rec.outputs.sym, 'resultSym переименовал sym результата').toBe('ŷ')
+    expect(rec.outputs.values, 'число — эталон add (ŷ = 1)').toEqual([(ETALON_LESSON1_SAMPLE_1[1]!.outputs as number[])[0]])
+    expect(rec.inputs.some((i) => i.sym === 'z'), 'реф источника живёт во входах записи').toBe(true)
+  })
+
+  it('FF даёт ТЕ ЖЕ записи, что пошагово (R3): полная эпоха advance×(10·9) vs runEpoch — записи и числа бит-идентичны', () => {
+    const stepwise = new TrainingRun(L1)
+    for (let i = 0; i < L1.samples.length * L1_STEPS; i++) stepwise.advance()
+    const ff = new TrainingRun(L1)
+    ff.runEpoch()
+    expect(ff.sampleIndex).toBe(stepwise.sampleIndex)
+    expect(ff.sampleStepRecords, 'записи завершённого сэмпла идентичны в обоих режимах').toEqual(stepwise.sampleStepRecords)
+    expect(ff.sampleOpValues, 'числа ленты идентичны в обоих режимах').toEqual(stepwise.sampleOpValues)
+    for (let i = 0; i < L1_STEPS; i++) {
+      expect(ff.sampleStepRecords[i], `hop-слот ${String(i)} добит бэктолом записей`).not.toBeNull()
+    }
+  })
+
+  it('сброс на границе сэмпла чистит записи: слоты нового сэмпла не исполнены («н/д»-режим drill)', () => {
+    const l1 = new TrainingRun(L1)
+    for (let i = 0; i < L1_STEPS - 1; i++) l1.advance()
+    expect(l1.sampleStepRecords).toHaveLength(L1_STEPS - 1)
+    l1.advance()
+    expect(l1.sampleIndex).toBe(1)
+    expect(l1.sampleStepRecords, 'граница сэмпла — записи нового сэмпла не исполнены').toHaveLength(0)
+  })
+
+  it('reset() чистит записи; на бесшовной границе эпохи слоты нового сэмпла снова «н/д» (история записи — до reload/границы)', () => {
+    const l1 = new TrainingRun(L1)
+    l1.advance()
+    expect(l1.sampleStepRecords).toHaveLength(1)
+    l1.reset()
+    expect(l1.sampleStepRecords, 'reset — чистый лист').toHaveLength(0)
+    for (let i = 0; i < L1.samples.length * L1_STEPS; i++) l1.advance()
+    expect(l1.sampleStepRecords, 'завершённый сэмпл эпохи — записи живы').toHaveLength(L1_STEPS)
+    l1.advance()
+    expect(l1.sampleStepRecords, 'бесшовная эпоха 2 — слоты не исполнены').toHaveLength(0)
   })
 })
