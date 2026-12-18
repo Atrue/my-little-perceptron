@@ -159,6 +159,9 @@ const LESSON2_STEPS: readonly ScenarioStepMeta[] = [
     lit: [],
     formula: 'ŷ = z + b',
     formulas: ['ŷ = z + b'],
+    // resultSym (план 4.1-20): запись-источник add несёт outputs.sym 'z' —
+    // drill-реф узла ŷ резолвится в собственном шаге только с override
+    resultSym: 'ŷ',
     narrative: 'Значение суммы становится прогнозом ŷ — именованный результат сети (copy).',
   },
   {

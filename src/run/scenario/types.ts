@@ -146,6 +146,12 @@ export interface ScenarioStepMeta {
    *  formula остаётся первичной строкой (лента/пилюли/индикатор — её LHS)
    *  и равен formulas[0] (гейт сценарных тестов). */
   formulas: readonly string[]
+  /** Символ результата шага для drill-резолва (presentation-only, план
+   *  4.1-20): hop-copy не исполняет оп — запись-источник несёт sym источника
+   *  (add → 'z'), а drill-реф узла результата — 'ŷ'. Override переименовывает
+   *  outputs.sym презентационной копии записи, числа не тронуты (прецедент
+   *  StepRecord.formulas, план 4.1-15). Нет — outputs.sym записи-источника. */
+  resultSym?: string
   narrative: string
 }
 

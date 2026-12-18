@@ -16,6 +16,7 @@
 import { activateScenario, activeScenario } from './scenario'
 import { TrainingRun } from './trainingRun'
 import { parsePath } from './url'
+import type { DrillSource } from './types'
 
 type Listener = () => void
 
@@ -81,6 +82,6 @@ export const run = {
   nextEpochStart: (): void => current.nextEpochStart(),
   reset: (): void => current.reset(),
   toggleMode: (): void => current.toggleMode(),
-  openDrill: (ref: string): void => current.openDrill(ref),
+  openDrill: (ref: string, source?: DrillSource): void => current.openDrill(ref, source),
   closeDrill: (): void => current.closeDrill(),
 }

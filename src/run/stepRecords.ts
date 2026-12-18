@@ -267,3 +267,31 @@ export function buildStepPresentation(
     narrative: { ru: step.narrative },
   }
 }
+
+/**
+ * Презентационная обёртка НАД ЗАМОРОЖЕННОЙ записью (план 4.1-20, «drill =
+ * собственный шаг»): index/phase/formula/formulas/narrative — из
+ * ScenarioStepMeta, числа — из записи как есть. buildStepRecord НЕ
+ * вызывается (эталонный путь не тронут — NFR-02); живых тензоров нет —
+ * ЧИСТАЯ функция над снимком. resultSym шага переименовывает outputs.sym
+ * копией записи (presentation-only, прецедент formulas 4.1-15) — drill-реф
+ * результата hop-copy ('ŷ' на s3) резолвится в собственном шаге.
+ */
+export function buildStepPresentationFromRecord(
+  record: StepRecord,
+  step: ScenarioStepMeta,
+  stepIndex: number,
+): StepRecord {
+  const presented: StepRecord = {
+    ...record,
+    index: stepIndex,
+    phase: step.phase,
+    formula: step.formula,
+    formulas: step.formulas,
+    narrative: { ru: step.narrative },
+  }
+  if (step.resultSym !== undefined) {
+    presented.outputs = { ...presented.outputs, sym: step.resultSym }
+  }
+  return presented
+}
