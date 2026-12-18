@@ -4,11 +4,11 @@ milestone: v1.3
 current_phase: "04.1"
 current_phase_name: Правки UX walkthrough (INSERTED 2026-11-25, D-64)
 status: executing
-stopped_at: Completed 4.1-21-SUMMARY.md (gap-cycle 3, wave 21/23); next — plan 4.1-22 (table grid)
-last_updated: "2026-12-18T08:58:45.000Z"
+stopped_at: Completed 4.1-22-SUMMARY.md (gap-cycle 3, wave 22/23); next — plan 4.1-23 (финал: e2e ×2, NFR-01, docs-sync)
+last_updated: "2026-12-18T09:09:22.000Z"
 last_activity: 2026-12-18
-last_activity_desc: 4.1-21 исполнен — Kbd внутри кнопки справа, футер 48px по кнопке (суперсессия 72px), лента без скролла
-state_head: 48b3475ba5bb0ee1aef96f37494eda48e9e29915
+last_activity_desc: 4.1-22 исполнен — таблица fixed-grid равных колонок, kit-тултип полного числа, стабильный layout ±0px, e2e 44
+state_head: 206ce87c503ffd8c8faeb99e09fe495efff94744
 progress:
   total_phases: 8
   completed_phases: 7
@@ -28,9 +28,9 @@ See: .planning/PROJECT.md (updated 2026-11-25)
 ## Current Position
 
 Phase: 04.1 (Правки UX walkthrough (INSERTED 2026-11-25, D-64)) — EXECUTING gap-cycle 3 (plans 19–23, owner-approved)
-Plan: 21 of 23 — complete
-Status: Executing (gap-цикл №3, волна 22 следующая)
-Last activity: 2026-12-18 — 4.1-21 executed (Kbd внутри справа, футер 48px, лента без скролла)
+Plan: 22 of 23 — complete
+Status: Executing (gap-цикл №3, волна 23 — финал)
+Last activity: 2026-12-18 — 4.1-22 executed (fixed-grid таблицы, MIN_COL_PX 72, kit Tooltip, e2e 44)
 
 Progress: [████████▊-] 94% (7/8 фаз + 4.1 plans 18/18)
 
@@ -286,6 +286,8 @@ Recent decisions affecting current work:
 - [Phase 04.1]: [4.1-21] Лента шагов: overflow-y hidden (вертикального скролла нет вообще), горизонтальный скроллбар невидим (scrollbar-width none + webkit display none — вариант «что проще»), пилюли 22px не тронуты; гейты: scrollHeight ≤ clientHeight+1, пилюли в band-rect, автоскролл жив (scrollLeft растёт после 8 «Шагов»)
 - [Phase 04.1]: [4.1-21] Для финала (23): docs-sync остатки вне файлов плана — src/ui/README.md:26/36/38, footerButtons.ts:17–18, footerButtons.test.ts:14–16 (устаревшие «72px»/«ПОД кнопками»); baseline-регенерация и ×2-прогон — план 23; 🚩 UAT: эстетика чипа, цифра 48px, «невидимый» скроллбар
 
+- [Phase 04.1]: [4.1-22] Таблица «Примеров» — fixed-grid равных колонок (table-layout fixed, MIN_COL_PX 72 из datasetColumns × колонки, без литералов; fallback 64 не потребовался — при 1024px запас большой); hover полного числа — kit Tooltip через NumberHint (нативный title исключён zero-grep'ом, политика «один вариант сделать одну вещь»); стабильность ±0px float-exact при появлении ŷ; узкое окно гейта = 320px (не иллюстративные 700 — при них перелива нет); доскролл 8.3 и отсутствие ✓ без регрессии
+
 ### Pending Todos
 
 - `.planning/todos/pending/deferred-h2-h3-validation.md` — отложенный этап H2/H3 (сбор данных + вердикт). **Активация: только явный запрос владельца, после завершения разработки; в планы фаз не включать** (D-24).
@@ -315,6 +317,6 @@ Recent decisions affecting current work:
 
 ## Session Continuity
 
-Last session: 2026-12-18T08:58:45.000Z
-Stopped at: Completed 4.1-21-SUMMARY.md (next: plan 4.1-22, волна 22)
+Last session: 2026-12-18T09:09:22.000Z
+Stopped at: Completed 4.1-22-SUMMARY.md (next: plan 4.1-23 — финал, волна 23)
 Resume file: None
