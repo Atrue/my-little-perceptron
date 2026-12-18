@@ -4,11 +4,11 @@ milestone: v1.3
 current_phase: "04.1"
 current_phase_name: Правки UX walkthrough (INSERTED 2026-11-25, D-64)
 status: executing
-stopped_at: Gap-cycle 5 closed (plans 28-29 executed 2026-12-18, gates green) — ready for owner re-acceptance (1 item: spiral backward), then /gsd-verify-work 4.1
-last_updated: "2026-12-18T13:58:11.000Z"
+stopped_at: Cycle 6 planned (plan 30, owner directive) — wave 30 dispatching; приёмка cycle 5: веер-семантика не ok (b не горит на веере спирали)
+last_updated: "2026-12-18T14:20:00.000Z"
 last_activity: 2026-12-18
-last_activity_desc: 4.1-29 исполнен — финал цикла 5: baseline ×2 shasum 14/14, D-69/UI-SPEC (NFR-01 не замерялся — движок не тронут)
-state_head: 78364e246f3749663cbbc8ca59b79a4398b12150
+last_activity_desc: приёмка cycle 5 — веер спирали зажигает только «·», на линейном «·»+b (детерминизм нарушен); план 30 написан
+state_head: 8453b30
 progress:
   total_phases: 8
   completed_phases: 7
@@ -27,12 +27,12 @@ See: .planning/PROJECT.md (updated 2026-11-25)
 
 ## Current Position
 
-Phase: 04.1 (Правки UX walkthrough (INSERTED 2026-11-25, D-64)) — PLANS COMPLETE 29/29; gap-cycle 5 closed, ready for owner re-acceptance
-Plan: 29 of 29 — complete
-Status: Awaiting owner re-acceptance (спираль backward: приходы без станций, анимация до элемента) → /gsd-verify-work 4.1
-Last activity: 2026-12-18 — 4.1-29 executed (baseline ×2 shasum 14/14, D-69/UI-SPEC)
+Phase: 04.1 (Правки UX walkthrough (INSERTED 2026-11-25, D-64)) — EXECUTING gap-cycle 6 (plan 30, owner directive)
+Plan: 30 of 30 — dispatching
+Status: Executing (gap-цикл №6: веер = «·»+b на всех уроках)
+Last activity: 2026-12-18 — приёмка cycle 5 (веер-семантика не ok → цикл 6)
 
-Progress: [██████████] 7/8 фаз + 4.1 plans 29/29 (5 gap-циклов UAT закрыто)
+Progress: [██████████] 7/8 фаз + 4.1 plans 29/30 (6 gap-циклов UAT: цикл 6 в работе)
 
 ## Performance Metrics
 
@@ -324,6 +324,8 @@ Recent decisions affecting current work:
 
 - [Phase 04.1]: [4.1-28..29] Gap-цикл №5 (re-приёмка cycle 4: спираль backward не ok) исполнен за 2 волны: 28 — приходы s22/s27/s32 value-only (op:tanh* из nodes; станции чистые на приходе — live-screen {active:false, grad:null}; grad-гейты на своих шагах s23/s28), все backward-шаги — явные рёбра «до lit» (edgesTouching убран; forward edgesInto не тронут), class-gates с мутационной проверкой (мутант → 5 failed → восстановление 366 passed); 29 — baseline ×2 shasum 14/14, D-69/UI-SPEC (канон детерминированности backward), NFR-01 не замерялся (движок не тронут — свидетель 4.1-27); гейты 366 unit / lint 0 / e2e 45; отклонений нет (Rules 1–4 не применялись); freeze diff 0
 - [Phase 04.1]: Цикл 5 закрыт — приёмка владельца: ОДИН пункт (урок 3 backward: приходы вееров = только значения ∂W/∂a, станции tanh горят/считают на своём шаге, анимация каждого backward-шага доходит до выделенного и останавливается — детерминированность как в уроках 1/2); затем /gsd-verify-work 4.1
+
+- [Phase 04.1]: [Цикл 6] Приёмка cycle 5 (2026-12-18): веер-семантика — не ok («на линейной после + горят * и b1, на спирале только *»). Диагноз: lesson-1 s7 = anchor op:matvec + lit ['b[0]'] + рёбра (веер = оба потребителя); спираль s21/s26/s31 = только op:matvec* (b не горит, ∂b молча через биндинг-гейт = веерной опе 13/17/21). План 30: веера спирали = «·»+b (lit + явные рёбра по эталону s7), «+»-град — только «+», кросс-уроковый class-gate, e2e-пин, D-70; цепочка 33/21 не меняется. Канон дополнен: веер = «·» + b вместе
 
 ### Pending Todos
 
