@@ -184,7 +184,7 @@ const LESSON1_SERIES: RenderSeries = {
     L: { labels: ['L'], pick: { kind: 'scalar', field: 'loss' } },
   },
   weight: {
-    W: { labels: ['W[0,0]', 'b[0]'], from: 0, to: 1 },
+    W: { labels: ['W[0,0]', 'b[0]'], from: 0, to: 2 },
   },
   defaultSymbol: { x: 'x', z: 'W', yhat: 'ŷ', L: 'L', W: '∂L/∂W' },
 }
