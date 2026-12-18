@@ -4,11 +4,11 @@ milestone: v1.3
 current_phase: "04.1"
 current_phase_name: Правки UX walkthrough (INSERTED 2026-11-25, D-64)
 status: executing
-stopped_at: Cycle 5 planned (plans 28-29, owner-approved «да») — wave 28 dispatching; re-приёмка cycle 4: спираль backward не ok, бейдж/таблица ok
-last_updated: "2026-12-18T12:45:00.000Z"
+stopped_at: Completed 4.1-28-SUMMARY.md (gap-cycle 5, wave 28/29); next — plan 4.1-29 (мини-финал)
+last_updated: "2026-12-18T13:52:00.000Z"
 last_activity: 2026-12-18
-last_activity_desc: re-приёмка cycle 4 (спираль не ok: станции на приходе + анимация за элементом; бейдж/таблица ok); планы 28–29 написаны
-state_head: f8a0496
+last_activity_desc: 4.1-28 исполнен — приходы value-only, явные backward-рёбра до lit, class-gates (мутационная проверка), 366 unit / e2e 45
+state_head: 67b938e9f2bb41c5234b2e68f222fe1aa4890446
 progress:
   total_phases: 8
   completed_phases: 7
@@ -28,9 +28,9 @@ See: .planning/PROJECT.md (updated 2026-11-25)
 ## Current Position
 
 Phase: 04.1 (Правки UX walkthrough (INSERTED 2026-11-25, D-64)) — EXECUTING gap-cycle 5 (plans 28–29, owner-approved)
-Plan: 28 of 29 — dispatching
-Status: Executing (gap-цикл №5: детерминированность backward спирали)
-Last activity: 2026-12-18 — re-приёмка cycle 4 (спираль не ok → цикл 5 апрувнут; бейдж/таблица ok)
+Plan: 28 of 29 — complete
+Status: Executing (gap-цикл №5, волна 29 — мини-финал)
+Last activity: 2026-12-18 — 4.1-28 executed (приходы без станций, явные backward-рёбра)
 
 Progress: [██████████] 7/8 фаз + 4.1 plans 27/29 (5 gap-циклов UAT: цикл 5 в работе)
 
@@ -317,6 +317,8 @@ Recent decisions affecting current work:
 
 - [Phase 04.1]: [Цикл 5] Re-приёмка cycle 4 (2026-12-18): спираль backward — не ok («после * горят и посчитаны tanh, a2,2, w2,1 — tanh только на следующем шаге»; «анимация идёт до выделенного элемента, а тут горит и после него; нужна детерминированность везде»); бейдж ok, таблица all-left ok. Диагноз кода: приходы s22/s27/s32 включают op:tanh* в nodes; backward-рёбра derive = edgesTouching (в обе стороны — анимация за элементом); уроки 1/2 — явные рёбра (эталон). Апрув схемы владельцем («да»)
 - [Phase 04.1]: [Цикл 5] Канон детерминированности владельца (накоплен за ревью, обязателен везде): один сдвиг за шаг; значение на станции, куда пришла волна; станция горит/считает ТОЛЬКО на своём шаге; анимация строго ДО выделенного элемента. Планы: 28 — приходы без станций + явные рёбра backward (цепочка 33/21 не меняется, уроки 1/2 не трогаются); 29 — мини-финал (baseline ×2 shasum, D-69, UI-SPEC; NFR-01 не замеряется — движок не тронут). После 29 — приёмка одного пункта, затем /gsd-verify-work 4.1
+
+- [Phase 04.1]: [4.1-28] Детерминированность backward спирали: приходы s22/s27/s32 — value-only (op:tanh* из nodes удалены; станции tanh чистые на приходе — live-screen {active:false, grad:null}, ∂W/∂a под value-узлами); grad-гейты станций на их шагах (tanh2→s23, tanh1→s28); все backward-шаги — явные рёбра «до lit» (edgesTouching убран; forward edgesInto не тронут); class-gates с мутационной проверкой (мутант → 5 failed, восстановление → 366 passed); цепочка 33/21, уроки 1/2, walk/опы — не тронуты; гейты 366 unit / lint 0 / e2e 45; для 29: rmSync-ловушка точечных прогонов (14 кадров восстановлены), shasum ×2 и D-69 — скоуп 29
 
 ### Pending Todos
 
