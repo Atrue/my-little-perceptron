@@ -392,6 +392,27 @@ describe('compGraph: группы шага цепочки и значения н
     expect([...spiralInv.stepGroups[31]!.edges], 'arrival L1: по 4 ребра на каждый «·» (W×2 + x×2)').toHaveLength(12)
   })
 
+  it('спираль: гейты класса ошибки (план 4.1-28, cycle 5) — hop-группы без op-станций; каждое backward-ребро заканчивается на группе своего шага', () => {
+    const spiralInv = buildInventory(SPIRAL_SCENARIO)
+    const steps = SPIRAL_SCENARIO.render.steps
+    for (const [i, g] of spiralInv.stepGroups.entries()) {
+      const s = steps[i]!
+      if (s.ops.length === 0) {
+        const opIds = [...g.nodes].filter((id) => spiralInv.nodeById.get(id)?.kind === 'op')
+        expect(opIds, `s${String(i + 1)}: приход — только value-узлы (станций нет)`).toEqual([])
+      }
+      if (s.phase === 'backward') {
+        expect(g.edges.size, `s${String(i + 1)}: рёбра заданы`).toBeGreaterThan(0)
+        const prev = spiralInv.stepGroups[i - 1]!
+        for (const edgeId of g.edges) {
+          const [from, to] = edgeId.split('->')
+          expect(g.nodes.has(from!), `s${String(i + 1)}: ребро ${edgeId} — конец анимации (реверс) в группе шага`).toBe(true)
+          expect(prev.nodes.has(to!) || g.nodes.has(to!), `s${String(i + 1)}: ребро ${edgeId} — от источника волны`).toBe(true)
+        }
+      }
+    }
+  })
+
   it('инвентарь уроков 1–2: узлы y (value) и op:mse-grad (op, «∂») присутствуют; связность держат общие гейты инвентаря', () => {
     for (const spec of [LESSON1_SCENARIO, LESSON2_SCENARIO]) {
       const lessonInv = buildInventory(spec)
