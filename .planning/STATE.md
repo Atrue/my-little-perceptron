@@ -4,11 +4,11 @@ milestone: v1.3
 current_phase: "04.1"
 current_phase_name: Правки UX walkthrough (INSERTED 2026-11-25, D-64)
 status: executing
-stopped_at: Completed 4.1-25-SUMMARY.md (gap-cycle 4, wave 25/27); next — plan 4.1-26 (таблица all-left)
-last_updated: "2026-12-18T12:12:51.000Z"
+stopped_at: Completed 4.1-26-SUMMARY.md (gap-cycle 4, wave 26/27); next — plan 4.1-27 (финал: baseline ×2, NFR-01, D-68)
+last_updated: "2026-12-18T12:18:43.000Z"
 last_activity: 2026-12-18
-last_activity_desc: 4.1-25 исполнен — бейдж фазы компактный 18.4px (h-10 снят), футер/лента без регрессии
-state_head: a6d9507f8c58e0c1b583532f037f2e613580652c
+last_activity_desc: 4.1-26 исполнен — таблица all-left (сетка 4.1-22 не тронута), гейт text-align в e2e-44 на трёх уроках
+state_head: 061bcbf590954b3ae649ebd1a213e03fcdd2906e
 progress:
   total_phases: 8
   completed_phases: 7
@@ -28,9 +28,9 @@ See: .planning/PROJECT.md (updated 2026-11-25)
 ## Current Position
 
 Phase: 04.1 (Правки UX walkthrough (INSERTED 2026-11-25, D-64)) — EXECUTING gap-cycle 4 (plans 24–27, owner-approved)
-Plan: 25 of 27 — complete
-Status: Executing (gap-цикл №4, волна 26 следующая)
-Last activity: 2026-12-18 — 4.1-25 executed (бейдж 18.4px, self-center; пин ±0.5px)
+Plan: 26 of 27 — complete
+Status: Executing (gap-цикл №4, волна 27 — финал)
+Last activity: 2026-12-18 — 4.1-26 executed (таблица all-left, гейт единообразия text-align)
 
 Progress: [██████████] 7/8 фаз + 4.1 plans 23/27 (4 gap-цикла UAT: цикл 4 в работе)
 
@@ -305,6 +305,8 @@ Recent decisions affecting current work:
 - [Phase 04.1]: [4.1-24] Индексы для приёмки: «∂» = клик 16; приходы forward 3/5/8/10/13/15, backward 19/24/29; update 33; L3_CLICKS=33 (динамический из спека); лента 33 пилюль — гейты 4.1-21 зелёные; для плана 25: blockers нет
 
 - [Phase 04.1]: [4.1-25] Бейдж фазы — компактный как до 4.1: h-10 снят (был 40px), факт 18.39px (padding 2px 8px + ui-label), пин toBeCloseTo(18.39, 0) в тесте 41; self-center на бейдже (футер-строка items-start, дельта 1.5px ≤ 3px); badgeFirst/badgeLeftOfIndicator зелёные; отклонений нет; для плана 27: stale-коммент App.tsx ~273–275 (упоминает h-10) — при DOCS-01 ревизии (файл вне writable-set 25); UAT 🚩: эстетика бейджа
+
+- [Phase 04.1]: [4.1-26] Таблица — единое left-выравнивание (text-align right снят, first/last спец-кейсы удалены; сетка 4.1-22 построчно не тронута); e2e-44 + гейт единообразия: computed text-align всех th + td первой строки = 'left' на уроках 2/1/спирали (класс «смешанное выравнивание» закрыт по построению); гейты 4.1-22 (±0.5px/±0px/1024/320/тултип/absence title) зелёные; tailwind-классов выравнивания на ячейках нет; отклонений нет (2 оговорки в букве плана); docs-sync для 27: stale-коммент App.tsx ~273–275 (h-10), по выравниванию stale нет; UAT 🚩: колонки видимы равными
 
 ### Pending Todos
 
