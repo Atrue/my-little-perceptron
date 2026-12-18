@@ -2562,13 +2562,17 @@ test('44) таблица «Примеров» — колонный грид (п�
   expect(overflow.scroll, 'требование 4 (узкое окно): min-width колонок не влезает — горскролл есть').toBeGreaterThan(overflow.client)
 })
 
-test('45) спираль: приход ∂z на вертикалях — своим шагом, число не обгоняет волну (s19/s24/s29 — цикл 4, ревью владельца 2026-12-18)', async ({
+test('45) спираль: приходы backward — числом своим шагом, веер-приходы без станций (s22/s27 — tanh чистый, s23/s28 — горит и считает), рёбра до выделенного (циклы 4–5, ревью владельца 2026-12-18, план 4.1-28)', async ({
   page,
 }) => {
   const pageErrors = trackPageErrors(page)
   const svg = page.getByTestId('architecture-diagram')
   await page.goto('/lesson-3-spiral')
   const gradUnder = (id: string): Locator => svg.locator(`g[data-node="${id}"] [data-testid="node-grad"]`)
+  /** Подсветка (класс .active) узла шага — lit-класс группы. */
+  const litOn = (id: string): Locator => svg.locator(`g[data-node="${id}"].active`)
+  /** Активные (анимируемые) рёбра шага. */
+  const activeEdges = (): Locator => svg.locator('g[data-edge].active')
 
   // s19 (приход ∂z3): после sigmoid-grad (18 кликов) ∂z3 ЕЩЁ не на вертикали
   // (вычисляющая опа не показывает число — канон «на станции, куда пришла
@@ -2582,22 +2586,61 @@ test('45) спираль: приход ∂z на вертикалях — сво
   await expect(page.getByTestId('step-indicator'), 's19 — шаг 20').toHaveText('Эпоха 1 · пример 1 · шаг 20')
   await expect(gradUnder('z3'), 's19: ∂z3,1 под вертикалью z3').toBeVisible()
 
-  // s24 (приход ∂z2): после tanh2-grad ∂z2 не на вертикали; клик s24 — ∂z2 под z2
-  await step(page, 4)
-  await expect(page.getByTestId('step-indicator'), '23 клика — шаг 24 (tanh2-grad исполнен)').toHaveText(
-    'Эпоха 1 · пример 1 · шаг 24',
+  // веер-приход L3 (план 4.1-28, вердикт владельца 2026-12-18 — ключевой
+  // поведенческий пин): на s22 станции tanh2 БЕЗ подсветки и БЕЗ посчитанных
+  // ∂ («горят и посчитаны … хотя tanh должен гореть и быть посчитан только
+  // на следующем шаге»); при этом ∂W3 под весами и ∂a2 под a2-вертикалью
+  // видны; анимация — только веерные рёбра, конец на W3/a2 («до выделенного»)
+  await step(page, 3) // 19 → 22 клика: s20 «+»3-grad, s21 веер L3, s22 приход L3
+  await expect(page.getByTestId('step-indicator'), '22 клика — шаг 23 (s22 — приход L3 исполнен)').toHaveText(
+    'Эпоха 1 · пример 1 · шаг 23',
   )
-  await expect(gradUnder('z2[1]'), 'до s24: ∂z2 не на вертикали').toHaveCount(0)
+  for (const station of ['op:tanh2[0]', 'op:tanh2[1]', 'op:tanh2[2]']) {
+    await expect(litOn(station), `s22: ${station} без подсветки`).toHaveCount(0)
+    await expect(gradUnder(station), `s22: ${station} без посчитанного ∂`).toHaveCount(0)
+  }
+  await expect(gradUnder('W3[0]'), 's22: ∂W3 под весом виден').toBeVisible()
+  await expect(gradUnder('a2[2]'), 's22: ∂a2 под a2-вертикалью виден').toBeVisible()
+  for (const edge of ['a2[0]->op:matvec3', 'W3[1]->op:matvec3', 'a2[2]->op:matvec3']) {
+    await expect(svg.locator(`g[data-edge="${edge}"].active`), `s22: веерное ребро ${edge} анимируется`).toHaveCount(1)
+  }
+  await expect(activeEdges(), 's22: анимация = 6 веерных рёбер (до выделенного)').toHaveCount(6)
+  // s23 (tanh2-grad): станции горят и считают
+  await page.getByTestId('btn-next').click()
+  await expect(page.getByTestId('step-indicator'), 's23 — шаг 24').toHaveText('Эпоха 1 · пример 1 · шаг 24')
+  await expect(litOn('op:tanh2[1]'), 's23: станция tanh2 горит').toBeVisible()
+  await expect(gradUnder('op:tanh2[1]'), 's23: ∂a2 посчитан на станции — её шаг').toBeVisible()
+  await expect(activeEdges(), 's23: анимация = рёбра tanh2→a2 (конец на lit tanh2)').toHaveCount(3)
+
+  // s24 (приход ∂z2): сейчас 23 клика (s23 исполнен) — ∂z2 ещё не на вертикали;
+  // клик s24 — ∂z2 под z2
+  await expect(gradUnder('z2[1]'), 'до s24: ∂z2 не на вертикали (tanh2-grad ∂z2 не считает)').toHaveCount(0)
   await page.getByTestId('btn-next').click()
   await expect(page.getByTestId('step-indicator'), 's24 — шаг 25').toHaveText('Эпоха 1 · пример 1 · шаг 25')
   await expect(gradUnder('z2[1]'), 's24: ∂z2 под вертикалью z2').toBeVisible()
 
-  // s29 (приход ∂z1): после tanh1-grad ∂z1 не на вертикали; клик s29 — ∂z1 под z1
-  await step(page, 4)
-  await expect(page.getByTestId('step-indicator'), '28 кликов — шаг 29 (tanh1-grad исполнен)').toHaveText(
-    'Эпоха 1 · пример 1 · шаг 29',
+  // веер-приход L2 — зеркало L3: на s27 станции tanh1 чистые, ∂W2/∂a1 видны;
+  // s28 — станции горят и считают
+  await step(page, 3) // 24 → 27 кликов: s25 «+»2-grad, s26 веер L2, s27 приход L2
+  await expect(page.getByTestId('step-indicator'), '27 кликов — шаг 28 (s27 — приход L2 исполнен)').toHaveText(
+    'Эпоха 1 · пример 1 · шаг 28',
   )
-  await expect(gradUnder('z1[2]'), 'до s29: ∂z1 не на вертикали').toHaveCount(0)
+  for (const station of ['op:tanh1[0]', 'op:tanh1[1]', 'op:tanh1[2]']) {
+    await expect(litOn(station), `s27: ${station} без подсветки`).toHaveCount(0)
+    await expect(gradUnder(station), `s27: ${station} без посчитанного ∂`).toHaveCount(0)
+  }
+  await expect(gradUnder('W2[4]'), 's27: ∂W2 под весом виден').toBeVisible()
+  await expect(gradUnder('a1[1]'), 's27: ∂a1 под a1-вертикалью виден').toBeVisible()
+  await expect(activeEdges(), 's27: анимация = 12 веерных рёбер W2/a1 (до выделенного)').toHaveCount(12)
+  await page.getByTestId('btn-next').click()
+  await expect(page.getByTestId('step-indicator'), 's28 — шаг 29').toHaveText('Эпоха 1 · пример 1 · шаг 29')
+  await expect(litOn('op:tanh1[1]'), 's28: станция tanh1 горит').toBeVisible()
+  await expect(gradUnder('op:tanh1[1]'), 's28: ∂a1 посчитан на станции — её шаг').toBeVisible()
+  await expect(activeEdges(), 's28: анимация = рёбра tanh1→a1 (конец на lit tanh1)').toHaveCount(3)
+
+  // s29 (приход ∂z1): сейчас 28 кликов (s28 исполнен) — ∂z1 ещё не на вертикали;
+  // клик s29 — ∂z1 под z1
+  await expect(gradUnder('z1[2]'), 'до s29: ∂z1 не на вертикали (tanh1-grad ∂z1 не считает)').toHaveCount(0)
   await page.getByTestId('btn-next').click()
   await expect(page.getByTestId('step-indicator'), 's29 — шаг 30').toHaveText('Эпоха 1 · пример 1 · шаг 30')
   await expect(gradUnder('z1[2]'), 's29: ∂z1 под вертикалью z1').toBeVisible()
