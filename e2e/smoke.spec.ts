@@ -12,20 +12,22 @@ import { LESSON1_SCENARIO, LESSON2_SCENARIO, LESSON_CATALOG, SPIRAL_SCENARIO, ty
  * план 4.1-07). Объёмы носителей читаются из спеков (сэмплы/опы/узлы), пины
  * чисел — из эталон-констант (межраннеровый мостик vitest ↔ playwright).
  *
- * УРОК 1 «Прямая: y = 2x + 10» (goto('/lesson-1-line'); 10 сэмплов × 8 кликов
- * цепочки презентации — модель-цепочка spec.render.steps (ревью 2026-12-15,
- * план 4.1-13: hop-шаги №3/№5 движок не вызывают, лосс исполняется молча
- * в клике «∂»; walk 7 оп — без активации + MSE, D-64 п.4; backward-опа слоя
- * расщеплена на add-grad/matvec-grad — UAT 2026-12-03 №8) — базовые проверки
+ * УРОК 1 «Прямая: y = 2x + 10» (goto('/lesson-1-line'); 10 сэмплов × 9 кликов
+ * цепочки презентации — каноническая цепочка владельца 2026-12-18, план
+ * 4.1-19: «∂» (№4) — ПОСЛЕДНИЙ FORWARD-шаг (лосс исполняется молча в клике),
+ * backward начинается с прихода ∂ŷ на ŷ (№5); hop-шаги №3/№5/№8 движок не
+ * вызывают; веер №7 горит «·»+b₁ без значений W/x; walk 7 оп — без
+ * активации + MSE, D-64 п.4; backward-опа слоя расщеплена на
+ * add-grad/matvec-grad — UAT 2026-12-03 №8) — базовые проверки
  * живого цикла:
  * (1) первый «Шаг»: интерактивная формула z = W·x (п.8) символами op-sym,
  *     число движка в тултипе символа — пин ETALON_LESSON1_SAMPLE_1
  *     (сэмпл 1: x = −4 → z = 1·(−4) = −4), индикатор «шаг 2», drill;
  *     Kbd-чип футера ПОД «Шагом» (sibling, блок 6.3 re-ревью 2026-12-15),
  *     Esc на «← к шагу» — внутри drill-кнопки;
- * (2) полная эпоха 1 пошагово (10 × 8 кликов цепочки): DOM без
- *     NaN/Infinity/undefined, клик №4 = «∂» — старт backward (лосс исполнен
- *     молча — число в графике «Лосс»; рамки «Лосс» нет — ревью 2026-12-15),
+ * (2) полная эпоха 1 пошагово (10 × 9 кликов цепочки): DOM без
+ *     NaN/Infinity/undefined, клик №4 = «∂» — последний forward-шаг (лосс
+ *     исполнен молча — число в графике «Лосс»; backward — с клика №5),
  *     в конце граница эпохи бесшовна — панель остаётся на update, экрана нет;
  * (3) эквивалентность числом: тихий прыжок «Следующая эпоха» — сразу
  *     walkthrough эпохи 2 (экран эпохи удалён — ревью 2026-12-15); dot эпохи 1
@@ -49,21 +51,23 @@ import { LESSON1_SCENARIO, LESSON2_SCENARIO, LESSON_CATALOG, SPIRAL_SCENARIO, ty
  * (12) граф: «н/д»-слоты на позиции значения (слот не прыгает — п.9); рамки
  *     «Лосс» нет — станций «−»/«²» на графе нет (ревью 2026-12-15); после
  *     кликов 2–4 станция «∂» несёт ∂L/∂ŷ — ключ записи (пин эталона), клик
- *     «∂» → drill; клик №5 — приход ∂ŷ на ŷ, №6 — «+»-hop, №7 — веер:
- *     все узлы графа несут числа; клик №8 — sgd, граница сэмпла бесшовна;
+ *     «∂» → drill; клик №5 — приход ∂ŷ на ŷ, №6 — «+»-hop, №7 — веер
+ *     («·»+b₁; ∂b₁ под b₁, W/x ещё «н/д» — канон 2026-12-18), №8 — приход
+ *     (∂w₁,₁/∂x): все узлы графа несут числа; клик №9 — sgd, граница сэмпла
+ *     бесшовна;
  * (13) граф: значения НАД узлами (bbox-гейт), однохопные рёбра backward-шагов
- *     (mse-grad и hop-соединения — data-edge-список), автоскролл к якорю при
- *     зуме 150% (геометрия ×
+ *     (mse-grad, hop- и arrival-соединения — data-edge-списки), автоскролл к
+ *     якорю при зуме 150% (геометрия ×
  *     zoom, п.12), y-узел с числом метки, тултипов на графе нет (блок 2.3
  *     re-ревью 2026-12-15, план 14): ни слоя рёберных подписей, ни
- *     number-hint порталов — hover ребра/узла ничего не открывает; 8-й клик
+ *     number-hint порталов — hover ребра/узла ничего не открывает; 9-й клик
  *     sgd — веса обновились, рёбер нет (update без анимации — п.3);
  * (15) «Результ» удалён (п.10): LOSS-метрика шапки «Лосса» — «LOSS н/д» до
  *     шагов, число = lossAfter сводки после тихого прыжка; футер —
  *     индикатор + контролы, LR-метрик нет.
  *
  * УРОК 2 «Плоскость: z = 10·x₁ + x₂» (goto('/lesson-2-plane'); 9 сэмплов ×
- * 8 кликов цепочки — walk 7 оп, зеркало урока 1) — таблица «Примеров» и
+ * 9 кликов цепочки — walk 7 оп, зеркало урока 1) — таблица «Примеров» и
  * учебные числа:
  * (14) samples-panel: колонки-переменные x₁|x₂|z|ŷ (вердикт удалён —
  *     ревью 2026-12-15), текущий помечен; тихие прыжки по примерам +
@@ -76,7 +80,7 @@ import { LESSON1_SCENARIO, LESSON2_SCENARIO, LESSON_CATALOG, SPIRAL_SCENARIO, ty
  *     (∂L/∂W = 0 — тултипы символов формулы; панель — цель-именованные
  *     ∂b1/∂w1,1, веер построчно — блок 5.2 re-ревью 2026-12-15).
  *
- * УРОК 3 «Спираль: два класса» (goto('/lesson-3-spiral'); 50 сэмплов × 21 шаг
+ * УРОК 3 «Спираль: два класса» (goto('/lesson-3-spiral'); 50 сэмплов × 24 шага
  * цепочки (21 оп), 2-(3-3)-1 tanh/tanh/sigmoid + BCE) — рамки-нейроны и тихие
  * прыжки:
  * (16) семь рамок нейронов (D-36; рамка «Лосс» удалена — ревью 2026-12-15):
@@ -104,7 +108,7 @@ import { LESSON1_SCENARIO, LESSON2_SCENARIO, LESSON_CATALOG, SPIRAL_SCENARIO, ty
  *
  * НЕЗАВИСИМЫЕ ОТ НОСИТЕЛЯ:
  * (19) точки 1/3: travel-гало ленты совпадает с активной пилюлей (x/width,
- *     функция структуры), переезжает по шагам; лента — все 8 пилюль цепочки
+ *     функция структуры), переезжает по шагам; лента — все 9 пилюль цепочки
  *     (модель-цепочка, ревью 2026-12-15); каскад волны — индексы --flow-i
  *     0..k-1 на активных рёбрах, анимация погашена reduce-гейтом; якорное
  *     кольцо шага центрировано на якоре группы;
@@ -166,9 +170,10 @@ import { LESSON1_SCENARIO, LESSON2_SCENARIO, LESSON_CATALOG, SPIRAL_SCENARIO, ty
  *     E — следующая эпоха, R — сброс, L — лекционный режим (те же методы
  *     фасада, что клики); Ctrl/Cmd-комбо прогона не двигают (T-4.1-03).
  *
- * Скриншот-self-check (baseline 13): перед записью директория очищается
- * rmSync-блоком; op-кадры сэмпла 1 урока 1 (8 кадров = шаги цепочки — op-шаги
- * и hop-шаги полноценные кадры, ревью 2026-12-15), кадры scatter с плоскостью
+ * Скриншот-self-check (baseline 14): перед записью директория очищается
+ * rmSync-блоком; op-кадры сэмпла 1 урока 1 (9 кадров = шаги цепочки — op-шаги
+ * и hop-шаги полноценные кадры, ревью 2026-12-15; канон 2026-12-18), кадры
+ * scatter с плоскостью
  * (урок 2 / спираль), шаг 1 спирали
  * (граф 70 узлов / 7 рамок — детерминизм растеризации плотной сети) и
  * лекционный набор (walkthrough + бесшовная граница эпохи в лекционном
@@ -193,29 +198,34 @@ const L1: ScenarioModel = LESSON1_SCENARIO
 const L2: ScenarioModel = LESSON2_SCENARIO
 const L3: ScenarioModel = SPIRAL_SCENARIO
 
-/** Урок 1: цепочка презентации = 8 кликов «Шаг» на сэмпл (ревью 2026-12-15 —
- *  «шаг = вызов в описании модели»: hop-шаги движок не вызывают, лосс молча
- *  в клике «∂»), 10 примеров в эпохе (спек). */
+/** Урок 1: цепочка презентации = 9 кликов «Шаг» на сэмпл (канон владельца
+ *  2026-12-18 — план 4.1-19: «∂» — последний forward-шаг, backward с прихода
+ *  ∂ŷ; hop-шаги №3/№5/№8 движок не вызывают, лосс молча в клике «∂»), 10
+ *  примеров в эпохе (спек). */
 const L1_SAMPLES = L1.samples.length
 const L1_CLICKS = L1.render.steps.length
 const L2_CLICKS = L2.render.steps.length
 /** 1-based номер клика первого backward-шага цепочки («∂» — лосс молча). */
 const backwardClickOf = (spec: ScenarioModel): number => spec.render.steps.findIndex((s) => s.phase === 'backward') + 1
 const L1_BACKWARD_CLICK = backwardClickOf(L1)
+/** 1-based номер клика станции «∂» — последний forward-шаг (канон 2026-12-18). */
+const gradClickOf = (spec: ScenarioModel): number => spec.render.steps.findIndex((s) => s.anchor === 'op:mse-grad') + 1
+const L1_GRAD_CLICK = gradClickOf(L1)
 const L1_NODES = L1.render.nodes.length
 const L1_GRAD_NODES = L1.render.nodes.filter((n) => n.grad !== undefined).length
 /** Рамки урока 1 (нейрон) и узлы спирали — таблицы после смены урока (04-08). */
 const L1_FRAMES = L1.render.frames.length
 const L3_NODES = L3.render.nodes.length
 
-/** Урок 3: 21 шаг цепочки/сэмпла (ревью 2026-12-15), 50 примеров в эпохе,
- *  7 рамок нейронов (рамка «Лосс» удалена) — спек. */
+/** Урок 3: 24 шага цепочки/сэмпла (канон 2026-12-18 — «∂» forward, arrival-шаги
+ *  по слоям), 50 примеров в эпохе, 7 рамок нейронов (рамка «Лосс» удалена) —
+ *  спек. */
 const L3_OPS = L3.ops.length
 const L3_CLICKS = L3.render.steps.length
 const L3_SAMPLES = L3.samples.length
 const L3_FRAMES = L3.render.frames.length
 
-// Baseline скриншотов регенерируем: pnpm e2e пересоздаёт весь набор (13)
+// Baseline скриншотов регенерируем: pnpm e2e пересоздаёт весь набор (14)
 rmSync('e2e/screenshots', { recursive: true, force: true })
 mkdirSync('e2e/screenshots', { recursive: true })
 
@@ -365,13 +375,18 @@ test('1) первый «Шаг» исполняет matvec движка: инт�
   await expect(page.getByTestId('drill-panel')).toBeHidden()
 })
 
-test('2) полная эпоха 1 пошагово (10 × 8 кликов): без NaN, граница эпохи бесшовна (панель на update)', async ({ page }) => {
+test('2) полная эпоха 1 пошагово (10 × 9 кликов): без NaN, граница эпохи бесшовна (панель на update)', async ({ page }) => {
   await page.goto('/lesson-1-line')
-  expect([L1_SAMPLES, L1_CLICKS], 'объём эпохи урока 1 из спека: 10 сэмплов × 8 шагов цепочки (ревью 2026-12-15)').toEqual([10, 8])
+  expect([L1_SAMPLES, L1_CLICKS], 'объём эпохи урока 1 из спека: 10 сэмплов × 9 шагов цепочки (канон 2026-12-18)').toEqual([10, 9])
   for (let i = 1; i <= L1_SAMPLES * L1_CLICKS; i++) {
     await page.getByTestId('btn-next').click()
+    if (i === L1_GRAD_CLICK) {
+      // клик №4 = «∂» — последний forward-шаг (лосс исполнен молча внутри
+      // клика; анимация/подсветка ещё прямые — канон 2026-12-18)
+      await expect(page.getByTestId('architecture-diagram')).toHaveAttribute('data-flow', 'forward')
+    }
     if (i === L1_BACKWARD_CLICK) {
-      // клик №4 = «∂» — старт backward (лосс исполнен молча внутри клика)
+      // клик №5 = приход ∂ŷ на ŷ — НАЧАЛО backward (реверс потока)
       await expect(page.getByTestId('architecture-diagram')).toHaveAttribute('data-flow', 'backward')
     }
     if (i === L1_CLICKS) {
@@ -379,8 +394,8 @@ test('2) полная эпоха 1 пошагово (10 × 8 кликов): бе
       await expect(page.getByTestId('architecture-diagram')).not.toHaveAttribute('data-flow')
     }
     if (i <= L1_CLICKS) {
-      // baseline: 8 op-кадров сэмплов 1 (каждый шаг цепочки — один клик;
-      // hop-шаги — полноценные кадры, ревью 2026-12-15)
+      // baseline: 9 op-кадров сэмплов 1 (каждый шаг цепочки — один клик;
+      // hop-шаги — полноценные кадры; приход — новый кадр, канон 2026-12-18)
       await page.screenshot({ path: `e2e/screenshots/op-${String(i).padStart(2, '0')}.png` })
     }
   }
@@ -601,8 +616,9 @@ test('12) граф: «н/д»-слоты стабильны, станция «�
   await expect(page.getByTestId('drill-panel'), 'drill ∂L/∂ŷ — то же число движка').toContainText(formatKey(lesson1Out(3)))
 
   // клик 5 = hop прихода ∂ŷ на ŷ; клик 6 = «+»-hop (горит «+», веер — следующий
-  // шаг); клик 7 = веер (градиенты W/b/x) — все станции графа несут числа;
-  // клик 8 = sgd — граница сэмпла бесшовна (пример 2, шаг 1)
+  // шаг); клик 7 = веер («·»+b₁ горят, ∂b₁ под b₁ — БЕЗ значений W/x, канон
+  // 2026-12-18); клик 8 = приход (∂w₁,₁/∂x под узлами) — все станции несут
+  // числа; клик 9 = sgd — граница сэмпла бесшовна (пример 2, шаг 1)
   await page.getByTestId('btn-next').click()
   await expect(indicator, 'клик 5 — шаг 6').toHaveText('Эпоха 1 · пример 1 · шаг 6')
   await expect(page.locator('g[data-node="ŷ"] [data-testid="node-grad"]'), 'после прихода ∂L/∂ŷ под прогнозом').toBeVisible()
@@ -614,13 +630,28 @@ test('12) граф: «н/д»-слоты стабильны, станция «�
   ).toHaveCount(0)
   await page.getByTestId('btn-next').click()
   await expect(indicator, 'клик 7 — шаг 8').toHaveText('Эпоха 1 · пример 1 · шаг 8')
+  await expect(
+    page.locator('g[data-node="b[0]"] [data-testid="node-grad"]'),
+    'веер: ∂L/∂b под b₁ (потребитель градиента — с числом)',
+  ).toBeVisible()
+  await expect(
+    page.locator('g[data-node="W[0]"] [data-testid="node-grad"]'),
+    'веер: ∂w₁,₁ на веере НЕ появляется (приход — следующий шаг, канон 2026-12-18)',
+  ).toHaveCount(0)
+  await expect(
+    page.locator('g[data-node="x[0]"] [data-testid="node-grad"]'),
+    'веер: ∂x на веере НЕ появляется (приход — следующий шаг)',
+  ).toHaveCount(0)
+  await page.getByTestId('btn-next').click()
+  await expect(indicator, 'клик 8 — шаг 9').toHaveText('Эпоха 1 · пример 1 · шаг 9')
   const stations = page.getByTestId('station-value')
   await expect(stations, 'все узлы графа со значениями (x, W, b, ŷ, y, «∂» + оп · +)').toHaveCount(L1_NODES)
-  await expect(stations.filter({ hasText: 'н/д' }), 'после веера все узлы несут числа').toHaveCount(0)
-  await expect(page.locator('g[data-node="W[0]"] [data-testid="node-grad"]'), 'после веера ∂L/∂W под весом').toBeVisible()
+  await expect(stations.filter({ hasText: 'н/д' }), 'после прихода все узлы несут числа').toHaveCount(0)
+  await expect(page.locator('g[data-node="W[0]"] [data-testid="node-grad"]'), 'после прихода ∂L/∂W под весом').toBeVisible()
+  await expect(page.locator('g[data-node="x[0]"] [data-testid="node-grad"]'), 'после прихода ∂L/∂x под входом').toBeVisible()
   await expect(page.getByTestId('update-station'), 'update-узла на графе нет (2.1-01, расширение D-32)').toHaveCount(0)
   await page.getByTestId('btn-next').click()
-  await expect(indicator, 'клик 8 — граница сэмпла бесшовна: пример 2, шаг 1').toHaveText('Эпоха 1 · пример 2 · шаг 1')
+  await expect(indicator, 'клик 9 — граница сэмпла бесшовна: пример 2, шаг 1').toHaveText('Эпоха 1 · пример 2 · шаг 1')
 })
 
 test('13) граф: значения НАД узлами, однохопные рёбра backward-шагов, автоскролл к якорю, тултипов нет, sgd без рёбер', async ({
@@ -637,7 +668,7 @@ test('13) граф: значения НАД узлами, однохопные �
 
   // клик №4 = «∂»: якорь «∂» (col 7 × zoom 1.5) вне вьюпорта —
   // автоскролл к центру (D-64 п.12: цель = геометрия инвентаря × zoom)
-  await step(page, L1_BACKWARD_CLICK)
+  await step(page, L1_GRAD_CLICK)
   const expectedLeft = await page
     .locator('.graph-scroll')
     .evaluate(
@@ -653,8 +684,15 @@ test('13) граф: значения НАД узлами, однохопные �
     .poll(() => page.locator('.graph-scroll').evaluate((el) => el.scrollLeft), 'автоскролл к якорю шага (мгновенно под reduce)')
     .toBeCloseTo(expectedLeft, 0)
 
-  // backward mse-grad: data-flow корня; активные рёбра = входы станции «∂»
-  await expect(page.getByTestId('architecture-diagram')).toHaveAttribute('data-flow', 'backward')
+  // backward mse-grad: «∂» — последний forward-шаг (канон 2026-12-18) —
+  // data-flow корня forward; активные рёбра = входы станции «∂»
+  await expect(page.getByTestId('architecture-diagram')).toHaveAttribute('data-flow', 'forward')
+  await expect(page.getByTestId('phase-badge'), 'бейдж фазы на «∂» — forward (канон 2026-12-18)').toHaveText('forward')
+  // нарратив «∂» — без «тихо»: ∂ŷ назван явно, запись L в график «Лосс»
+  const dagradPanel = await page.getByTestId('step-panel').textContent()
+  expect(dagradPanel, 'нарратив «∂» называет ∂ŷ').toContain('∂ŷ')
+  expect(dagradPanel, 'нарратив «∂» называет запись лосса в график «Лосс»').toContain('«Лосс»')
+  expect(dagradPanel, 'формулировка «исполняется тихо» удалена (замечание владельца 2026-12-18)').not.toContain('тихо')
   const gradEdges = await page.locator('.diag-edge-g.active').evaluateAll((els) => els.map((el) => el.getAttribute('data-edge')))
   expect([...gradEdges].sort(), 'mse-grad: рёбра ŷ→∂ и y→∂').toEqual(['y->op:mse-grad', 'ŷ->op:mse-grad'].sort())
 
@@ -664,9 +702,10 @@ test('13) граф: значения НАД узлами, однохопные �
   )
 
   // клик №5 — hop прихода ∂ŷ: активное ребро — соединение ŷ→∂ (волна идёт
-  // назад по графу, значение появляется под ŷ)
+  // назад по графу, значение появляется под ŷ); бейдж фазы — backward
   await page.getByTestId('btn-next').click()
   await expect(page.getByTestId('architecture-diagram'), 'hop прихода — backward-поток').toHaveAttribute('data-flow', 'backward')
+  await expect(page.getByTestId('phase-badge'), 'бейдж фазы с прихода ∂ŷ — backward').toHaveText('backward')
   const hopEdges = await page.locator('.diag-edge-g.active').evaluateAll((els) => els.map((el) => el.getAttribute('data-edge')))
   expect([...hopEdges], 'hop прихода: одно соединение ŷ→∂').toEqual(['ŷ->op:mse-grad'])
 
@@ -689,6 +728,19 @@ test('13) граф: значения НАД узлами, однохопные �
   expect([...fanEdges].sort(), 'веер: соединения «·»—«+» и b—«+»').toEqual(
     ['op:matvec->op:add', 'b[0]->op:add'].sort(),
   )
+  // веер горит «·»+b₁ БЕЗ значений W/x (канон 2026-12-18): ∂b₁ под b₁ есть,
+  // ∂w₁,₁/∂x появятся только на приходе — «значения не обгоняют волну»
+  await expect(page.locator('g[data-node="b[0]"] [data-testid="node-grad"]'), 'веер: ∂L/∂b под b₁').toBeVisible()
+  await expect(page.locator('g[data-node="W[0]"] [data-testid="node-grad"]'), 'веер: ∂w₁,₁ не на веере').toHaveCount(0)
+  await expect(page.locator('g[data-node="x[0]"] [data-testid="node-grad"]'), 'веер: ∂x не на веере').toHaveCount(0)
+
+  // клик №8 — приход ∂w₁,₁/∂x: активные рёбра — В «·» (реверс при backward)
+  await page.getByTestId('btn-next').click()
+  await expect(page.getByTestId('architecture-diagram'), 'приход — backward-поток').toHaveAttribute('data-flow', 'backward')
+  const arrivalEdges = await page.locator('.diag-edge-g.active').evaluateAll((els) => els.map((el) => el.getAttribute('data-edge')))
+  expect([...arrivalEdges].sort(), 'приход: рёбра x→«·» и W→«·»').toEqual(
+    ['x[0]->op:matvec', 'W[0]->op:matvec'].sort(),
+  )
 
   // значения НАД узлами (п.2): bbox текста значения выше bbox узла —
   // оп-круг и квадрат, детерминированно по data-node-группам
@@ -705,7 +757,7 @@ test('13) граф: значения НАД узлами, однохопные �
   expect(await aboveBox('W[0]', '.g-node-box'), 'значение над квадратом').toBeLessThan(0)
   expect(await aboveBox('b[0]', '.g-node-box'), 'значение над квадратом биаса').toBeLessThan(0)
 
-  // 7 кликов = вся backward-цепочка (до веера): под узлами появляются
+  // 8 кликов = вся backward-цепочка (до прихода): под узлами появляются
   // градиенты ∂L/∂· (параметры, промежуточные значения)
   const grads = page.getByTestId('node-grad')
   await expect(grads, 'градиенты под узлами после backward (все узлы графа урока 1)').toHaveCount(L1_GRAD_NODES)
@@ -722,7 +774,7 @@ test('13) граф: значения НАД узлами, однохопные �
   await expect(page.getByTestId('number-hint'), 'hover ребра ничего не открывает').toHaveCount(0)
   expect(tooltipErrors(), 'снятие тултипов не роняет страницу').toEqual([])
 
-  // 8-й клик — sgd: update-узла на графе нет (2.1-01), параметры подсвечены
+  // 9-й клик — sgd: update-узла на графе нет (2.1-01), параметры подсвечены
   // и обновились живым прогоном (W[0]); рёбер потока нет — update
   // без анимации (D-64 п.3)
   const w0Value = page.locator('g[data-node="W[0]"] [data-testid="station-value"]')
@@ -826,7 +878,7 @@ test('16) рамки спирали: 7 нейронов (рамка «Лосс»
   await page.goto('/lesson-3-spiral')
   const svg = page.getByTestId('architecture-diagram')
   await expect(svg.locator('g[data-frame]'), 'рамок семь — нейроны 1–7 (рамка «Лосс» удалена, ревью 2026-12-15)').toHaveCount(L3_FRAMES)
-  // лента спирали — все 21 шаг цепочки (ревью 2026-12-15; лосс внутри клика «∂»)
+  // лента спирали — все 24 шага цепочки (канон 2026-12-18; лосс внутри клика «∂» — forward)
   await expect(page.getByTestId('step-band').locator('.step-pill'), 'пилюль = шаги цепочки').toHaveCount(L3_CLICKS)
   const frame = svg.locator('g[data-frame="n1"]')
   await expect(frame).not.toHaveAttribute('data-collapsed')
@@ -1007,8 +1059,8 @@ test('19) точки 1/3: travel-гало ленты совпадает с ак�
   const band = page.getByTestId('step-band')
   const halo = band.locator('.step-halo')
   await expect(halo).toBeAttached()
-  // лента — все 8 пилюль цепочки сэмпла (модель-цепочка — ревью 2026-12-15,
-  // план 4.1-13; backward расщеплён — UAT 2026-12-03 №8)
+  // лента — все 9 пилюль цепочки сэмпла (каноническая цепочка владельца
+  // 2026-12-18, план 4.1-19; backward расщеплён — UAT 2026-12-03 №8)
   await expect(band.locator('.step-pill'), 'пилюль = все шаги цепочки (ревью 2026-12-15)').toHaveCount(L1_CLICKS)
   const assertHaloOnActive = async (label: string): Promise<void> => {
     const active = band.locator('.step-pill-active')
@@ -1361,8 +1413,8 @@ test('29) урок 2: учебный момент нулевого входа �
   await page.goto('/lesson-2-plane')
   const zero = L2.samples[1]!
   expect(zero.x, 'второй сэмпл эпохи — нулевой вход').toEqual([0, 0])
-  // сэмпл 1 полностью (8 кликов) + 6 кликов сэмпла 2: исполнен «+»-hop
-  // (6-й клик сэмпла = биас-градиент; лосс молча в клике №4, ревью 2026-12-15);
+  // сэмпл 1 полностью (9 кликов) + 6 кликов сэмпла 2: исполнен «+»-hop
+  // (6-й клик сэмпла = биас-градиент; лосс молча в клике №4, канон 2026-12-18);
   // индикатор — номер следующего шага (7-й = веер)
   await step(page, L2_CLICKS + 6)
   await expect(page.getByTestId('step-indicator')).toHaveText('Эпоха 1 · пример 2 · шаг 7')
@@ -1378,7 +1430,7 @@ test('29) урок 2: учебный момент нулевого входа �
   // клик №7 — веер (matvec-grad): нулевой вход ∂L/∂w₁ = ∂L/∂z · x₁ = ∂L/∂z · 0 —
   // формулы ПОСТРОЧНО (блок 5.2), обе заканчиваются входящим ∂z
   await page.getByTestId('btn-next').click()
-  await expect(page.getByTestId('step-indicator'), 'следующий шаг — sgd (шаг 8)').toHaveText('Эпоха 1 · пример 2 · шаг 8')
+  await expect(page.getByTestId('step-indicator'), 'следующий шаг — приход (шаг 8)').toHaveText('Эпоха 1 · пример 2 · шаг 8')
   await expect(panel, '7-й клик — веер: строка 1 (канон «локальная · входящий»)').toContainText('∂w1,1 = x · ∂z')
   await expect(panel, '7-й клик — веер: строка 2 заканчивается входящим ∂z').toContainText('∂x = W · ∂z')
   const fanLines = panel.locator('[data-testid="step-formula-line"]')
@@ -1550,18 +1602,18 @@ test('35) смена урока меню (WINDOWS #7): урок 1 → урок 3
   await expect(page.locator('h1')).toHaveText(L3.title)
   await expect(trigger, 'фокус после выбора пункта меню — на триггере').toBeFocused()
 
-  // 8 «Шагов» цепочки — весь сэмпл урока 1 (walk 7 оп); следующая операция —
-  // за его пределами. Порядок ассертов: сначала проход с проверкой pageerror —
-  // на протухших таблицах 9-й «Шаг» роняет корень React, и это и есть
-  // доказательство краша
+  // 9 «Шагов» цепочки — за пределами сэмпла урока 1; следующая операция —
+  // дальше по цепочке спирали. Порядок ассертов: сначала проход с проверкой
+  // pageerror — на протухших таблицах «Шаг» роняет корень React, и это и есть
+  // доказательство краха
   await step(page, L1_CLICKS)
-  await expect(band).toHaveAttribute('aria-label', `Лента шагов сэмпла: ${String(L1_CLICKS + 1)} из ${String(L3_OPS)}`)
+  await expect(band).toHaveAttribute('aria-label', `Лента шагов сэмпла: ${String(L1_CLICKS + 1)} из ${String(L3_CLICKS)}`)
   await page.getByTestId('btn-next').click()
   await settleFrames(page)
-  expect(pageErrors(), 'pageerror: 7-й «Шаг» спирали после смены урока меню — таблицы страницы следуют за уроком').toEqual([])
+  expect(pageErrors(), 'pageerror: «Шаг» спирали после смены урока меню — таблицы страницы следуют за уроком').toEqual([])
   await expect(page.getByTestId('step-indicator')).toHaveText(`Эпоха 1 · пример 1 · шаг ${String(L1_CLICKS + 2)}`)
-  await expect(band).toHaveAttribute('aria-label', `Лента шагов сэмпла: ${String(L1_CLICKS + 2)} из ${String(L3_OPS)}`)
-  await expect(page.getByTestId('step-panel'), 'панель операции — объём спирали').toContainText(`шаг ${String(L1_CLICKS + 1)}/${String(L3_OPS)}`)
+  await expect(band).toHaveAttribute('aria-label', `Лента шагов сэмпла: ${String(L1_CLICKS + 2)} из ${String(L3_CLICKS)}`)
+  await expect(page.getByTestId('step-panel'), 'панель операции — объём спирали').toContainText(`шаг ${String(L1_CLICKS + 1)}/${String(L3_CLICKS)}`)
 
   // таблицы спирали: граф (62 узла / 7 рамок), заголовок канонической формы
   await expect(svg.locator('g[data-node]'), 'граф = граф спирали').toHaveCount(L3_NODES)
@@ -1744,7 +1796,7 @@ test('39) интерактивная формула (WINDOWS #6 + п.8; блок
   // клик №4 — mse-grad (лосс-шаг — клик №3, UAT №7): ŷ — вход записи
   // (∂L/∂ŷ) несёт значение ŷ = 1 и градиент ∂L/∂ŷ = −2 (тултип без формулы:
   // ŷ — вход, не выход)
-  await step(page, L1_BACKWARD_CLICK)
+  await step(page, L1_GRAD_CLICK)
   await hoverSymbol('yhat')
   await expect(hint).toContainText(`ŷ = ${formatKey(lesson1Out(1))}`)
   await expect(hint, 'градиент входа — пин эталона (∂L/∂ŷ = −2)').toContainText(
@@ -1800,10 +1852,14 @@ test('39) интерактивная формула (WINDOWS #6 + п.8; блок
   await page.keyboard.press('Escape')
   await expect(hint).toBeHidden()
 
-  // клик №8 — sgd: символ W — число ПОСЛЕ update (номер шага ленты) — пин
-  // эталона (пара «до → после» 1 → 0.84); изменившийся символ формулы несёт
-  // .value-changed (акцент перенесён с строк параметров на формулу, п.8);
-  // строка подстановки sgd — та же пара «до → после» (блок 5.1)
+  // клик №8 — приход ∂w₁,₁/∂x (hop — формула шага-источника та же,
+  // подстановка — из записи опы-источника); клик №9 — sgd: символ W — число
+  // ПОСЛЕ update (номер шага ленты) — пин эталона (пара «до → после» 1 → 0.84);
+  // изменившийся символ формулы несёт .value-changed (акцент перенесён с строк
+  // параметров на формулу, п.8); строка подстановки sgd — та же пара
+  // «до → после» (блок 5.1)
+  await page.getByTestId('btn-next').click()
+  await expect(panel, '8-й клик — приход: формулы веера повторены шагом-источником').toContainText('∂w1,1 = x · ∂z')
   await page.getByTestId('btn-next').click()
   await hoverSymbol('W')
   await expect(hint, 'результат sgd — значение после update (пин эталона[6])').toContainText(formatKey(lesson1SgdAfter()))
@@ -1836,7 +1892,7 @@ test('40) разделяющая плоскость (4.1-06, п.11): линия 
   for (const [i, v] of beforeEnds.entries()) {
     expect(Number.isFinite(v), `конец ${String(i)} линии — конечное число с первого кадра`).toBe(true)
   }
-  // сэмпл 1 (8 кликов цепочки = walk 7 оп): sgd сдвинул веса — линия перерисована
+  // сэмпл 1 (9 кликов цепочки = walk 7 оп): sgd сдвинул веса — линия перерисована
   await step(page, L1_CLICKS)
   await expect(scatter, 'version растёт с шагами').toHaveAttribute('data-boundary-version', String(L1_CLICKS))
   const afterSteps = await lineEnds()
@@ -2045,8 +2101,10 @@ test('41) сводный гейт каркаса и селекторной ги�
     'сдвиг граф-карточки — ровно дельта высоты ленты (значения на графе ничего не двигают, п.9)',
   ).toBeCloseTo(bandAfter - bandBefore, 3)
 
-  // клики 2–7 = add + hop + «∂» (лосс молча) + приход + «+»-hop + веер:
-  // градиенты под узлами (п.2) — bbox «∂L/∂·» ниже bbox квадрата параметра
+  // клики 2–8 = add + hop + «∂» (лосс молча) + приход + «+»-hop + веер +
+  // приход W/x: градиенты под узлами (п.2) — bbox «∂L/∂·» ниже bbox квадрата
+  // параметра
+  await page.getByTestId('btn-next').click()
   await page.getByTestId('btn-next').click()
   await page.getByTestId('btn-next').click()
   await page.getByTestId('btn-next').click()
@@ -2064,7 +2122,7 @@ test('41) сводный гейт каркаса и селекторной ги�
   expect(gradOffset, 'градиент ∂L/∂W отрисован под квадратом веса').not.toBeNull()
   expect(gradOffset!, 'зазор «узел → ∂ под ним» неотрицателен (п.2)').toBeGreaterThanOrEqual(0)
 
-  // клик 8 = sgd: нотация η (п.6) — формула шага несёт η, «LR» нет во всём DOM
+  // клик 9 = sgd: нотация η (п.6) — формула шага несёт η, «LR» нет во всём DOM
   await page.getByTestId('btn-next').click()
   await expect(page.getByTestId('step-panel'), 'sgd-формула несёт η').toContainText('η')
   const body = await page.locator('body').textContent()
