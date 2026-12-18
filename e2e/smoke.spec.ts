@@ -1,4 +1,4 @@
-import { expect, test, type Frame, type Page } from 'playwright/test'
+import { expect, test, type Frame, type Locator, type Page } from 'playwright/test'
 import { mkdirSync, rmSync } from 'node:fs'
 import { formatKey } from '../src/format'
 import { PAD_X, PITCH_X } from '../src/ui/graph/geometry'
@@ -187,6 +187,15 @@ import { LESSON1_SCENARIO, LESSON2_SCENARIO, LESSON_CATALOG, SPIRAL_SCENARIO, ty
  *     + формула update-шага (операнды «н/д» до update, «до → после» после);
  *     строки «Число не найдено…» и «точное значение» в основной ветке drill
  *     нет (абсенс-пины).
+ * (44) таблица «Примеров» — колонный грид (план 4.1-22; блок 8.2 ревью
+ *     владельца 2026-12-18): th/td первой строки одной ширины ±0.5px
+ *     (урок 2 — 4 колонки, урок 1 — 3, спираль — 4); ширины стабильны
+ *     при появлении ŷ — до/после прохода сэмпла идентичны ±0px (fixed
+ *     layout — функция структуры); 1024px — 4 колонки спирали видны без
+ *     горскролла (scrollWidth ≤ clientWidth), узкое окно (320px) —
+ *     горскролл есть (требование 4); hover ячейки — kit-тултип полного
+ *     числа через NumberHint (политика владельца п.4: один вариант сделать
+ *     одну вещь), нативного title на ячейках нет (absence).
  *
  * Скриншот-self-check (baseline 14): перед записью директория очищается
  * rmSync-блоком; op-кадры сэмпла 1 урока 1 (9 кадров = шаги цепочки — op-шаги
@@ -2386,4 +2395,93 @@ test('43) drill-ownership (план 4.1-20; блок 2.2 ревью 2026-12-18 +
   await expect(page.getByTestId('drill-exact'), 'drill-exact в основной ветке нет (терминальная ∂L/∂x — вне гейта)').toHaveCount(0)
 
   expect(pageErrors(), 'drill-сценарии — без pageerror').toEqual([])
+})
+
+test('44) таблица «Примеров» — колонный грид (план 4.1-22; блок 8.2 ревью 2026-12-18): колонки равны ±0.5px, ширины стабильны при появлении ŷ (±0px), 1024px — 4 колонки без горскролла, узкое окно — горскролл есть; hover ячейки — kit-тултип полного числа, нативного title нет (политика владельца п.4)', async ({
+  page,
+}) => {
+  /** Ширины rect всех элементов локатора — один замер (прецедент 4.1-08/16). */
+  const widthsOf = (locator: Locator): Promise<number[]> =>
+    locator.evaluateAll((els) => els.map((el) => el.getBoundingClientRect().width))
+  /** Равенство ширин с допуском rect-гейта (±0.5px). */
+  const expectEqualWidths = (widths: number[], label: string): void => {
+    expect(Math.max(...widths) - Math.min(...widths), label).toBeLessThanOrEqual(0.5)
+  }
+
+  // (а) РАВЕНСТВО КОЛОНОК (требование 1): th и td первой строки одной
+  // ширины ±0.5px — fixed layout делит поровну без влияния содержимого
+  await page.goto('/lesson-2-plane')
+  const panel = page.getByTestId('samples-panel')
+  await expect(panel).toBeVisible()
+  // ожидаемый ŷ первого сэмпла — из данных спека (паттерн теста 28): ŷ = −3
+  const first = L2.samples[0]!
+  const w1 = L2.startWeights.w1 as number[][]
+  const yhat0 = first.x.reduce((acc, xi, i) => acc + w1[0]![i]! * xi, L2.startWeights.b1[0] as number)
+
+  const th = panel.locator('thead th')
+  await expect(th, 'урок 2: 4 колонки (x₁|x₂|z|ŷ)').toHaveCount(4)
+  expectEqualWidths(await widthsOf(th), 'требование 1: th одной ширины ±0.5px (fixed-grid)')
+  expectEqualWidths(await widthsOf(panel.locator('[data-index="0"] td')), 'требование 1: td первой строки одной ширины ±0.5px')
+
+  // (б) СТАБИЛЬНОСТЬ LAYOUT (требование 6, «колонка ŷ не дышит»): ширины ДО
+  // первого ŷ и ПОСЛЕ прохода сэмпла (появился rec.yhat) идентичны ±0px —
+  // детерминированная функция структуры; замер в одном тесте до/после кликов
+  const beforeTh = await widthsOf(th)
+  const beforeTd = await widthsOf(panel.locator('[data-index="0"] td'))
+  const pageErrors = trackPageErrors(page)
+  await step(page, L2_CLICKS)
+  await settleFrames(page)
+  await expect(
+    panel.locator('[data-index="0"] td').last(),
+    'ŷ первого примера появился (rec.yhat записан на границе сэмпла)',
+  ).toContainText(formatKey(yhat0))
+  expect(pageErrors(), 'проход сэмпла — без pageerror').toEqual([])
+  expect(await widthsOf(th), 'требование 6: ширины th после ŷ — те же ±0px (не «дышат»)').toEqual(beforeTh)
+  expect(await widthsOf(panel.locator('[data-index="0"] td')), 'требование 6: ширины td после ŷ — те же ±0px').toEqual(beforeTd)
+
+  // (д) HOVER ЯЧЕЙКИ — ПОЛНОЕ ЧИСЛО ЧЕРЕЗ KIT TOOLTIP (требование 2, hover,
+  // политика владельца п.4: kit Tooltip — единственный вариант, NumberHint):
+  // x/y — значения сэмпла из спека, ŷ — по записи (rec.yhat)
+  const hint = page.getByTestId('number-hint')
+  await panel.locator('[data-index="0"] td').nth(0).hover()
+  await expect(hint, 'тултип x₁ — полное число из спека').toHaveText(`x1 = ${formatKey(first.x[0]!)}`)
+  await page.keyboard.press('Escape')
+  await expect(hint).toBeHidden()
+  await panel.locator('[data-index="0"] td').nth(2).hover()
+  await expect(hint, 'тултип цели z — полное число из спека').toHaveText(`z = ${formatKey(first.y)}`)
+  await page.keyboard.press('Escape')
+  await expect(hint).toBeHidden()
+  await panel.locator('[data-index="0"] td').last().hover()
+  await expect(hint, 'тултип ŷ — число движка (rec.yhat)').toHaveText(`ŷ = ${formatKey(yhat0)}`)
+  await page.keyboard.press('Escape')
+  await expect(hint).toBeHidden()
+
+  // absence (политика п.4): нативного title на ячейках/шапке нет
+  await expect(panel.locator('td[title], th[title]'), 'нативного title нет (kit Tooltip — единственный hover)').toHaveCount(0)
+
+  // (а) равенство при другом числе колонок: урок 1 — 3 (x|y|ŷ)
+  await page.goto('/lesson-1-line')
+  const th1 = page.getByTestId('samples-panel').locator('thead th')
+  await expect(th1, 'урок 1: 3 колонки').toHaveCount(3)
+  expectEqualWidths(await widthsOf(th1), 'требование 1: th урока 1 (3 колонки) одной ширины ±0.5px')
+
+  // (в)/(г) ПЕРЕПОЛНЕНИЕ — спираль (4 колонки): при 1024px таблица видна
+  // целиком без горскролла (требование 5), в узком окне — горскролл есть
+  // (требование 4); settleFrames после каждой смены вьюпорта
+  await page.goto('/lesson-3-spiral')
+  const spiralTh = page.getByTestId('samples-panel').locator('thead th')
+  await expect(spiralTh, 'спираль: 4 колонки (x₁|x₂|y|ŷ)').toHaveCount(4)
+  expectEqualWidths(await widthsOf(spiralTh), 'требование 1: th спирали (4 колонки) одной ширины ±0.5px')
+  const wrap = page.getByTestId('samples-panel').locator('.samples-table-wrap')
+  await page.setViewportSize({ width: 1024, height: 800 })
+  await settleFrames(page)
+  const fit = await wrap.evaluate((el) => ({ scroll: el.scrollWidth, client: el.clientWidth }))
+  expect(fit.scroll, 'требование 5 (1024px): таблица не шире контейнера — горскролла нет').toBeLessThanOrEqual(fit.client)
+  const wrapRight = await wrap.evaluate((el) => el.getBoundingClientRect().right)
+  const rights = await spiralTh.evaluateAll((els) => els.map((el) => el.getBoundingClientRect().right))
+  expect(Math.max(...rights), 'требование 5 (1024px): все 4 колонки видны целиком').toBeLessThanOrEqual(wrapRight + 0.5)
+  await page.setViewportSize({ width: 320, height: 800 })
+  await settleFrames(page)
+  const overflow = await wrap.evaluate((el) => ({ scroll: el.scrollWidth, client: el.clientWidth }))
+  expect(overflow.scroll, 'требование 4 (узкое окно): min-width колонок не влезает — горскролл есть').toBeGreaterThan(overflow.client)
 })
