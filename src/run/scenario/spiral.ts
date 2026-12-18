@@ -289,8 +289,10 @@ const BASE_ROWS = [0, 4, 8] as const
  * пришла волна»; цепочка 33 — приход ∂z на вертикаль отдельным шагом, НЕ
  * на веере): ŷ 16 (приход), σ 17 (sigmoid-grad), z3 18 (приход ∂z3),
  * «+»3 19 (∂z3 на станции, add3-grad), веер L3 («·»3/b3) 20, приход L3
- * (a2/tanh2/W3) 21, z2 23 (приход ∂z2), «+»2 24 (add2-grad), веер L2
- * («·»2/b2) 25, приход L2 (a1/tanh1/W2) 26, z1 28 (приход ∂z1), «+»1 29
+ * (a2/W3) 21, tanh2 22 (СВОЙ tanh-grad шаг — план 4.1-28: на приходе веера
+ * станция чистая, горит и считает только на своём шаге), z2 23 (приход
+ * ∂z2), «+»2 24 (add2-grad), веер L2 («·»2/b2) 25, приход L2 (a1/W2) 26,
+ * tanh1 27 (свой tanh-grad шаг — план 4.1-28), z1 28 (приход ∂z1), «+»1 29
  * (add1-grad), веер L1 («·»1/b1) 30, приход L1 (x/W1) 31; значение станции
  * «∂» — 15. Value-биндинги вертикалей — шаг ПРИХОДА forward (число z1,1
  * появляется на s3, а не молча на шаге «+» — суперседит появление на опе
@@ -368,7 +370,10 @@ const SPIRAL_NODES: readonly RenderNode[] = [
       col: 5,
       row: base,
       value: ten('h', 0, j, 3),
-      grad: ten('h', 0, j, 26),
+      // grad-гейт — СВОЙ tanh-grad шаг (s28 = 0-based 27; канон владельца
+      // 2026-12-18: станция горит и считает только на своём шаге — на приходе
+      // веера L2 (s27) станция чистая, ∂a1 виден под a1-вертикалью)
+      grad: ten('h', 0, j, 27),
       gradLabel: `∂a1,${String(j + 1)}`,
       click: { drill: `a1[${String(j)}]` },
     },
@@ -431,7 +436,10 @@ const SPIRAL_NODES: readonly RenderNode[] = [
       col: 11,
       row: base + 1,
       value: ten('h', 1, j, 8),
-      grad: ten('h', 1, j, 21),
+      // grad-гейт — СВОЙ tanh-grad шаг (s23 = 0-based 22; канон владельца
+      // 2026-12-18: станция горит и считает только на своём шаге — на приходе
+      // веера L3 (s22) станция чистая, ∂a2 виден под a2-вертикалью)
+      grad: ten('h', 1, j, 22),
       gradLabel: `∂a2,${String(j + 1)}`,
       click: { drill: `a2[${String(j)}]` },
     },
@@ -514,25 +522,35 @@ const SPIRAL_EDGES: readonly RenderEdge[] = [
  * update (s33). Приход вертикали = ОДИН шаг: все элементы вертикали в nodes
  * разом (уточнение владельца «по вертикали загораются сразу все значения»);
  * приход-шаги — hop-ы БЕЗ вызова движка (sum(ops) = walk.length = 21).
- * Рёбра шага выводятся из топологии по фазе (forward — входящие станции,
- * backward — касающиеся; hop/arrival/update — явные рёбра В узлы вертикали
- * по образцу edgesInto), гейты биндингов — презентационные индексы (приходы
- * forward 3/5/8/10/13/15, backward 19/24/29; числа вертикалей — на шаге
- * прихода, на клик позже шага операции — канон).
+ * Рёбра: forward выводится из топологии (edgesInto — входящие станции,
+ * анимация до lit-станции), backward — ЯВНЫЕ рёбра у КАЖДОГО шага (канон
+ * детерминированности владельца 2026-12-18 — re-приёмка cycle 4 блок 1,
+ * план 4.1-28: «анимация идёт до выделенного элемента… нужна
+ * детерминированность везде» — ребро(а) шага соединяют lit-узел(ы) с
+ * источником волны (группа предыдущего шага), реверс-анимация
+ * (data-flow=backward) заканчивается НА lit, ни один сегмент не лежит «за»
+ * выделенным; derive-правило edgesTouching (рёбра в обе стороны) удалено);
+ * гейты биндингов — презентационные индексы (приходы forward 3/5/8/10/13/15,
+ * backward 19/24/29; приходы вееров 22/27/32 — ТОЛЬКО value-узлы, станции
+ * tanh чистые; станции горят/считают только на СВОЁМ шаге — tanh-grad
+ * 23/28; числа вертикалей — на шаге прихода, на клик позже шага операции —
+ * канон).
  */
 type StepDef = {
   readonly ops: readonly number[]
   readonly phase: StepPhase
   readonly nodes: readonly string[]
-  /** Явные рёбра (hop/update); нет — вывод по фазе из SPIRAL_EDGES. */
+  /**
+   * Явные рёбра шага. Forward-шаги без поля выводятся из топологии
+   * (edgesInto(nodes)); КАЖДЫЙ backward-шаг поле ОБЯЗАН нести (план 4.1-28:
+   * рёбра «до выделенного элемента» — derive по backward-фазе удалён).
+   */
   readonly edges?: readonly RenderEdge[]
   /** Оп-источник формулы/нарратива (hop: bce-grad); нет — последняя опа. */
   readonly sourceOp?: number
 }
 
 const edgesInto = (ids: readonly string[]): RenderEdge[] => SPIRAL_EDGES.filter((e) => ids.includes(e.to))
-const edgesTouching = (ids: readonly string[]): RenderEdge[] =>
-  SPIRAL_EDGES.filter((e) => ids.includes(e.to) || ids.includes(e.from))
 
 const SPIRAL_STEP_TABLE: readonly StepDef[] = [
   { ops: [0], phase: 'forward', nodes: ['op:matvec1[0]', 'op:matvec1[1]', 'op:matvec1[2]'] },
@@ -559,41 +577,111 @@ const SPIRAL_STEP_TABLE: readonly StepDef[] = [
   // «∂» — ПОСЛЕДНИЙ FORWARD-шаг (канон владельца 2026-12-18): лосс молча в
   // клике; backward начинается с прихода ∂ŷ на ŷ (следующий шаг)
   { ops: [9, 10], phase: 'forward', nodes: ['op:bce-grad'] },
+  // ---- backward (план 4.1-28 — канон детерминированности владельца
+  // 2026-12-18): КАЖДЫЙ шаг несёт ЯВНЫЕ рёбра «до выделенного элемента» —
+  // ребро(а) соединяют lit-узел(ы) с источником волны (группа предыдущего
+  // шага), реверс-анимация заканчивается НА lit, ничего «за» ним
   { ops: [], phase: 'backward', nodes: ['ŷ'], edges: [flow('ŷ', 'op:bce-grad')], sourceOp: 10 },
-  { ops: [11], phase: 'backward', nodes: ['op:sigmoid'] },
-  // приход ∂z3,1 на z3 (после sigmoid-grad, ДО add3-grad — значение не обгоняет волну)
-  { ops: [], phase: 'backward', nodes: ['z3'], edges: edgesInto(['z3']), sourceOp: 11 },
-  { ops: [12], phase: 'backward', nodes: ['op:add3'] },
-  { ops: [13], phase: 'backward', nodes: ['op:matvec3'] },
-  // arrival L3: ∂W3 под весами, ∂a2 под активациями/tanh-станциями (волна
-  // пришла в слой — значения отдельным шагом, как ∂w₁,₁/∂x урока 1)
+  // σ-grad: волна от ŷ к lit σ (ребро σ→ŷ, реверс — до σ)
+  { ops: [11], phase: 'backward', nodes: ['op:sigmoid'], edges: [flow('op:sigmoid', 'ŷ')] },
+  // приход ∂z3,1 на z3 (после sigmoid-grad, ДО add3-grad — значение не обгоняет
+  // волну); ребро z3→σ: реверс идёт от σ до lit z3, «за» z3 не продолжается
+  { ops: [], phase: 'backward', nodes: ['z3'], edges: [flow('z3', 'op:sigmoid')], sourceOp: 11 },
+  // «+»3-grad: волна от z3 (b3 не lit — его сторона не анимируется)
+  { ops: [12], phase: 'backward', nodes: ['op:add3'], edges: [flow('op:add3', 'z3')] },
+  // веер L3: волна от «+»3
+  { ops: [13], phase: 'backward', nodes: ['op:matvec3'], edges: [flow('op:matvec3', 'op:add3')] },
+  // arrival L3: ∂W3 под весами, ∂a2 под активациями (волна пришла в слой —
+  // значения отдельным шагом, как ∂w₁,₁/∂x урока 1). ТОЛЬКО value-узлы:
+  // станции tanh2 не горят и не посчитаны на приходе (их шаг — s23; вердикт
+  // владельца 2026-12-18). Веерные рёбра W3/a2→«·»3 анимируются реверсом —
+  // конец на W3/a2
   {
     ops: [],
     phase: 'backward',
-    nodes: [...W3_IDS, 'a2[0]', 'a2[1]', 'a2[2]', 'op:tanh2[0]', 'op:tanh2[1]', 'op:tanh2[2]'],
+    nodes: [...W3_IDS, 'a2[0]', 'a2[1]', 'a2[2]'],
     edges: edgesInto(['op:matvec3']),
     sourceOp: 13,
   },
-  { ops: [14], phase: 'backward', nodes: ['op:tanh2[0]', 'op:tanh2[1]', 'op:tanh2[2]'] },
-  // приход ∂z2 на z2-вертикаль (после tanh2-grad, ДО add2-grad)
-  { ops: [], phase: 'backward', nodes: ['z2[0]', 'z2[1]', 'z2[2]'], edges: edgesInto(['z2[0]', 'z2[1]', 'z2[2]']), sourceOp: 14 },
-  { ops: [15], phase: 'backward', nodes: ['op:add2[0]', 'op:add2[1]', 'op:add2[2]'] },
-  { ops: [16], phase: 'backward', nodes: ['op:matvec2[0]', 'op:matvec2[1]', 'op:matvec2[2]'] },
-  // arrival L2: ∂W2 под весами, ∂a1 под активациями/tanh-станциями
+  // tanh2-grad: станции горят и считают — рёбра tanh2→a2 (реверс до lit tanh2)
+  {
+    ops: [14],
+    phase: 'backward',
+    nodes: ['op:tanh2[0]', 'op:tanh2[1]', 'op:tanh2[2]'],
+    edges: [flow('op:tanh2[0]', 'a2[0]'), flow('op:tanh2[1]', 'a2[1]'), flow('op:tanh2[2]', 'a2[2]')],
+  },
+  // приход ∂z2 на z2-вертикаль (после tanh2-grad, ДО add2-grad); рёбра
+  // z2→tanh2 — реверс от станции до lit z2
   {
     ops: [],
     phase: 'backward',
-    nodes: [...W2_IDS, 'a1[0]', 'a1[1]', 'a1[2]', 'op:tanh1[0]', 'op:tanh1[1]', 'op:tanh1[2]'],
+    nodes: ['z2[0]', 'z2[1]', 'z2[2]'],
+    edges: [flow('z2[0]', 'op:tanh2[0]'), flow('z2[1]', 'op:tanh2[1]'), flow('z2[2]', 'op:tanh2[2]')],
+    sourceOp: 14,
+  },
+  // «+»2-grad: волна от z2
+  {
+    ops: [15],
+    phase: 'backward',
+    nodes: ['op:add2[0]', 'op:add2[1]', 'op:add2[2]'],
+    edges: [flow('op:add2[0]', 'z2[0]'), flow('op:add2[1]', 'z2[1]'), flow('op:add2[2]', 'z2[2]')],
+  },
+  // веер L2: волна от «+»2
+  {
+    ops: [16],
+    phase: 'backward',
+    nodes: ['op:matvec2[0]', 'op:matvec2[1]', 'op:matvec2[2]'],
+    edges: [
+      flow('op:matvec2[0]', 'op:add2[0]'),
+      flow('op:matvec2[1]', 'op:add2[1]'),
+      flow('op:matvec2[2]', 'op:add2[2]'),
+    ],
+  },
+  // arrival L2: ∂W2 под весами, ∂a1 под активациями — только value-узлы
+  // (tanh1 — свой шаг s28); веерные рёбра W2/a1→«·»2
+  {
+    ops: [],
+    phase: 'backward',
+    nodes: [...W2_IDS, 'a1[0]', 'a1[1]', 'a1[2]'],
     edges: edgesInto(['op:matvec2[0]', 'op:matvec2[1]', 'op:matvec2[2]']),
     sourceOp: 16,
   },
-  { ops: [17], phase: 'backward', nodes: ['op:tanh1[0]', 'op:tanh1[1]', 'op:tanh1[2]'] },
-  // приход ∂z1 на z1-вертикаль (после tanh1-grad, ДО add1-grad)
-  { ops: [], phase: 'backward', nodes: ['z1[0]', 'z1[1]', 'z1[2]'], edges: edgesInto(['z1[0]', 'z1[1]', 'z1[2]']), sourceOp: 17 },
-  { ops: [18], phase: 'backward', nodes: ['op:add1[0]', 'op:add1[1]', 'op:add1[2]'] },
-  { ops: [19], phase: 'backward', nodes: ['op:matvec1[0]', 'op:matvec1[1]', 'op:matvec1[2]'] },
+  // tanh1-grad: станции горят и считают — рёбра tanh1→a1
+  {
+    ops: [17],
+    phase: 'backward',
+    nodes: ['op:tanh1[0]', 'op:tanh1[1]', 'op:tanh1[2]'],
+    edges: [flow('op:tanh1[0]', 'a1[0]'), flow('op:tanh1[1]', 'a1[1]'), flow('op:tanh1[2]', 'a1[2]')],
+  },
+  // приход ∂z1 на z1-вертикаль (после tanh1-grad, ДО add1-grad); рёбра z1→tanh1
+  {
+    ops: [],
+    phase: 'backward',
+    nodes: ['z1[0]', 'z1[1]', 'z1[2]'],
+    edges: [flow('z1[0]', 'op:tanh1[0]'), flow('z1[1]', 'op:tanh1[1]'), flow('z1[2]', 'op:tanh1[2]')],
+    sourceOp: 17,
+  },
+  // «+»1-grad: волна от z1
+  {
+    ops: [18],
+    phase: 'backward',
+    nodes: ['op:add1[0]', 'op:add1[1]', 'op:add1[2]'],
+    edges: [flow('op:add1[0]', 'z1[0]'), flow('op:add1[1]', 'z1[1]'), flow('op:add1[2]', 'z1[2]')],
+  },
+  // веер L1: волна от «+»1
+  {
+    ops: [19],
+    phase: 'backward',
+    nodes: ['op:matvec1[0]', 'op:matvec1[1]', 'op:matvec1[2]'],
+    edges: [
+      flow('op:matvec1[0]', 'op:add1[0]'),
+      flow('op:matvec1[1]', 'op:add1[1]'),
+      flow('op:matvec1[2]', 'op:add1[2]'),
+    ],
+  },
   // arrival L1: ∂W1 под весами, ∂x под входами (у входов tanh-аналога нет —
-  // входы = листья, как x урока 1; дальше волна не идёт)
+  // входы = листья, как x урока 1; дальше волна не идёт); веерные рёбра
+  // W1/x→«·»1
   {
     ops: [],
     phase: 'backward',
@@ -606,9 +694,9 @@ const SPIRAL_STEP_TABLE: readonly StepDef[] = [
 
 const SPIRAL_STEPS: readonly ScenarioStepMeta[] = SPIRAL_STEP_TABLE.map((d, i): ScenarioStepMeta => {
   const source = d.sourceOp ?? d.ops[d.ops.length - 1]!
-  const derived =
-    d.edges ??
-    (d.phase === 'forward' ? edgesInto(d.nodes) : d.phase === 'backward' ? edgesTouching(d.nodes) : [])
+  // derive только для forward (входящие станции — анимация до lit); backward
+  // без явных рёбер — гейт класса ошибки (план 4.1-28), пусто = баг таблицы
+  const derived = d.edges ?? (d.phase === 'forward' ? edgesInto(d.nodes) : [])
   return {
     id: `s${String(i + 1)}`,
     ops: d.ops,
