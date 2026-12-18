@@ -4,11 +4,11 @@ milestone: v1.3
 current_phase: "04.1"
 current_phase_name: Правки UX walkthrough (INSERTED 2026-11-25, D-64)
 status: executing
-stopped_at: Executing gap-cycle 3 — plans 19-23 approved by owner 2026-12-18; wave 19 dispatching
-last_updated: "2026-12-18T07:10:00.000Z"
+stopped_at: Completed 4.1-19-SUMMARY.md (gap-cycle 3, wave 19/23); next — plan 4.1-20 (drill)
+last_updated: "2026-12-18T08:21:22.000Z"
 last_activity: 2026-12-18
-last_activity_desc: gap-планы 19–23 сформированы, поправлены по ответам владельца, утверждены — исполнение запущено
-state_head: 053961f663887d0d0abea35b3bcb13c3e44a0865
+last_activity_desc: 4.1-19 исполнен — каноническая цепочка 9/9/24 (loss-grad = forward, backward с прихода ∂ŷ, веер без значений, arrival-шаги)
+state_head: b3dbb33ad2b3c1339764c2eda768fc1a60783fca
 progress:
   total_phases: 8
   completed_phases: 7
@@ -28,9 +28,9 @@ See: .planning/PROJECT.md (updated 2026-11-25)
 ## Current Position
 
 Phase: 04.1 (Правки UX walkthrough (INSERTED 2026-11-25, D-64)) — EXECUTING gap-cycle 3 (plans 19–23, owner-approved)
-Plan: 19 of 23 — dispatching
-Status: Executing (gap-цикл №3)
-Last activity: 2026-12-18 — планы 19–23 утверждены владельцем, старт волны 19
+Plan: 19 of 23 — complete
+Status: Executing (gap-цикл №3, волна 20 следующая)
+Last activity: 2026-12-18 — 4.1-19 executed (цепочка 9/9/24: «∂» = forward, backward с прихода ∂ŷ, веер «·»+b₁, arrival, update)
 
 Progress: [████████▊-] 94% (7/8 фаз + 4.1 plans 18/18)
 
@@ -274,6 +274,10 @@ Recent decisions affecting current work:
 - [Phase 04.1]: [4.1-18] Docs-sync цикла (D-66 в DECISIONS.md): DOCS-01 ревизован под фактическую длину цепочки (M = длине spec.render.steps — 8 линейных/21 спираль; «7 у линейных» переформулированы), UI-SPEC §по факту планов 14–17, DESIGN §4/§9a, глоссарий PROJECT (модель-цепочка/hop-шаг/∂-цель/подстановка), модульные README; freeze — .oxlintrc.json/package.json/pnpm-lock.yaml/structure.test.ts diff 0
 - [Phase 04.1 → исполнение gap-цикла завершено, 2026-12-18]: планы 14–18 исполнены за 5 волн (14 мин/28/13/11/17, 10+ коммитов, отклонения — только Rules 1–3, Rule 4 ни разу); финальные гейты — 347 юнитов / lint 0 ошибок / e2e 42×2 бит-идентично; 18/18 SUMMARY; блокеров для verify-work нет — следующая команда /gsd-verify-work 4.1
 
+- [Phase 04.1]: [4.1-19] Каноническая цепочка владельца 9/9/24 шагов: «∂» (mse/bce-grad) = последний FORWARD-шаг (фаза forward, прямая анимация, нарратив без «исполняется тихо»); backward начинается с прихода ∂ŷ на ŷ (реверс стрелок/анимации); веер активирует «·»+b₁ без появления значений; значения ∂w₁,₁/∂x — отдельным arrival-шагом; спираль 21→24 (loss-grad forward, arrivals 15/19/23 по слоям). Walk 7/7/21, ops-метаданные и etalon-constants не тронуты (гейт sum(ops)=walk.length зелёный)
+- [Phase 04.1]: [4.1-19] Индексы для drill-матрицы плана 20 (линейные, клик/0-based запись): s4 «∂»=4/3 ops[mse,mse-grad] forward; s7 веер=7/6 matvec-grad (anchor op:matvec, lit b[0]); s8 приход=8/7 hop (anchor W[0], lit x[0]; урок 2 lit W[1],x[0],x[1]); s9 update=9/8 sgd. Спираль 24: s10 «∂»=9, arrivals 15/19/23, update 24
+- [Phase 04.1]: [4.1-19] Отклонения (2 × Rule 3): 5 downstream-тестов вне files_modified пинили старую цепочку (trainingRun/run.test/formulaSubstitution/scenarioTables/history) — механическая перебивка; e2e-35 пины L3_OPS→L3_CLICKS (лента читает steps.length=24)
+
 ### Pending Todos
 
 - `.planning/todos/pending/deferred-h2-h3-validation.md` — отложенный этап H2/H3 (сбор данных + вердикт). **Активация: только явный запрос владельца, после завершения разработки; в планы фаз не включать** (D-24).
@@ -303,6 +307,6 @@ Recent decisions affecting current work:
 
 ## Session Continuity
 
-Last session: 2026-12-18T06:12:12.000Z
-Stopped at: Phase 04.1 plans complete 18/18 — ready for /gsd-verify-work 4.1
+Last session: 2026-12-18T08:21:22.000Z
+Stopped at: Completed 4.1-19-SUMMARY.md (next: plan 4.1-20, волна 20)
 Resume file: None
