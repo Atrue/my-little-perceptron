@@ -112,7 +112,11 @@ import { LESSON1_SCENARIO, LESSON2_SCENARIO, LESSON_CATALOG, SPIRAL_SCENARIO, ty
  *     функция структуры), переезжает по шагам; лента — все 9 пилюль цепочки
  *     (модель-цепочка, ревью 2026-12-15); каскад волны — индексы --flow-i
  *     0..k-1 на активных рёбрах, анимация погашена reduce-гейтом; якорное
- *     кольцо шага центрировано на якоре группы;
+ *     кольцо шага центрировано на якоре группы; лента урока 3 (24 пилюли)
+ *     без скролла (ответ владельца п.2 2026-12-18): вертикального скролла
+ *     нет никогда (overflow-y hidden), горизонтальный скроллбар невидим
+ *     (scrollbar-width none — дискреция «что проще»), пилюли целиком видны
+ *     (вместимость scrollHeight ≤ clientHeight+1), автоскролл жив;
  * (20) урок 1 по прямой ссылке /lesson-1-line (DOCS-04);
  * (21) переключатель уроков (D-57): 3 пункта, текущий aria-checked, выбор
  *     урока 3 — pushState без перезагрузки (window-маркер жив), LOSS нового
@@ -1070,7 +1074,7 @@ test('18) плавный коллапс рамки-нейрона прерыва
   await expect(station, 'живое значение члена после цикла коллапсов').not.toHaveText('н/д')
 })
 
-test('19) точки 1/3: travel-гало ленты совпадает с активной пилюлей; каскад волны --flow-i', async ({ page }) => {
+test('19) точки 1/3: travel-гало ленты совпадает с активной пилюлей; каскад волны --flow-i; лента урока 3 без скролла (ответ владельца п.2 2026-12-18)', async ({ page }) => {
   await page.goto('/lesson-1-line')
 
   // точка 1: гало-оверлей существует и стоит на активной пилюле (позиция =
@@ -1125,6 +1129,48 @@ test('19) точки 1/3: travel-гало ленты совпадает с ак�
     Math.abs((ringBox.x + ringBox.width / 2) - (anchorBox.x + anchorBox.width / 2)),
     'кольцо обводки центрировано на якоре группы',
   ).toBeLessThanOrEqual(2)
+
+  // Лента без скролла (ответ владельца п.2 2026-12-18, урок 3: «под шапкой
+  // на линии параметров появляется скролл, из-за чего совсем не видно
+  // параметров»): вертикального скролла нет НИКОГДА, горизонтальный
+  // скроллбар невидим (дискреция владельца «невидимый или всплывает при
+  // наведении — что проще»), пилюли целиком видны — скроллбар больше не
+  // съедает часть полосы. 24 пилюли спирали — гарантированный
+  // горизонтальный перелив (гейт осмыслен)
+  const pageErrors = trackPageErrors(page)
+  await page.goto('/lesson-3-spiral')
+  const band3 = page.getByTestId('step-band')
+  await expect(band3.locator('.step-pill'), 'спираль: пилюль = шаги цепочки (24)').toHaveCount(L3_CLICKS)
+  const bandGate = await band3.evaluate((el) => {
+    const style = getComputedStyle(el)
+    const bb = el.getBoundingClientRect()
+    const pills = [...el.querySelectorAll<HTMLElement>('.step-pill')]
+    const inside = (r: DOMRect): boolean => r.top >= bb.top - 0.5 && r.bottom <= bb.bottom + 0.5
+    return {
+      overflowY: style.overflowY,
+      scrollbarWidth: style.scrollbarWidth,
+      verticalFit: el.scrollHeight <= el.clientHeight + 1,
+      firstPillInside: inside(pills[0]!.getBoundingClientRect()),
+      lastPillInside: inside(pills[pills.length - 1]!.getBoundingClientRect()),
+      overflowsHorizontally: el.scrollWidth > el.clientWidth,
+    }
+  })
+  expect(bandGate.overflowsHorizontally, 'урок 3: лента горизонтально переполнена (24 пилюли × ≥108px)').toBe(true)
+  expect(bandGate.overflowY, 'вертикального скролла нет никогда (overflow-y hidden)').toBe('hidden')
+  expect(bandGate.scrollbarWidth, 'горизонтальный скроллбар невидим (scrollbar-width none)').toBe('none')
+  expect(bandGate.verticalFit, 'вертикальная вместимость: скроллбар не съедает полосу (scrollHeight ≤ clientHeight+1)').toBe(true)
+  expect(bandGate.firstPillInside, 'первая пилюля — вертикально целиком внутри полосы (регрессия «совсем не видно параметров»)').toBe(true)
+  expect(bandGate.lastPillInside, 'последняя пилюля — вертикально целиком внутри полосы').toBe(true)
+  // автоскролл жив при скрытом скроллбаре: активная пилюля уходит за
+  // середину скроллпорта — scrollLeft растёт (scrollIntoView inline:center;
+  // под reduce — мгновенно). 8 кликов: центрирование пилюль 2–6 клампится
+  // к 0 (они уже в видимой середине полосы ~1248px), пилюля №9 (~896px от
+  // старта) требует реальной прокрутки
+  const scrollLeftOf = (): Promise<number> => band3.evaluate((el) => el.scrollLeft)
+  expect(await scrollLeftOf(), 'старт урока 3: полоса не прокручена').toBe(0)
+  await step(page, 8)
+  await expect.poll(scrollLeftOf, 'автоскролл к активной пилюле жив (scrollLeft вырос после «Шагов»)').toBeGreaterThan(0)
+  expect(pageErrors(), 'pageerror: смены шагов со скрытым скроллбаром').toEqual([])
 })
 
 test('20) урок 1 по прямой ссылке /lesson-1-line: h1 имени урока, первый «Шаг» — числа движка', async ({ page }) => {

@@ -13,7 +13,9 @@ import { useScenario } from '../scenario/ScenarioProvider'
  * pulse 2s) / future (opacity-60). При смене шага active пилюля скроллится
  * в центр (scrollIntoView inline:center; reduced-motion → behavior auto).
  * Пилюли не переносятся — высота полосы фиксирована (.step-band в index.css:
- * grid-auto-flow column, overflow-x auto).
+ * grid-auto-flow column, overflow-x auto с НЕВИДИМЫМ скроллбаром —
+ * scrollbar-width none, overflow-y hidden; ответ владельца п.2 2026-12-18:
+ * вертикального скролла нет никогда, пилюли не пропадают под скроллбаром).
  *
  * Точка 1 D-47 (фаза 3, движок D-50): акцент активной пилюли «переезжает» —
  * travel-гало .step-halo (единственный оверлей, pointer-events: none):
