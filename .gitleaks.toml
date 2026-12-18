@@ -1,16 +1,27 @@
-# Gitleaks: дефолтные правила + один allowlist с обоснованием.
+# Gitleaks: дефолтные правила + allowlist'ы с обоснованием.
 #
-# .claude/gsd-core/ — vendored GSD-тулулинг. Внутри него собственные сканеры
-# секретов, и их РЕГЭКСП-литералы (xoxb-/sk-/ghp-/JWT-паттерны в
-# bin/lib/profile-output.cjs и workflows/{docs-update,map-codebase}.md)
-# триггерят дефолтные правила gitleaks. Это код сканера, а не ключи.
-# Реальных секретов в истории нет — проверено вручную по git log -p
-# (2026-12-18, см. security-джобу и discussion PR #1).
+# 1) .claude/** — vendored GSD-тулулинг:
+#    - gsd-file-manifest.json — манифест целостности: SHA-256-хэши файлов;
+#      записи вида "api-coverage.cjs": "<64 hex>" триггерят generic-api-key;
+#    - gsd-core/** — внутри свои сканеры секретов с regex-литералами
+#      (xoxb-/sk-/JWT-паттерны в profile-output.cjs и workflows/*.md).
+#    Это код и хэши, не ключи.
+# 2) .planning/** — планировочные документы: легитимно упоминают имена
+#    констант (KEY_SYMBOL_CAP=7 и т.п.). Секреты в доках не хранятся.
+#
+# Проверено вручную 2026-12-18 (git log -p + локальный gitleaks 8.30.1):
+# реальных секретов в истории нет.
 [extend]
 useDefault = true
 
-[allowlist]
-  description = "Vendored GSD tooling: regex literals of its own secret scanners, not secrets"
+[[allowlists]]
+  description = "Vendored GSD tooling: integrity hashes + regex literals of its own secret scanners"
   paths = [
-    '''^\.claude/gsd-core/''',
+    '''^\.claude/''',
+  ]
+
+[[allowlists]]
+  description = "Planning docs: legitimate mentions of constant names (KEY_*, TOKEN_*), no secrets stored"
+  paths = [
+    '''^\.planning/''',
   ]
