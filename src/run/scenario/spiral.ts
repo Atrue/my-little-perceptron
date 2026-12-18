@@ -285,15 +285,20 @@ const BASE_ROWS = [0, 4, 8] as const
  * узлами именуются целью (gradLabel): op — явно (∂z1,1…/∂a1,1…/∂ŷ), value —
  * дефолт рендера «∂» + label.
  * Grad-биндинги — гейт волны ∂ по правилу прихода (канон владельца
- * 2026-12-18, план 4.1-19 — «значение появляется на станции, куда пришла
- * волна»): ŷ 10 (приход), σ 11 (sigmoid-grad), z3-семейство «+»/z3 12,
- * веер L3 («·»3/b3) 13, приход L3 (a2/tanh2/W3) 14, z2-семейство «+»/z2 16,
- * веер L2 («·»2/b2) 17, приход L2 (a1/tanh1/W2) 18, z1-семейство «+»/z1 20,
- * веер L1 («·»1/b1) 21, приход L1 (x/W1) 22; значение станции «∂» — 9.
+ * 2026-12-18, планы 4.1-19/4.1-24 — «значение появляется на станции, куда
+ * пришла волна»; цепочка 33 — приход ∂z на вертикаль отдельным шагом, НЕ
+ * на веере): ŷ 16 (приход), σ 17 (sigmoid-grad), z3 18 (приход ∂z3),
+ * «+»3 19 (∂z3 на станции, add3-grad), веер L3 («·»3/b3) 20, приход L3
+ * (a2/tanh2/W3) 21, z2 23 (приход ∂z2), «+»2 24 (add2-grad), веер L2
+ * («·»2/b2) 25, приход L2 (a1/tanh1/W2) 26, z1 28 (приход ∂z1), «+»1 29
+ * (add1-grad), веер L1 («·»1/b1) 30, приход L1 (x/W1) 31; значение станции
+ * «∂» — 15. Value-биндинги вертикалей — шаг ПРИХОДА forward (число z1,1
+ * появляется на s3, а не молча на шаге «+» — суперседит появление на опе
+ * слоя): z1 2, a1 4, z2 7, a2 9, z3 12, ŷ 14.
  */
 const SPIRAL_NODES: readonly RenderNode[] = [
-  { id: 'x[0]', kind: 'value', role: 'const', label: 'x1', col: 0, row: 3, value: inB(0), grad: inB(0, 22), click: { drill: 'x[0]' } },
-  { id: 'x[1]', kind: 'value', role: 'const', label: 'x2', col: 0, row: 5, value: inB(1), grad: inB(1, 22), click: { drill: 'x[1]' } },
+  { id: 'x[0]', kind: 'value', role: 'const', label: 'x1', col: 0, row: 3, value: inB(0), grad: inB(0, 31), click: { drill: 'x[0]' } },
+  { id: 'x[1]', kind: 'value', role: 'const', label: 'x2', col: 0, row: 5, value: inB(1), grad: inB(1, 31), click: { drill: 'x[1]' } },
   ...BASE_ROWS.flatMap((base, j): RenderNode[] => [
     {
       id: W1_IDS[j * 2]!,
@@ -305,7 +310,7 @@ const SPIRAL_NODES: readonly RenderNode[] = [
       col: 1,
       row: base,
       value: wB(0, j * 2),
-      grad: wB(0, j * 2, 22),
+      grad: wB(0, j * 2, 31),
       click: { drill: W1_IDS[j * 2]! },
     },
     {
@@ -316,7 +321,7 @@ const SPIRAL_NODES: readonly RenderNode[] = [
       col: 1,
       row: base + 1,
       value: wB(0, j * 2 + 1),
-      grad: wB(0, j * 2 + 1, 22),
+      grad: wB(0, j * 2 + 1, 31),
       click: { drill: W1_IDS[j * 2 + 1]! },
     },
     {
@@ -327,7 +332,7 @@ const SPIRAL_NODES: readonly RenderNode[] = [
       col: 2,
       row: base,
       value: dot(0, j, 0),
-      grad: ten('zPost', 0, j, 21),
+      grad: ten('zPost', 0, j, 30),
       gradLabel: `∂z1,${String(j + 1)}`,
       click: { drill: `z1[${String(j)}]` },
     },
@@ -339,7 +344,7 @@ const SPIRAL_NODES: readonly RenderNode[] = [
       col: 2,
       row: base + 1,
       value: bB(0, j),
-      grad: bB(0, j, 21),
+      grad: bB(0, j, 30),
       click: { drill: B1_IDS[j]! },
     },
     {
@@ -350,11 +355,11 @@ const SPIRAL_NODES: readonly RenderNode[] = [
       col: 3,
       row: base,
       value: ten('zPost', 0, j, 1),
-      grad: ten('zPost', 0, j, 20),
+      grad: ten('zPost', 0, j, 29),
       gradLabel: `∂z1,${String(j + 1)}`,
       click: { drill: `z1[${String(j)}]` },
     },
-    { id: `z1[${String(j)}]`, kind: 'value', role: 'computed', label: `z1,${String(j + 1)}`, col: 4, row: base, value: ten('zPost', 0, j, 1), grad: ten('zPost', 0, j, 20) },
+    { id: `z1[${String(j)}]`, kind: 'value', role: 'computed', label: `z1,${String(j + 1)}`, col: 4, row: base, value: ten('zPost', 0, j, 2), grad: ten('zPost', 0, j, 28) },
     {
       id: `op:tanh1[${String(j)}]`,
       kind: 'op',
@@ -362,12 +367,12 @@ const SPIRAL_NODES: readonly RenderNode[] = [
       label: 'tanh',
       col: 5,
       row: base,
-      value: ten('h', 0, j, 2),
-      grad: ten('h', 0, j, 18),
+      value: ten('h', 0, j, 3),
+      grad: ten('h', 0, j, 27),
       gradLabel: `∂a1,${String(j + 1)}`,
       click: { drill: `a1[${String(j)}]` },
     },
-    { id: `a1[${String(j)}]`, kind: 'value', role: 'computed', label: `a1,${String(j + 1)}`, col: 6, row: base, value: ten('h', 0, j, 2), grad: ten('h', 0, j, 18), click: { drill: `a1[${String(j)}]` } },
+    { id: `a1[${String(j)}]`, kind: 'value', role: 'computed', label: `a1,${String(j + 1)}`, col: 6, row: base, value: ten('h', 0, j, 4), grad: ten('h', 0, j, 26), click: { drill: `a1[${String(j)}]` } },
   ]),
   ...BASE_ROWS.flatMap((base, j): RenderNode[] => [
     ...[0, 1, 2].map((m): RenderNode => ({
@@ -379,7 +384,7 @@ const SPIRAL_NODES: readonly RenderNode[] = [
       col: 7,
       row: base + m,
       value: wB(1, j * 3 + m),
-      grad: wB(1, j * 3 + m, 18),
+      grad: wB(1, j * 3 + m, 26),
       click: { drill: W2_IDS[j * 3 + m]! },
     })),
     {
@@ -389,8 +394,8 @@ const SPIRAL_NODES: readonly RenderNode[] = [
       label: '·',
       col: 8,
       row: base + 1,
-      value: dot(1, j, 3),
-      grad: ten('zPost', 1, j, 17),
+      value: dot(1, j, 5),
+      grad: ten('zPost', 1, j, 25),
       gradLabel: `∂z2,${String(j + 1)}`,
       click: { drill: `z2[${String(j)}]` },
     },
@@ -402,7 +407,7 @@ const SPIRAL_NODES: readonly RenderNode[] = [
       col: 8,
       row: base + 2,
       value: bB(1, j),
-      grad: bB(1, j, 17),
+      grad: bB(1, j, 25),
       click: { drill: B2_IDS[j]! },
     },
     {
@@ -412,12 +417,12 @@ const SPIRAL_NODES: readonly RenderNode[] = [
       label: '+',
       col: 9,
       row: base + 1,
-      value: ten('zPost', 1, j, 4),
-      grad: ten('zPost', 1, j, 16),
+      value: ten('zPost', 1, j, 6),
+      grad: ten('zPost', 1, j, 24),
       gradLabel: `∂z2,${String(j + 1)}`,
       click: { drill: `z2[${String(j)}]` },
     },
-    { id: `z2[${String(j)}]`, kind: 'value', role: 'computed', label: `z2,${String(j + 1)}`, col: 10, row: base + 1, value: ten('zPost', 1, j, 4), grad: ten('zPost', 1, j, 16) },
+    { id: `z2[${String(j)}]`, kind: 'value', role: 'computed', label: `z2,${String(j + 1)}`, col: 10, row: base + 1, value: ten('zPost', 1, j, 7), grad: ten('zPost', 1, j, 23) },
     {
       id: `op:tanh2[${String(j)}]`,
       kind: 'op',
@@ -425,12 +430,12 @@ const SPIRAL_NODES: readonly RenderNode[] = [
       label: 'tanh',
       col: 11,
       row: base + 1,
-      value: ten('h', 1, j, 5),
-      grad: ten('h', 1, j, 14),
+      value: ten('h', 1, j, 8),
+      grad: ten('h', 1, j, 22),
       gradLabel: `∂a2,${String(j + 1)}`,
       click: { drill: `a2[${String(j)}]` },
     },
-    { id: `a2[${String(j)}]`, kind: 'value', role: 'computed', label: `a2,${String(j + 1)}`, col: 12, row: base + 1, value: ten('h', 1, j, 5), grad: ten('h', 1, j, 14), click: { drill: `a2[${String(j)}]` } },
+    { id: `a2[${String(j)}]`, kind: 'value', role: 'computed', label: `a2,${String(j + 1)}`, col: 12, row: base + 1, value: ten('h', 1, j, 9), grad: ten('h', 1, j, 21), click: { drill: `a2[${String(j)}]` } },
   ]),
   ...W3_IDS.map((id, m): RenderNode => ({
     id,
@@ -440,21 +445,22 @@ const SPIRAL_NODES: readonly RenderNode[] = [
     col: 13,
     row: m === 0 ? 3 : m === 1 ? 4 : 6,
     value: wB(2, m),
-    grad: wB(2, m, 14),
+    grad: wB(2, m, 21),
     click: { drill: id },
   })),
-  { id: 'op:matvec3', kind: 'op', role: 'op', label: '·', col: 14, row: 5, value: dot(2, 0, 6), grad: ten('zPost', 2, 0, 13), gradLabel: '∂z3,1', click: { drill: 'z3' } },
-  { id: 'b3[0]', kind: 'value', role: 'param', label: 'b1', col: 14, row: 7, value: bB(2, 0), grad: bB(2, 0, 13), click: { drill: 'b3[0]' } },
-  { id: 'op:add3', kind: 'op', role: 'op', label: '+', col: 15, row: 5, value: ten('zPost', 2, 0, 7), grad: ten('zPost', 2, 0, 12), gradLabel: '∂z3,1', click: { drill: 'z3' } },
-  { id: 'z3', kind: 'value', role: 'computed', label: 'z3,1', col: 16, row: 5, value: ten('zPost', 2, 0, 7), grad: ten('zPost', 2, 0, 12) },
-  { id: 'op:sigmoid', kind: 'op', role: 'op', label: 'σ', col: 17, row: 5, value: ten('h', 2, 0, 8), grad: ten('h', 2, 0, 11), gradLabel: '∂ŷ', click: { drill: 'ŷ' } },
-  { id: 'ŷ', kind: 'value', role: 'computed', label: 'ŷ', col: 18, row: 5, value: ten('h', 2, 0, 8), grad: ten('h', 2, 0, 10), click: { drill: 'ŷ' } },
+  { id: 'op:matvec3', kind: 'op', role: 'op', label: '·', col: 14, row: 5, value: dot(2, 0, 10), grad: ten('zPost', 2, 0, 20), gradLabel: '∂z3,1', click: { drill: 'z3' } },
+  { id: 'b3[0]', kind: 'value', role: 'param', label: 'b1', col: 14, row: 7, value: bB(2, 0), grad: bB(2, 0, 20), click: { drill: 'b3[0]' } },
+  { id: 'op:add3', kind: 'op', role: 'op', label: '+', col: 15, row: 5, value: ten('zPost', 2, 0, 11), grad: ten('zPost', 2, 0, 19), gradLabel: '∂z3,1', click: { drill: 'z3' } },
+  { id: 'z3', kind: 'value', role: 'computed', label: 'z3,1', col: 16, row: 5, value: ten('zPost', 2, 0, 12), grad: ten('zPost', 2, 0, 18) },
+  { id: 'op:sigmoid', kind: 'op', role: 'op', label: 'σ', col: 17, row: 5, value: ten('h', 2, 0, 13), grad: ten('h', 2, 0, 17), gradLabel: '∂ŷ', click: { drill: 'ŷ' } },
+  { id: 'ŷ', kind: 'value', role: 'computed', label: 'ŷ', col: 18, row: 5, value: ten('h', 2, 0, 14), grad: ten('h', 2, 0, 16), click: { drill: 'ŷ' } },
   { id: 'y', kind: 'value', role: 'const', label: 'y', col: 18, row: 7, value: { kind: 'target' }, click: { drill: 'y' } },
   // станция «∂» (∂L/∂ŷ, D-64 п.5) — единственный потребитель ŷ/y после
   // удаления рамки «Лосс» (re-ревью 2026-12-15); гейты — презентационные
-  // шаги (канон владельца 2026-12-18): значение «∂» на шаге 9 (клик «∂» —
-  // последний FORWARD-шаг, лосс молча), приход на ŷ — 10
-  { id: 'op:bce-grad', kind: 'op', role: 'op', label: '∂', col: 20, row: 7, value: gradB('h', 2, 0, 9), gradLabel: '∂ŷ', click: { drill: '∂L/∂ŷ' } },
+  // шаги (канон владельца 2026-12-18, цепочка 33 — план 4.1-24): значение
+  // «∂» на шаге 15 (клик «∂» — последний FORWARD-шаг, лосс молча), приход
+  // на ŷ — 16
+  { id: 'op:bce-grad', kind: 'op', role: 'op', label: '∂', col: 20, row: 7, value: gradB('h', 2, 0, 15), gradLabel: '∂ŷ', click: { drill: '∂L/∂ŷ' } },
 ]
 
 /** Рёбра спирали: операнд → операция → операция (без пересадок, 2.1-01). */
@@ -494,16 +500,23 @@ const SPIRAL_EDGES: readonly RenderEdge[] = [
 
 /**
  * Цепочка шагов сэмпла — каноническое правило прихода владельца (2026-12-18,
- * план 4.1-19): 24 клика. Forward 10 (слои 2-(3-3)-1; станции слоя
- * подсвечиваются вместе — одна матричная опа; клик «∂» (s10) — ПОСЛЕДНИЙ
- * FORWARD-шаг, лосс молча (ops[9,10]) — значение L живёт в графике «Лосс»);
- * hop (s11) доставляет ∂L/∂ŷ на ŷ; backward 13 (однохопные группы UAT №8 +
- * ТРИ arrival-шага по правилу «значение на станции, куда пришла волна»:
- * после веера слоя значения ∂W/∂a под параметрами/активациями появляются
- * отдельным приходом — s15/s19/s23); update. Рёбра шага выводятся из
- * топологии по фазе (forward — входящие станции, backward — касающиеся;
- * hop/arrival/update — явные), гейты биндингов — презентационные индексы
- * (приход на ŷ — шаг 10).
+ * план 4.1-19; gap-цикл 4, направление A — план 4.1-24, схема 33 шагов
+ * утверждена владельцем дословно): 33 клика. Forward 16 (слои 2-(3-3)-1;
+ * станции слоя подсвечиваются вместе — одна матричная опа; после каждой
+ * операции слоя волна ДОХОДИТ до вертикали значений отдельным приход-шагом —
+ * z1 → a1 → z2 → a2 → z3,1 → ŷ; клик «∂» (s16) — ПОСЛЕДНИЙ FORWARD-шаг,
+ * лосс молча (ops[9,10]) — значение L живёт в графике «Лосс»); hop (s17)
+ * доставляет ∂L/∂ŷ на ŷ; backward 16 (однохопные группы UAT №8; приход ∂z —
+ * на вертикали отдельным шагом ПОСЛЕ вычисляющей опы и ДО add-grad: s19 ∂z3,1
+ * → s24 ∂z2 → s29 ∂z1; приходы вееров слоя — ∂W/∂a разом — s22/s27/s32);
+ * update (s33). Приход вертикали = ОДИН шаг: все элементы вертикали в nodes
+ * разом (уточнение владельца «по вертикали загораются сразу все значения»);
+ * приход-шаги — hop-ы БЕЗ вызова движка (sum(ops) = walk.length = 21).
+ * Рёбра шага выводятся из топологии по фазе (forward — входящие станции,
+ * backward — касающиеся; hop/arrival/update — явные рёбра В узлы вертикали
+ * по образцу edgesInto), гейты биндингов — презентационные индексы (приходы
+ * forward 3/5/8/10/13/15, backward 19/24/29; числа вертикалей — на шаге
+ * прихода, на клик позже шага операции — канон).
  */
 type StepDef = {
   readonly ops: readonly number[]
@@ -522,18 +535,32 @@ const edgesTouching = (ids: readonly string[]): RenderEdge[] =>
 const SPIRAL_STEP_TABLE: readonly StepDef[] = [
   { ops: [0], phase: 'forward', nodes: ['op:matvec1[0]', 'op:matvec1[1]', 'op:matvec1[2]'] },
   { ops: [1], phase: 'forward', nodes: ['op:add1[0]', 'op:add1[1]', 'op:add1[2]'] },
+  // приход z1: вертикаль разом (hop без оп; источник записи — add слоя)
+  { ops: [], phase: 'forward', nodes: ['z1[0]', 'z1[1]', 'z1[2]'], edges: edgesInto(['z1[0]', 'z1[1]', 'z1[2]']), sourceOp: 1 },
   { ops: [2], phase: 'forward', nodes: ['op:tanh1[0]', 'op:tanh1[1]', 'op:tanh1[2]'] },
+  // приход a1
+  { ops: [], phase: 'forward', nodes: ['a1[0]', 'a1[1]', 'a1[2]'], edges: edgesInto(['a1[0]', 'a1[1]', 'a1[2]']), sourceOp: 2 },
   { ops: [3], phase: 'forward', nodes: ['op:matvec2[0]', 'op:matvec2[1]', 'op:matvec2[2]'] },
   { ops: [4], phase: 'forward', nodes: ['op:add2[0]', 'op:add2[1]', 'op:add2[2]'] },
+  // приход z2
+  { ops: [], phase: 'forward', nodes: ['z2[0]', 'z2[1]', 'z2[2]'], edges: edgesInto(['z2[0]', 'z2[1]', 'z2[2]']), sourceOp: 4 },
   { ops: [5], phase: 'forward', nodes: ['op:tanh2[0]', 'op:tanh2[1]', 'op:tanh2[2]'] },
+  // приход a2
+  { ops: [], phase: 'forward', nodes: ['a2[0]', 'a2[1]', 'a2[2]'], edges: edgesInto(['a2[0]', 'a2[1]', 'a2[2]']), sourceOp: 5 },
   { ops: [6], phase: 'forward', nodes: ['op:matvec3'] },
   { ops: [7], phase: 'forward', nodes: ['op:add3'] },
+  // приход z3,1
+  { ops: [], phase: 'forward', nodes: ['z3'], edges: edgesInto(['z3']), sourceOp: 7 },
   { ops: [8], phase: 'forward', nodes: ['op:sigmoid'] },
+  // приход ŷ (зеркало copy('ŷ') урока 1: σ уже посчитала, число — на станции прихода)
+  { ops: [], phase: 'forward', nodes: ['ŷ'], edges: edgesInto(['ŷ']), sourceOp: 8 },
   // «∂» — ПОСЛЕДНИЙ FORWARD-шаг (канон владельца 2026-12-18): лосс молча в
   // клике; backward начинается с прихода ∂ŷ на ŷ (следующий шаг)
   { ops: [9, 10], phase: 'forward', nodes: ['op:bce-grad'] },
   { ops: [], phase: 'backward', nodes: ['ŷ'], edges: [flow('ŷ', 'op:bce-grad')], sourceOp: 10 },
   { ops: [11], phase: 'backward', nodes: ['op:sigmoid'] },
+  // приход ∂z3,1 на z3 (после sigmoid-grad, ДО add3-grad — значение не обгоняет волну)
+  { ops: [], phase: 'backward', nodes: ['z3'], edges: edgesInto(['z3']), sourceOp: 11 },
   { ops: [12], phase: 'backward', nodes: ['op:add3'] },
   { ops: [13], phase: 'backward', nodes: ['op:matvec3'] },
   // arrival L3: ∂W3 под весами, ∂a2 под активациями/tanh-станциями (волна
@@ -546,6 +573,8 @@ const SPIRAL_STEP_TABLE: readonly StepDef[] = [
     sourceOp: 13,
   },
   { ops: [14], phase: 'backward', nodes: ['op:tanh2[0]', 'op:tanh2[1]', 'op:tanh2[2]'] },
+  // приход ∂z2 на z2-вертикаль (после tanh2-grad, ДО add2-grad)
+  { ops: [], phase: 'backward', nodes: ['z2[0]', 'z2[1]', 'z2[2]'], edges: edgesInto(['z2[0]', 'z2[1]', 'z2[2]']), sourceOp: 14 },
   { ops: [15], phase: 'backward', nodes: ['op:add2[0]', 'op:add2[1]', 'op:add2[2]'] },
   { ops: [16], phase: 'backward', nodes: ['op:matvec2[0]', 'op:matvec2[1]', 'op:matvec2[2]'] },
   // arrival L2: ∂W2 под весами, ∂a1 под активациями/tanh-станциями
@@ -557,6 +586,8 @@ const SPIRAL_STEP_TABLE: readonly StepDef[] = [
     sourceOp: 16,
   },
   { ops: [17], phase: 'backward', nodes: ['op:tanh1[0]', 'op:tanh1[1]', 'op:tanh1[2]'] },
+  // приход ∂z1 на z1-вертикаль (после tanh1-grad, ДО add1-grad)
+  { ops: [], phase: 'backward', nodes: ['z1[0]', 'z1[1]', 'z1[2]'], edges: edgesInto(['z1[0]', 'z1[1]', 'z1[2]']), sourceOp: 17 },
   { ops: [18], phase: 'backward', nodes: ['op:add1[0]', 'op:add1[1]', 'op:add1[2]'] },
   { ops: [19], phase: 'backward', nodes: ['op:matvec1[0]', 'op:matvec1[1]', 'op:matvec1[2]'] },
   // arrival L1: ∂W1 под весами, ∂x под входами (у входов tanh-аналога нет —
