@@ -4,11 +4,11 @@ milestone: v1.3
 current_phase: "04.1"
 current_phase_name: Правки UX walkthrough (INSERTED 2026-11-25, D-64)
 status: executing
-stopped_at: Completed 4.1-20-SUMMARY.md (gap-cycle 3, wave 20/23); next — plan 4.1-21 (footer/lente)
-last_updated: "2026-12-18T08:46:26.000Z"
+stopped_at: Completed 4.1-21-SUMMARY.md (gap-cycle 3, wave 21/23); next — plan 4.1-22 (table grid)
+last_updated: "2026-12-18T08:58:45.000Z"
 last_activity: 2026-12-18
-last_activity_desc: 4.1-20 исполнен — drill = собственный шаг (кликабельно всё, «н/д»-разбор, без «Число не найдено» и «точного значения», матрица 9×8)
-state_head: 465ef150e0252ce8a9651c213523faf08e643937
+last_activity_desc: 4.1-21 исполнен — Kbd внутри кнопки справа, футер 48px по кнопке (суперсессия 72px), лента без скролла
+state_head: 48b3475ba5bb0ee1aef96f37494eda48e9e29915
 progress:
   total_phases: 8
   completed_phases: 7
@@ -28,9 +28,9 @@ See: .planning/PROJECT.md (updated 2026-11-25)
 ## Current Position
 
 Phase: 04.1 (Правки UX walkthrough (INSERTED 2026-11-25, D-64)) — EXECUTING gap-cycle 3 (plans 19–23, owner-approved)
-Plan: 20 of 23 — complete
-Status: Executing (gap-цикл №3, волна 21 следующая)
-Last activity: 2026-12-18 — 4.1-20 executed (drill-ownership: свой замороженный шаг, «н/д»-режим, матрица 9×8, e2e 43)
+Plan: 21 of 23 — complete
+Status: Executing (gap-цикл №3, волна 22 следующая)
+Last activity: 2026-12-18 — 4.1-21 executed (Kbd внутри справа, футер 48px, лента без скролла)
 
 Progress: [████████▊-] 94% (7/8 фаз + 4.1 plans 18/18)
 
@@ -282,6 +282,10 @@ Recent decisions affecting current work:
 - [Phase 04.1]: [4.1-20] Доступность по владельцу: кликабельно ВСЁ всегда (стартовый экран k=0 включительно); неисполненный шаг → полный разбор с формулами, значение «н/д»; «Число не найдено…» недостижимо (absence-gate); «точное значение» удалено из основной панели (остался только TerminalPanel ∂L/∂x — плановое сужение гейта); frame drill уроков 1/2 реф 'ŷ'→'z' (Rule 1 — реф не резолвился, источник ошибки)
 - [Phase 04.1]: [4.1-20] Юнит-матрица 10 значений k × 8 элементов (80 ячеек, числа из ETALON_LESSON1_SAMPLE_1 + «н/д»-режим); e2e-43 (drill-ownership), счётчик e2e теперь 43; на UAT: форма «н/д»-подстановки, TerminalPanel exact-row keep, живое значение параметра, правило первого anchor-шага
 
+- [Phase 04.1]: [4.1-21] Kbd-чип — внутрь кнопки справа от лейбла (паттерн «← к шагу Esc»; суперседит «под кнопкой» 4.1-16); высота футера — по высоте кнопки: 48px (min-h-10 40px + паддинги; суперседит принятые 72px по ответу владельца п.5); зазоры от границы ≥2px сохранены
+- [Phase 04.1]: [4.1-21] Лента шагов: overflow-y hidden (вертикального скролла нет вообще), горизонтальный скроллбар невидим (scrollbar-width none + webkit display none — вариант «что проще»), пилюли 22px не тронуты; гейты: scrollHeight ≤ clientHeight+1, пилюли в band-rect, автоскролл жив (scrollLeft растёт после 8 «Шагов»)
+- [Phase 04.1]: [4.1-21] Для финала (23): docs-sync остатки вне файлов плана — src/ui/README.md:26/36/38, footerButtons.ts:17–18, footerButtons.test.ts:14–16 (устаревшие «72px»/«ПОД кнопками»); baseline-регенерация и ×2-прогон — план 23; 🚩 UAT: эстетика чипа, цифра 48px, «невидимый» скроллбар
+
 ### Pending Todos
 
 - `.planning/todos/pending/deferred-h2-h3-validation.md` — отложенный этап H2/H3 (сбор данных + вердикт). **Активация: только явный запрос владельца, после завершения разработки; в планы фаз не включать** (D-24).
@@ -311,6 +315,6 @@ Recent decisions affecting current work:
 
 ## Session Continuity
 
-Last session: 2026-12-18T08:46:26.000Z
-Stopped at: Completed 4.1-20-SUMMARY.md (next: plan 4.1-21, волна 21)
+Last session: 2026-12-18T08:58:45.000Z
+Stopped at: Completed 4.1-21-SUMMARY.md (next: plan 4.1-22, волна 22)
 Resume file: None
