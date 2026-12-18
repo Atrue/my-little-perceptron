@@ -334,10 +334,11 @@ describe('compGraph: группы шага цепочки и значения н
     expect([...spiralInv.stepGroups[19]!.edges], '«+»3-grad: ребро «+»3→z3 (реверс до lit «+»3)').toEqual(
       ['op:add3->z3'],
     )
-    // шаг 21 (веер matvec-grad L3): станция «·» выхода; ребро от «+»3
-    expect([...spiralInv.stepGroups[20]!.nodes]).toEqual(['op:matvec3'])
-    expect([...spiralInv.stepGroups[20]!.edges], 'веер L3: ребро «·»3→«+»3 (реверс до lit «·»3)').toEqual(
-      ['op:matvec3->op:add3'],
+    // шаг 21 (веер matvec-grad L3): «·» + b3 (канон cycle 6, план 4.1-30 —
+    // зеркало s7 урока 1); рёбра от «+»3 к обоим потребителям
+    expect([...spiralInv.stepGroups[20]!.nodes].sort()).toEqual(['b3[0]', 'op:matvec3'])
+    expect([...spiralInv.stepGroups[20]!.edges].sort(), 'веер L3: рёбра «·»3→«+»3 и b3→«+»3 (реверс до lit)').toEqual(
+      ['op:matvec3->op:add3', 'b3[0]->op:add3'].sort(),
     )
     // шаг 22 (arrival L3): ТОЛЬКО value-узлы W3×3/a2×3 (станции tanh2 чистые —
     // их шаг s23; план 4.1-28); рёбра — веерные В «·» выхода (реверс при
@@ -361,9 +362,18 @@ describe('compGraph: группы шага цепочки и значения н
     expect([...spiralInv.stepGroups[24]!.edges].sort(), '«+»2-grad: рёбра «+»2→z2 (реверс до lit)').toEqual(
       ['op:add2[0]->z2[0]', 'op:add2[1]->z2[1]', 'op:add2[2]->z2[2]'].sort(),
     )
-    expect([...spiralInv.stepGroups[25]!.nodes].sort()).toEqual(['op:matvec2[0]', 'op:matvec2[1]', 'op:matvec2[2]'])
-    expect([...spiralInv.stepGroups[25]!.edges].sort(), 'веер L2: рёбра «·»2→«+»2 (реверс до lit)').toEqual(
-      ['op:matvec2[0]->op:add2[0]', 'op:matvec2[1]->op:add2[1]', 'op:matvec2[2]->op:add2[2]'].sort(),
+    expect([...spiralInv.stepGroups[25]!.nodes].sort()).toEqual(
+      ['b2[0]', 'b2[1]', 'b2[2]', 'op:matvec2[0]', 'op:matvec2[1]', 'op:matvec2[2]'],
+    )
+    expect([...spiralInv.stepGroups[25]!.edges].sort(), 'веер L2: рёбра «·»2→«+»2 и b2→«+»2 (реверс до lit)').toEqual(
+      [
+        'op:matvec2[0]->op:add2[0]',
+        'op:matvec2[1]->op:add2[1]',
+        'op:matvec2[2]->op:add2[2]',
+        'b2[0]->op:add2[0]',
+        'b2[1]->op:add2[1]',
+        'b2[2]->op:add2[2]',
+      ].sort(),
     )
     // приход ∂z2 на z2-вертикаль (s24): рёбра z2→tanh2 (реверс до lit z2)
     expect([...spiralInv.stepGroups[23]!.nodes].sort(), 'приход ∂z2 — вертикаль разом').toEqual(
