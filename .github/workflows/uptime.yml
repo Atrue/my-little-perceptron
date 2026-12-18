@@ -26,5 +26,5 @@ jobs:
           # input из workflow_dispatch — недоверенный ввод: в run не интерполируем
           INPUT_URL: ${{ github.event.inputs.url }}
         run: |
-          TARGET="${INPUT_URL:-https://opus-hw.vercel.app}"
+          TARGET="${INPUT_URL:-https://my-little-perceptron.vercel.app}"
           scripts/smoke.sh "$TARGET"
