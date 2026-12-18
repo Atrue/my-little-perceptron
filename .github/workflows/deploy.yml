@@ -31,16 +31,20 @@ jobs:
           cache: pnpm
       - run: pnpm install --frozen-lockfile
 
+      # vercel CLI не входит в зависимости проекта (dev-only инструмент CI)
+      - name: install vercel CLI
+        run: npm install -g vercel@69.5.0
+
       # Сборка локально в CI, а не на билдерах Vercel: детерминированный тулчейн,
       # prebuild-хук пишет public/healthz.json с sha проверяемого коммита.
       - name: vercel pull + build
         run: |
-          pnpm exec vercel pull --yes --environment=production
-          pnpm exec vercel build --prod
+          vercel pull --yes --environment=production --token="$VERCEL_TOKEN"
+          vercel build --prod --token="$VERCEL_TOKEN"
 
       - name: deploy to production
         run: |
-          pnpm exec vercel deploy --prebuilt --prod | tee deploy.log
+          vercel deploy --prebuilt --prod --token="$VERCEL_TOKEN" | tee deploy.log
           # последний .vercel.app URL в выводе — immutable-адрес этого выката
           grep -Eo 'https://[^[:space:]]+\.vercel\.app' deploy.log | tail -1 > deploy_url.txt
 
@@ -51,5 +55,5 @@ jobs:
       - name: rollback (smoke не прошёл)
         if: failure()
         run: |
-          pnpm exec vercel rollback "$(cat deploy_url.txt)" \
+          vercel rollback "$(cat deploy_url.txt)" --token="$VERCEL_TOKEN" \
             || echo "rollback пропущен: нет предыдущей production-выкатки (первый деплой)"
