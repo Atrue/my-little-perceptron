@@ -4,11 +4,11 @@ milestone: v1.3
 current_phase: "04.1"
 current_phase_name: Правки UX walkthrough (INSERTED 2026-11-25, D-64)
 status: executing
-stopped_at: Completed 4.1-24-SUMMARY.md (gap-cycle 4, wave 24/27); next — plan 4.1-25 (бейдж)
-last_updated: "2026-12-18T12:05:21.000Z"
+stopped_at: Completed 4.1-25-SUMMARY.md (gap-cycle 4, wave 25/27); next — plan 4.1-26 (таблица all-left)
+last_updated: "2026-12-18T12:12:51.000Z"
 last_activity: 2026-12-18
-last_activity_desc: 4.1-24 исполнен — спираль 33 шага с приход-вертикалями (числа на приходе, walk/опы не тронуты, e2e 45)
-state_head: b8855be8a0a051096a52755a54018eb5cddcf540
+last_activity_desc: 4.1-25 исполнен — бейдж фазы компактный 18.4px (h-10 снят), футер/лента без регрессии
+state_head: a6d9507f8c58e0c1b583532f037f2e613580652c
 progress:
   total_phases: 8
   completed_phases: 7
@@ -28,9 +28,9 @@ See: .planning/PROJECT.md (updated 2026-11-25)
 ## Current Position
 
 Phase: 04.1 (Правки UX walkthrough (INSERTED 2026-11-25, D-64)) — EXECUTING gap-cycle 4 (plans 24–27, owner-approved)
-Plan: 24 of 27 — complete
-Status: Executing (gap-цикл №4, волна 25 следующая)
-Last activity: 2026-12-18 — 4.1-24 executed (спираль 33 шага: приход-вертикали, числа на приходе)
+Plan: 25 of 27 — complete
+Status: Executing (gap-цикл №4, волна 26 следующая)
+Last activity: 2026-12-18 — 4.1-25 executed (бейдж 18.4px, self-center; пин ±0.5px)
 
 Progress: [██████████] 7/8 фаз + 4.1 plans 23/27 (4 gap-цикла UAT: цикл 4 в работе)
 
@@ -303,6 +303,8 @@ Recent decisions affecting current work:
 - [Phase 04.1]: [4.1-24] Спираль — 33 шага (16F/16B/1U, sum(ops)=21): приход-вертикали одним шагом — forward 3/5/8/10/13/15 (z1/a1/z2/a2/z3/ŷ), backward 19/24/29 (∂z3/∂z2/∂z1), hop-ы без оп; «∂»=s16 forward, update s33; числа переезжают на приход (гейты биндингов: value z1→s3 НЕ s2 и т.д., ∂z-грады с приходов, ∂a-гейты tanh-станций — с arrival слоя 21/26 по прежней семантике); поведенческие e2e-пины обеих сторон канона (после s2 н/д → после s3 все z1 разом); walk/опы/эталон/drill-рефы не тронуты
 - [Phase 04.1]: [4.1-24] Отклонения: Rule 1 (∂a-гейты tanh-станций — arrival слоя, юнит-гейт поймал), Rule 3 (пути тестов: compGraph в src/ui/graph/, formulaSubstitution в src/ui/operation/; scenarioTables снимок 24→33, formulaSubstitution records[11]→[17] — механическая переиндексация); гейты: 362 unit, lint 0, e2e 45 (новый тест 45 — backward-приходы), tsc 0; визуальный приход-маппинг — owner-UAT 🚩
 - [Phase 04.1]: [4.1-24] Индексы для приёмки: «∂» = клик 16; приходы forward 3/5/8/10/13/15, backward 19/24/29; update 33; L3_CLICKS=33 (динамический из спека); лента 33 пилюль — гейты 4.1-21 зелёные; для плана 25: blockers нет
+
+- [Phase 04.1]: [4.1-25] Бейдж фазы — компактный как до 4.1: h-10 снят (был 40px), факт 18.39px (padding 2px 8px + ui-label), пин toBeCloseTo(18.39, 0) в тесте 41; self-center на бейдже (футер-строка items-start, дельта 1.5px ≤ 3px); badgeFirst/badgeLeftOfIndicator зелёные; отклонений нет; для плана 27: stale-коммент App.tsx ~273–275 (упоминает h-10) — при DOCS-01 ревизии (файл вне writable-set 25); UAT 🚩: эстетика бейджа
 
 ### Pending Todos
 
