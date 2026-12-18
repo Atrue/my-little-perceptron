@@ -910,6 +910,76 @@ describe('Спираль: цепочка 33 — приход-шаги верти
 })
 
 /**
+ * Гейты класса ошибки владельца (gap-цикл 5, направление A — план 4.1-28;
+ * вердикт re-приёмки cycle 4 блока 1, «не ok», дословно: «На обратном шаге
+ * после * горят и посчитаны ноды для tanh, a2,2 и w2,1, хотя tanh должен
+ * гореть и быть посчитан только на следующем шаге. Плюс несоответствие по
+ * анимации: на всех других уроках при обратном распространении анимация
+ * идёт до выделенного элемента, а тут горит и после него. Нужна
+ * детерминированность везде»). Канон: один сдвиг за шаг; значение появляется
+ * на станции, куда пришла волна; анимация — строго ДО выделенного элемента;
+ * станция горит и считает только на СВОЁМ шаге.
+ */
+describe('Спираль: детерминированность backward — гейты класса (план 4.1-28, cycle 5)', () => {
+  const steps = SPIRAL_SCENARIO.render.steps
+
+  it('гейт «станция не на приходе»: hop-шаг (без оп) — ТОЛЬКО value-узлы, op-станций в группе нет (приход-шаги s22/s27/s32 — подмножество класса)', () => {
+    for (const [i, s] of steps.entries()) {
+      if (s.ops.length !== 0) continue
+      const opIds = [s.anchor, ...s.lit].filter((id) => id.startsWith('op:'))
+      expect(opIds, `s${String(i + 1)}: приход = value-узлы, станций нет (класс «приход без op:*»)`).toEqual([])
+    }
+  })
+
+  it('гейт «анимация до элемента»: КАЖДЫЙ backward-шаг — рёбра заданы, у каждого ребра конец анимации (from при реверсе) — lit/anchor шага, второй конец — источник волны (группа предыдущего шага); ребра «за lit» и «через lit дальше» невозможны', () => {
+    /** Группа шага (anchor + lit) и рёбра предыдущего шага — источник волны. */
+    const groupOf = (i: number): ReadonlySet<string> => new Set([steps[i]!.anchor, ...steps[i]!.lit])
+    for (let i = 16; i < 32; i++) {
+      const s = steps[i]!
+      expect(s.phase, `s${String(i + 1)}: backward-диапазон цепочки`).toBe('backward')
+      const group = groupOf(i)
+      const prev = groupOf(i - 1)
+      expect(s.edges.length, `s${String(i + 1)}: рёбра заданы ЯВНО (derive по backward-фазе удалён — edgesTouching дал бы ребро с from вне группы)`).toBeGreaterThan(0)
+      for (const e of s.edges) {
+        const endsInGroup = [group.has(e.from), group.has(e.to)].filter(Boolean).length
+        expect(endsInGroup, `s${String(i + 1)}: ребро ${e.from}->${e.to} — ровно один конец в группе шага`).toBe(1)
+        expect(group.has(e.from), `s${String(i + 1)}: ребро ${e.from}->${e.to} — конец анимации (реверс) на lit ${e.from}`).toBe(true)
+        expect(prev.has(e.to), `s${String(i + 1)}: ребро ${e.from}->${e.to} — идёт от источника волны ${e.to} (пара «в lit + из lit дальше» невозможна)`).toBe(true)
+      }
+    }
+    // update — без рёбер (подсветка параметров без анимации)
+    expect(steps[32]!.edges, 'update — рёбер нет').toEqual([])
+  })
+
+  it('инварианты цепочки перегейтчены: 33 шага (16F/16B/1U), sum(ops) = 21, приходы вееров s22/s27/s32, tanh-grad s23/s28', () => {
+    expect(steps).toHaveLength(33)
+    const phases = steps.map((s) => s.phase)
+    expect(phases.filter((p) => p === 'forward')).toHaveLength(16)
+    expect(phases.filter((p) => p === 'backward')).toHaveLength(16)
+    expect(phases.filter((p) => p === 'update')).toHaveLength(1)
+    expect(steps.reduce((acc, s) => acc + s.ops.length, 0)).toBe(21)
+    /** Группа шага: anchor + lit. */
+    const groupOf = (i: number): readonly string[] => [steps[i]!.anchor, ...steps[i]!.lit]
+    // приходы вееров — hop без оп, ТОЛЬКО value-узлы своего слоя
+    const arrivals: readonly (readonly [number, readonly string[]])[] = [
+      [21, [...Array.from({ length: 3 }, (_, m) => `W3[${String(m)}]`), 'a2[0]', 'a2[1]', 'a2[2]']],
+      [26, [...Array.from({ length: 9 }, (_, m) => `W2[${String(m)}]`), 'a1[0]', 'a1[1]', 'a1[2]']],
+      [31, [...Array.from({ length: 6 }, (_, m) => `W1[${String(m)}]`), 'x[0]', 'x[1]']],
+    ]
+    for (const [i, values] of arrivals) {
+      expect(steps[i]!.ops, `s${String(i + 1)}: приход веера — hop без оп`).toEqual([])
+      expect(steps[i]!.phase, `s${String(i + 1)}: backward`).toBe('backward')
+      expect([...groupOf(i)].sort(), `s${String(i + 1)}: только value-узлы (станции tanh — на своём шаге)`).toEqual([...values].sort())
+    }
+    // tanh-grad — следующий шаг за приходом: станции горят и считают ЗДЕСЬ
+    expect(steps[22]!.ops, 's23: tanh2-grad-опа').toEqual([14])
+    expect([...groupOf(22)].sort(), 's23: станции tanh2 горят').toEqual(['op:tanh2[0]', 'op:tanh2[1]', 'op:tanh2[2]'].sort())
+    expect(steps[27]!.ops, 's28: tanh1-grad-опа').toEqual([17])
+    expect([...groupOf(27)].sort(), 's28: станции tanh1 горят').toEqual(['op:tanh1[0]', 'op:tanh1[1]', 'op:tanh1[2]'].sort())
+  })
+})
+
+/**
  * Гейты нотации узлов и кликов op-станций (re-ревью 2026-12-15, блоки
  * 2.2/2.4, план 4.1-14): метки узлов трёх уроков — без квадратных скобок
  * (нижние индексы с запятой, 1-based — w1,1/b1/z1,1; субскрипт делает
