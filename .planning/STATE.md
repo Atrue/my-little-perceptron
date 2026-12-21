@@ -22,7 +22,7 @@ current_phase: "04.1"
 See: .planning/PROJECT.md (updated 2026-12-21)
 
 **Core value:** Пользователь сам пошагово исполняет forward/backward-pass готового сценария и видит каждый градиент числом — в браузере, без регистрации, по одной ссылке (первый шаг < 1 мин).
-**Current focus:** Milestone v1.3 phases complete — milestone-учёт (v1.4 naming) по решению владельца (ревизия ROADMAP D-64); advisory-хвосты 4.1 — REVIEW-триаж и docs-sync REQUIREMENTS (см. Blockers/Concerns)
+**Current focus:** Milestone v1.3 shipped и архивирован (2026-12-21) — следующий маилстоун через /gsd-new-milestone; открытые хвосты: UX-03 (мобильная читаемость), DOCS-06/UX-04 (parking D-35), H2/H3-валидация (D-24)
 
 ## Current Position
 
