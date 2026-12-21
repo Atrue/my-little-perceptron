@@ -590,4 +590,32 @@ describe('TrainingRun: sampleStepRecords — замороженные запис
     l1.advance()
     expect(l1.sampleStepRecords, 'бесшовная эпоха 2 — слоты не исполнены').toHaveLength(0)
   })
+
+  it('provenance входов — в ПРЕЗЕНТАЦИОННОЙ нумерации (ревью CodeRabbit PR #5): sgd ссылается на s7 (matvec-grad), не на walked-опу 6', () => {
+    const l1 = new TrainingRun(L1)
+    for (let i = 0; i < L1_STEPS; i++) l1.advance()
+    const sgd = l1.currentRecord!
+    expect(sgd.op, 'панель на update').toBe('sgd')
+    const dW = sgd.inputs.find((io) => io.sym.startsWith('∂L/∂W'))!
+    // walk-оп matvec-grad = 5 → строка канона «шаг 6»; презентационный
+    // matvec-grad — s7 (веер), s6 — add-grad. Ожидаем 7.
+    expect(dW.provenance, 'презентационный шаг matvec-grad').toBe('шаг 7 (matvec-grad)')
+    // hop-шаг (s3 — приход ŷ над add) — тоже презентационная нумерация
+    const l1b = new TrainingRun(L1)
+    l1b.advance()
+    l1b.advance()
+    l1b.advance()
+    const hop = l1b.sampleStepRecords[2]!
+    expect(hop.formula, 's3 — приход ŷ').toBe('ŷ = z + b')
+    for (const io of hop.inputs) {
+      if (io.provenance !== undefined && io.provenance.startsWith('шаг ')) {
+        const n = Number(/^шаг (\d+)/.exec(io.provenance)![1])
+        expect(n, `${io.sym}: номер — шагу презентации ≤ ${String(L1_STEPS)}`).toBeLessThanOrEqual(L1_STEPS)
+        expect(
+          L1.render.steps.some((s) => s.ops.includes(n - 1)),
+          'номер указывает на шаг презентации, исполняющий опу',
+        ).toBe(true)
+      }
+    }
+  })
 })

@@ -20,6 +20,33 @@ function stepProv(opIndex: number, spec: ScenarioModel): string {
   return `шаг ${String(opIndex + 1)} (${spec.ops[opIndex]!.op})`
 }
 
+const WALK_STEP_RE = /^шаг (\d+) \((.+)\)$/
+
+/** Презентационная нумерация provenance (ревью CodeRabbit PR #5): строка
+ *  buildStepRecord несёт walked-опу («шаг 6 (matvec-grad)» у урока 1), но
+ *  презентационная цепочка перенумерована (hidden-лосс исполняется молча
+ *  в клике «∂», приходы — hop-шаги): walk-оп адресуется первому шагу
+ *  презентации, который её исполняет. Нераспознанное (PROV_INPUT/TARGET/LR
+ *  и пр.) — строка как есть; walk-оп без шага презентации — как есть. */
+function presentationProvenance(spec: ScenarioModel, provenance: string): string {
+  const m = WALK_STEP_RE.exec(provenance)
+  if (m === null) return provenance
+  const walkOp = Number(m[1]) - 1
+  if (walkOp < 0 || walkOp >= spec.ops.length) return provenance
+  const idx = spec.render.steps.findIndex((s) => s.ops.includes(walkOp))
+  return idx < 0 ? provenance : `шаг ${String(idx + 1)} (${m[2]!})`
+}
+
+/** Копия записи с provenance-строками входов в презентационной нумерации;
+ *  числа и остальные поля — как есть (presentation-only, NFR-02: канон
+ *  buildStepRecord не тронут). */
+function withPresentationProvenance(record: StepRecord, spec: ScenarioModel): StepRecord {
+  const inputs = record.inputs.map((io) =>
+    io.provenance === undefined ? io : { ...io, provenance: presentationProvenance(spec, io.provenance) },
+  )
+  return { ...record, inputs }
+}
+
 /** Позиция walked-опы в маршруте сэмпла — lookup вместо формул 3K+…: форма
  *  walk зависит от активаций (identity-слой не порождает activate-шагов,
  *  D-64 п.4). Нет такого шага — ошибка: спек и walk разъехались. */
@@ -258,14 +285,17 @@ export function buildStepPresentation(
   spec: ScenarioModel = activeScenario(),
 ): StepRecord {
   const record = buildStepRecord(cursor, sourceOp, spec)
-  return {
-    ...record,
-    index: stepIndex,
-    phase: step.phase,
-    formula: step.formula,
-    formulas: step.formulas,
-    narrative: { ru: step.narrative },
-  }
+  return withPresentationProvenance(
+    {
+      ...record,
+      index: stepIndex,
+      phase: step.phase,
+      formula: step.formula,
+      formulas: step.formulas,
+      narrative: { ru: step.narrative },
+    },
+    spec,
+  )
 }
 
 /**
@@ -276,11 +306,15 @@ export function buildStepPresentation(
  * ЧИСТАЯ функция над снимком. resultSym шага переименовывает outputs.sym
  * копией записи (presentation-only, прецедент formulas 4.1-15) — drill-реф
  * результата hop-copy ('ŷ' на s3) резолвится в собственном шаге.
+ * Provenance-строки входов переписываются в презентационную нумерацию
+ * (ревью CodeRabbit PR #5): замороженная запись несёт walked-опу, drill —
+ * презентационный шаг (spec передаётся вызывающим; default — активный).
  */
 export function buildStepPresentationFromRecord(
   record: StepRecord,
   step: ScenarioStepMeta,
   stepIndex: number,
+  spec: ScenarioModel = activeScenario(),
 ): StepRecord {
   const presented: StepRecord = {
     ...record,
@@ -293,5 +327,5 @@ export function buildStepPresentationFromRecord(
   if (step.resultSym !== undefined) {
     presented.outputs = { ...presented.outputs, sym: step.resultSym }
   }
-  return presented
+  return withPresentationProvenance(presented, spec)
 }

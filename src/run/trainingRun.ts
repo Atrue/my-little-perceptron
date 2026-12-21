@@ -165,7 +165,7 @@ export class TrainingRun {
       // числа собственной записи шага-источника, план 4.1-20)
       const src = this.sampleStepRecords[this.stepOfOp[sourceOp]!] ?? null
       const records = [...this.sampleStepRecords]
-      records[this.stepIndex] = src !== null ? buildStepPresentationFromRecord(src, step, this.stepIndex) : null
+      records[this.stepIndex] = src !== null ? buildStepPresentationFromRecord(src, step, this.stepIndex, this.scenario) : null
       this.sampleStepRecords = records
     }
     // запись собственного слота — единый источник ленты/панели и drill
@@ -215,7 +215,7 @@ export class TrainingRun {
       const step = steps[i]!
       const prev = records[i - 1] ?? null
       if ((records[i] ?? null) === null && step.ops.length === 0 && prev !== null) {
-        records[i] = buildStepPresentationFromRecord(prev, step, i)
+        records[i] = buildStepPresentationFromRecord(prev, step, i, this.scenario)
       }
     }
     this.sampleStepRecords = records
@@ -436,7 +436,7 @@ export class TrainingRun {
         // источник ленты, панели и drill в обоих режимах (R3). Много-опные
         // шаги перезаписываются — слот держит последнюю опы (sourceOp).
         const records = [...this.sampleStepRecords]
-        records[step] = buildStepPresentationFromRecord(record, this.scenario.render.steps[step]!, step)
+        records[step] = buildStepPresentationFromRecord(record, this.scenario.render.steps[step]!, step, this.scenario)
         this.sampleStepRecords = records
       }
       if (this.recording) this.currentRecord = record
