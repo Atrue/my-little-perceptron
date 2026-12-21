@@ -24,6 +24,11 @@ export interface StepRecord {
   op: string
   layer: number
   formula: string
+  /** Построчные формулы шага презентации (план 4.1-15, блок 5.2): каждая
+   *  формула — своя строка панели операции. Заполняет только
+   *  buildStepPresentation (из ScenarioStepMeta.formulas); walked-записи
+   *  buildStepRecord поля не несут (formula первична). Числа не затрагивает. */
+  formulas?: readonly string[]
   narrative: { ru: string }
   inputs: TensorIo[]
   outputs: TensorIo

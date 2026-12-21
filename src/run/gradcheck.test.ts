@@ -10,10 +10,12 @@ import { buildModel, SampleCursor, type ModelSpec } from '../tensor'
  * градиентов. Исполняется ДО фиксации эталон-констант: двухступенчатая
  * честность против самозамкнутого эталона (снял с движка → сверил движком).
  *
- * Параметризована спеком (walk 3K+2+2K+1, loss-опа LOSS_OP = 3·net.length):
- * урок 1 «2x+10» и урок 2 «10x+y» (identity+MSE, D-51) — первый слой; спираль
- * (tanh×2 + sigmoid+BCE, D-52) — отдельным блоком с пертурбацией каждого веса
- * w1..b3 (многослойность). Все три урока библиотеки (D-54).
+ * Параметризована спеком (форма walk зависит от активаций — identity-уроки
+ * 4K+3 без activate-шагов, D-64 п.4; спираль 6K+3; backward-опа слоя
+ * расщеплена на add-grad/matvec-grad — UAT 2026-12-03 №8): урок 1 «2x+10» и
+ * урок 2 «10x+y» (без активации + MSE, D-51) — первый слой; спираль (tanh×2 +
+ * sigmoid+BCE, D-52) — отдельным блоком с пертурбацией каждого веса w1..b3
+ * (многослойность). Все три урока библиотеки (D-54).
  */
 
 const H = 1e-6
@@ -38,12 +40,14 @@ function specWithFlatWeight(spec: ScenarioModel, flatIndex: number, value: numbe
   return { net: spec.net, loss: spec.loss, startWeights }
 }
 
-/** Лосс сэмпла 1 на пересобранном графе (прогон до лосс-опы включительно). */
+/** Лосс сэмпла 1 на пересобранном графе (прогон до лосс-опы включительно;
+ *  позиция лосс-опы — lookup по walk: форма walk зависит от активаций). */
 function lossOf(spec: ScenarioModel, perturbed: ModelSpec): number {
   const model = buildModel(perturbed)
   const sample = spec.samples[0]!
   const cursor = new SampleCursor(model, sample.x, sample.y, spec.lr)
-  for (let op = 0; op <= 3 * spec.net.length; op++) cursor.advance()
+  const lossIdx = cursor.walk.findIndex((w) => w.kind === 'loss')
+  for (let op = 0; op <= lossIdx; op++) cursor.advance()
   return cursor.tensors.L!.data[0]!
 }
 

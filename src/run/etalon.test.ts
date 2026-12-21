@@ -9,9 +9,10 @@ import { ETALON_LESSON1_SAMPLE_1, type EtalonStep } from './etalon-constants'
  * константы эталонного сэмпла 1 по ВСЕМ операциям (forward + градиенты),
  * rel ≤ 1e-6 (abs-пол 1e-12); формулы и нарративы совпадают строкой.
  * Запись шагов идёт тем же buildStepRecord, что рендерит UI. Носитель —
- * урок 1 «2x+10» (D-51: identity + MSE): константы фазы 4, перекрёстно
- * проверенные gradcheck ДО фиксации (процесс 02-09; D-54 — эталон-регрессии
- * движка пересняты на «2x+10», legacy-эталоны удалены планом 04-06).
+ * урок 1 «2x+10» (без активации + MSE, D-51; 7 операций — identity удалён
+ * из walk (D-64 п.4), backward-опа слоя расщеплена на add-grad/matvec-grad —
+ * UAT 2026-12-03 №8): константы регенерированы процессом 02-09 (gradcheck
+ * в истории коммитов ДО констант; D-54 — единственный эталон библиотеки).
  */
 
 const REL_TOL = 1e-6
@@ -67,12 +68,21 @@ function expectEtalonMatch(spec: ScenarioModel, etalon: readonly EtalonStep[], l
 }
 
 describe('эталон-мостик: движок ↔ контрольные константы (сэмпл 1, стартовые веса)', () => {
-  it('урок 1 «2x+10» (identity + MSE, D-51): 8 операций; формулы/нарративы строкой, outputs/grads rel ≤ 1e-6', () => {
+  it('урок 1 «2x+10» (без активации + MSE, D-51/D-64): 7 операций; формулы/нарративы строкой, outputs/grads rel ≤ 1e-6', () => {
     expectEtalonMatch(LESSON1_SCENARIO, ETALON_LESSON1_SAMPLE_1, 'урок 1')
   })
 
   it('эталон покрывает walkthrough урока 1 целиком: по шагу на каждую операцию спека, типы операций совпадают', () => {
     expect(ETALON_LESSON1_SAMPLE_1.length).toBe(LESSON1_SCENARIO.ops.length)
+    expect(ETALON_LESSON1_SAMPLE_1.map((s) => s.op), 'типы операций эталона = спеку (backward расщеплён)').toEqual([
+      'matvec',
+      'add',
+      'mse',
+      'mse-grad',
+      'add-grad',
+      'matvec-grad',
+      'sgd',
+    ])
     for (let k = 0; k < LESSON1_SCENARIO.ops.length; k++) {
       expect(ETALON_LESSON1_SAMPLE_1[k]!.op, `оп ${String(k)}: тип операции`).toBe(LESSON1_SCENARIO.ops[k]!.op)
     }

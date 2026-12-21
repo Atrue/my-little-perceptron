@@ -126,10 +126,16 @@ function outputFormula(record: StepRecord, flatIndex: number): string | null {
       const o = need(`∂L/∂${L[k]!.h as string}`)
       return o === null ? null : passThrough(record, flatIndex, formulaOf({ kind: 'identity-grad', gOut: o[0]!, index: flatIndex }))
     }
-    case 'matvec-grad':
-    case 'affine-grad': {
+    case 'add-grad': {
+      // ∂L/∂b = ∂L/∂z — биас-часть backward-опы слоя (UAT 2026-12-03 №8):
+      // раскрытие-лист expander'а add-grad называет восходящий градиент,
+      // подстановка через passThrough (∂L/∂b[0] = ∂L/∂z[0] = −2)
+      const o = need(`∂L/∂${L[k]!.z as string}`)
+      return o === null ? null : passThrough(record, flatIndex, formulaOf({ kind: 'add-grad', gOut: o[0]!, index: flatIndex }))
+    }
+    case 'matvec-grad': {
       // выход ∂L/∂W [units, inputs]: плоский индекс → row/col по форме слоя
-      // (matvec-grad — имя опа спирали, affine-grad — линейных уроков)
+      // (вес/вход-часть backward-опы слоя, UAT 2026-12-03 №8)
       const o = need(`∂L/∂${L[k]!.z as string}`, inputSym(k))
       if (o === null) return null
       const inputs = record.outputs.shape[1] ?? 1
@@ -151,13 +157,16 @@ function outputFormula(record: StepRecord, flatIndex: number): string | null {
 }
 
 /** Контент tier 1 для ref: значение (resolveRef) + формула (выход операции)
- *  + градиент ∂L/∂sym при наличии. null — данных нет, тултип не показываем. */
-export function buildHintData(record: StepRecord | null, ref: string): HintData | null {
+ *  + градиент ∂L/∂sym при наличии. null — данных нет, тултип не показываем.
+ *  prefer 'input' (input-статьи словаря формулы, ревью CodeRabbit PR #5):
+ *  ref резолвится входом записи («до»); формулы выхода нет — символ в этой
+ *  позиции формулы используется как вход. */
+export function buildHintData(record: StepRecord | null, ref: string, prefer?: 'input'): HintData | null {
   if (record === null) return null
-  const resolved = resolveRef(record, ref)
+  const resolved = resolveRef(record, ref, prefer)
   if (resolved === null) return null
   const i = indexOf(ref)
-  const formula = resolved.sym === record.outputs.sym ? outputFormula(record, i) : null
+  const formula = prefer === 'input' ? null : resolved.sym === record.outputs.sym ? outputFormula(record, i) : null
   const gradValues =
     record.grads !== null && resolved.sym !== record.outputs.sym
       ? record.grads[`${GRAD_PREFIX}${resolved.sym}`]

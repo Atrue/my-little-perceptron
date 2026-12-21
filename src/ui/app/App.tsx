@@ -1,71 +1,88 @@
 import { run, swapLesson } from '../../run/run'
 import { useRunSlice } from '../../run/useRunSlice'
-import { netShapeOf } from '../../run/scenario'
+import { netShapeOf, type ScenarioModel } from '../../run/scenario'
 import { canonicalRedirect, parsePath } from '../../run/url'
-import type { Phase } from '../../tensor'
+import { formatKey } from '../../format'
 import { useEffect } from 'react'
 import { MotionConfig } from 'motion/react'
 import { useLocation, Router } from 'wouter'
 import { ComputationGraph } from '../graph/ComputationGraph'
-import { EpochSummary } from '../epoch/EpochSummary'
 import { ExamplesPanel } from '../dataset/ExamplesPanel'
-import { FormulaStrip } from '../formula/FormulaStrip'
-import { LinkPanel } from '../chain/LinkPanel'
 import { LossChart } from '../epoch/LossChart'
-import { Button, Card, CardAction, CardHeader, CardTitle, Kbd } from '../kit'
+import { ScatterView } from '../dataset/ScatterView'
+import { Card, CardAction, CardHeader, CardTitle } from '../kit'
 import { NumberDrilldown } from '../numbers/NumberDrilldown'
 import { OperationPanel } from '../operation/OperationPanel'
-import { ResultPanel } from '../dataset/ResultPanel'
-import { StepControls } from '../stepper/StepControls'
+import { FooterControls, PhaseBadge } from '../stepper/FooterControls'
 import { StepperBand } from '../stepper/StepperBand'
 import { LessonMenu } from './LessonMenu'
 import { ScenarioProvider } from '../scenario/ScenarioProvider'
 
 /**
- * Воркбенч walkthrough (01.2-01 «формула-хребет»): шапка-транспорт →
- * формула-строка на всю ширину (+панель звена при выборе) → горизонтальная
- * лента шагов (одна строка с автоскроллом к активной пилюле) → main — сетка
- * xl: сцена 8 (DAG + история полосой: график лосса | карточка «Примеры») |
- * правая колонка 4 («Результат» текущего примера + панель операции);
- * md — 2 колонки, mobile — одна. Статус-бар 48px: слева индикатор позиции,
- * справа hotkeys (LOSS/LR ушли в «Результат», пункт 8 UAT).
+ * Воркбенч walkthrough (4.1, D-64 п.7/10; каркас main — ревизия владельца
+ * UAT 2026-12-03 №2/№3, суперсеет схему «8+4» из D-64 п.10): шапка = h1 +
+ * LessonMenu (бейдж фазы переехал в футер — UAT 2026-12-03 №5, левый край —
+ * блок 6.3 re-ревью 2026-12-15; контролы прогона в футере с 4.1-05) → горизонтальная лента шагов (первая зона под шапкой) → main —
+ * ПЛОСКАЯ сетка xl 12 колонок × 2 трека (grid-template-rows:
+ * minmax(0,1fr) auto) без колонки-обёртки: верхний резиновый трек = карточка
+ * «Граф вычислений» (xl 8; зум, канва, скролл) + секция «Панель шага»
+ * (xl 4; операция / drill-down / экран эпохи) — выравнивание по вертикали
+ * гарантирует ОБЩИЙ grid-трек (top/height ячеек идентичны, ручных высот и
+ * синхронизации нет); нижний трек (auto) = три карточки по xl 4 на ВСЮ
+ * ширину, высота ряда фиксированная (xl:h-[300px] — середина диапазона
+ * ~288–320px блока 6.1 re-ревью 2026-12-15; ряд выше в ущерб высоте графа,
+ * граф остаётся flex-1-резиновым; ТОЧНАЯ ЦИФРА утверждается владельцем на
+ * UAT-приёмке — открытое подтверждение (в) re-ревью 2026-12-15,
+ * корректировка = правка одной константы; внутренний скролл):
+ * «Лосс по сэмплам» (CardAction — LOSS-метрика прогона) | «График»
+ * (scatter-канва датасета) | «Примеры» (таблица); левый край «Примеров» —
+ * на вертикали панели, левый край «Лосса» — на краю контента main.
+ * md — 2 колонки, mobile — стек по DOM-порядку ячеек: граф → панель →
+ * лосс → график → примеры. Футер измеримой высоты (xl:h-[48px] — высота
+ * кнопки контролов 40px (kit min-h-10) + вертикальные паддинги; ответ
+ * владельца п.5 2026-12-18: «уменьшаем на высоту чипа. Ориентируйся по
+ * высоте кнопки» — суперседит 72px под колонку «кнопка + чип под ней»
+ * плана 16, чип с ревью 2026-12-18 внутри кнопки; корректировка = правка
+ * одной константы): слева
+ * фазный бейдж — САМЫЙ ПЕРВЫЙ элемент (блок 6.3 re-ревью 2026-12-15),
+ * затем индикатор позиции, справа FooterControls; Kbd-чипы — ВНУТРИ
+ * кнопок справа от текста (ревью владельца 2026-12-18), hotkeys-строка
+ * удалена. ФУТЕР ВНЕ КЛЮЧА
+ * (фикс ревью плана 05): индикатор и контролы читают только useRunSlice/
+ * фасад run — useScenario футеру не нужен, поэтому <footer> — сибил
+ * keyed-поддерева урока: смена урока размонтирует поддерево, футер не
+ * перемонтируется (фокус/нажатия контролов переживают смену).
+ *
+ * «Результат» удалён (п.10): LR/тренд/вердикт зоны умерли — LOSS-метрика
+ * в шапке «Лосса», вердикты — в таблице «Примеров» (тот же предикат
+ * per-loss движка). Режимы «Примеров» разобраны (D-60..D-63): ScatterView —
+ * отдельная карточка, ExamplesPanel — только таблица.
+ *
  * Корень обёрнут в <Router> wouter@3.13.0 — библиотека локации (D-56):
  * hook-подписки/навигация строятся на ней (04-04); init-канонизация URL —
  * наша синхронная до первого рендера (wouter читает уже канонический URL).
- *
- * Транспорт в шапке: primary «Шаг» всегда в зоне досягаемости (удобство,
- * redesign); панель операции — уровень иерархии DOCS-02; на границе эпохи
- * слот занимает экран завершения эпохи, при drill — NumberDrilldown.
- * Слоты фиксированы (проекторная стабильность); лекционный режим — класс
- * .lecture на корне (CSS-переменные).
- *
- * URL (R3/D-55): путь /lesson-N-slug несёт только урок; корень, невалидное,
- * бывшие пути, ЛЮБОЙ хэш и query-string заменяются каноническим путём урока
- * через history.replaceState до первого рендера (роутинг — wouter@3.13.0
- * как библиотека локации; контракт и кламп — наш модуль url.ts).
  *
  * Поддерево урока (04-08, решение владельца) живёт под ScenarioProvider с
  * КЛЮЧОМ УРОКА: спек провайдер получает из прогона, таблицы урока держит как
  * memo по спеку. Смена урока меню или кнопками браузера = новый прогон =
  * другой ключ → React размонтирует старое поддерево: таблицы и локальное
- * состояние урока (зум/коллапс графа, hover, режимы панелей) уничтожаются
- * стандартным дестроем — семантика reload (D-59). Шапка с LessonMenu и
- * транспорт остаётся вне ключа и не перемонтируется — фокус после выбора
- * пункта возвращается на тот же триггер (клавиатурная доступность).
+ * состояние урока (зум/коллапс графа, hover) уничтожаются стандартным
+ * дестроем — семантика reload (D-59). Шапка с LessonMenu вне ключа и не
+ * перемонтируется — фокус после выбора пункта возвращается на тот же триггер
+ * (клавиатурная доступность); футер — тоже вне ключа (см. выше).
+ *
+ * URL (R3/D-55): путь /lesson-N-slug несёт только урок; корень, невалидное,
+ * бывшие пути, ЛЮБОЙ хэш и query-string заменяются каноническим путём урока
+ * через history.replaceState до первого рендера (роутинг — wouter@3.13.0
+ * как библиотека локации; контракт и кламп — наш модуль url.ts).
  */
 
-const PHASE_LABEL: Record<Phase, string> = {
-  forward: 'forward',
-  loss: 'loss',
-  backward: 'backward',
-  update: 'update',
-}
-
-const PHASE_COLOR_VAR: Record<Phase, string> = {
-  forward: '--color-phase-fwd',
-  loss: '--color-phase-loss',
-  backward: '--color-phase-bwd',
-  update: '--color-phase-upd',
+/** Семантика осей scatter-карточки «График» — per-урок из спека (RU-first):
+ *  входы по размерности сэмпла, цель — datasetMeta.target (bce — классы). */
+const scatterAxesLabel = (spec: ScenarioModel): string => {
+  const twoInputs = (spec.samples[0]?.x.length ?? 1) > 1
+  const target = spec.loss.kind === 'bce' ? 'классы' : (spec.datasetMeta?.target ?? 'y')
+  return twoInputs ? `оси: x₁, x₂ → ${target}` : `оси: x → ${target}`
 }
 
 // URL-канонизация (R3/D-55): pathname + search + hash читаются при старте —
@@ -90,11 +107,25 @@ export function App() {
   const sampleNumber = useRunSlice((r) => r.sampleIndex + 1)
   const stepNumber = useRunSlice((r) => r.stepInSample)
   const mode = useRunSlice((r) => r.mode)
-  const screen = useRunSlice((r) => r.screen)
   const record = useRunSlice((r) => r.currentRecord)
   const drill = useRunSlice((r) => r.drill)
-  const phase = record?.phase ?? spec.ops[0]!.phase
-  const phaseVar = PHASE_COLOR_VAR[phase]
+  const lossPoints = useRunSlice((r) => r.epochLossPoints)
+  const summaries = useRunSlice((r) => r.completedEpochs)
+  const runId = useRunSlice((r) => r.runId)
+  // LOSS-метрика (п.10) — последнее число лосса прогона: текущая эпоха
+  // (последняя точка) или конец последней завершённой (после тихого прыжка
+  // «Следующая эпоха»/«Следующий пример» и на старте новой эпохи); до
+  // первого шага — «н/д» (Empty, DESIGN.md §6). Fallback — ТОЛЬКО сводки
+  // текущего прогона (runId): после Reset история сессии живёт (лосс-чарт),
+  // но лосс прошлого прогона рядом со сброшенной моделью — неверная метрика
+  // (ревью CodeRabbit PR #5).
+  const runSummaries = summaries.filter((s) => s.runId === runId)
+  const lastLoss =
+    lossPoints.length > 0
+      ? lossPoints[lossPoints.length - 1]!
+      : runSummaries.length > 0
+        ? runSummaries.at(-1)!.lossAfter
+        : null
 
   // popstate-путь (D-55/D-59): URL — источник истины. wouter слушает history
   // (popstate + собственные pushState/replaceState-события), эта подписка —
@@ -121,142 +152,148 @@ export function App() {
     <Router>
       <MotionConfig reducedMotion="user">
         <div className={`flex min-h-screen flex-col bg-background font-sans text-on-surface xl:h-screen${mode === 'lecture' ? ' lecture' : ''}`}>
+      {/* Шапка = h1 + LessonMenu (UAT 2026-12-03 №5): бейдж фазы — в футере
+          (PhaseBadge, левый край — блок 6.3 re-ревью 2026-12-15); контролы
+          прогона в футере */}
       <header className="flex shrink-0 flex-wrap items-center gap-x-4 gap-y-2 border-b border-outline-variant px-4 py-2 xl:h-14">
-        {/* Заголовок + переключатель уроков (D-57): меню сразу справа от h1
-            (gap 4); h1 остаётся единственным Display-элементом экрана,
-            truncate сохраняется; mr-auto группы держит транспорт справа
-            (UX-03, flex-wrap уже есть) */}
         <div className="mr-auto flex min-w-0 items-center gap-1">
           <h1 className="app-heading min-w-0 shrink truncate">{scenarioTitle}</h1>
           <LessonMenu />
         </div>
-        <span
-          data-testid="phase-badge"
-          className="phase-badge ui-label"
-          style={{ background: `color-mix(in srgb, var(${phaseVar}) 14%, var(--color-surface-container-low))` }}
-        >
-          <span className="phase-dot" style={{ background: `var(${phaseVar})` }} />
-          {PHASE_LABEL[phase]}
-        </span>
-        <StepControls />
-        <Button
-          type="button"
-          variant="toggle"
-          data-testid="toggle-lecture"
-          className="ui-label"
-          aria-pressed={mode === 'lecture'}
-          onClick={() => run.toggleMode()}
-        >
-          Лекционный режим
-        </Button>
       </header>
 
       {/* Поддерево урока — под провайдером таблиц с КЛЮЧОМ УРОКА (04-08):
           смена урока = новый спек прогона = другой ключ → React размонтирует
-          старое поддерево (таблицы, зум/коллапс графа, режимы панелей);
+          старое поддерево (таблицы, зум/коллапс графа);
           провайдер DOM-узла не добавляет — раскладка без изменений */}
       <ScenarioProvider key={spec.id} spec={spec}>
-        {/* Формула-хребет (01.2-01): полная формула сети — навигационное ядро;
-            клик по символу выбирает звено (подсветка на диаграмме в 01.2-02+
-            панель звена под строкой) */}
-        <FormulaStrip />
-        <LinkPanel />
-
-        {/* Лента шагов — одна горизонтальная строка над сценой (testid step-band
-            сохранён — e2e-контракт); автоскролл к активной пилюле */}
+        {/* Лента шагов — одна горизонтальная строка, первая зона под шапкой
+            (testid step-band сохранён — e2e-контракт); автоскролл к активной
+            пилюле. Формула-хребет и панель звена удалены (D-64 п.1) */}
         <nav aria-label="Лента шагов сэмпла" className="step-nav">
           <StepperBand />
         </nav>
 
-        <main className="grid min-h-0 flex-1 grid-cols-1 gap-4 p-4 md:grid-cols-2 xl:grid-cols-12">
-          {/* Сцена (xl — 8 колонок): DAG 2-3-1 крупно — живые рёбра-веса,
-              активная op, клик → drill; ниже — история полосой (UX-05/UX-06).
-              Мобильный порядок: сцена первой — лента не закапывает диаграмму */}
-          <div className="flex min-h-0 flex-col gap-4 max-xl:order-first md:col-span-1 xl:col-span-8 xl:order-none">
-            <Card
-              aria-label="Слот графа вычислений"
-              data-testid="diagram-slot"
-              className="min-h-[320px] flex-1"
-            >
-              <CardHeader>
-                <span className="icon" aria-hidden="true">
-                  hub
-                </span>
-                {/* метка формы — канонические данные спека (D-53: «1-1-1»/
-                    «2-2-1»/«2-3-3-1»), fallback netShapeOf — прецедент
-                    LessonMenu 04-04; netShapeOf линейных уроков даёт
-                    «1-1»/«2-1» (однослойная net, 04-08, deferred №4) */}
-                <CardTitle>Граф вычислений {spec.shapeLabel ?? netShapeOf(spec)}</CardTitle>
-                <CardAction className="ui-label">живые значения и градиенты</CardAction>
-              </CardHeader>
-              <div className="screen min-h-0 flex-1">
-                <ComputationGraph record={record} />
-              </div>
-            </Card>
-            {/* История обучения (01.2-02; 01.2-05, пункт 3 UAT): полоса из двух
-                карточек — график лосса на оси сэмплов сессии | «Примеры»
-                (вся выборка XOR с вердиктами); таблица весов уступила место
-                истории звена в панели (LinkHistory); прогоны разделены */}
-            <div
-              aria-label="История обучения"
-              data-testid="history-zone"
-              className="grid min-h-0 grid-cols-1 gap-4 xl:h-60 xl:grid-cols-2"
-            >
-              <Card className="min-h-[220px] xl:min-h-0">
-                <CardHeader>
-                  <span className="icon" aria-hidden="true">
-                    monitoring
-                  </span>
-                  <CardTitle>Лосс по сэмплам</CardTitle>
-                  <CardAction className="ui-label">сэмплы сессии</CardAction>
-                </CardHeader>
-                <div className="screen min-h-0 flex-1">
-                  <LossChart />
-                </div>
-              </Card>
-              <ExamplesPanel />
+        <main className="grid min-h-0 flex-1 grid-cols-1 gap-4 p-4 md:grid-cols-2 xl:[grid-template-rows:minmax(0,1fr)_auto] xl:grid-cols-12">
+          {/* Верхний трек (UAT 2026-12-03 №2): карточка «Граф вычислений» и
+              секция «Панель шага» — ячейки ОДНОЙ строки грида, вертикальное
+              выравнивание гарантирует общий grid-трек (top/height идентичны
+              без ручных высот). Карточка графа: зум/канва/скролл во
+              flex-1-экране (п.10) */}
+          <Card
+            aria-label="Слот графа вычислений"
+            data-testid="diagram-slot"
+            className="min-h-0 md:col-span-1 xl:col-span-8"
+          >
+            <CardHeader>
+              <span className="icon" aria-hidden="true">
+                hub
+              </span>
+              {/* метка формы — канонические данные спека (D-53: «1-1-1»/
+                  «2-2-1»/«2-3-3-1»), fallback netShapeOf — прецедент
+                  LessonMenu 04-04 */}
+              <CardTitle>Граф вычислений {spec.shapeLabel ?? netShapeOf(spec)}</CardTitle>
+              <CardAction className="ui-label">живые значения и градиенты</CardAction>
+            </CardHeader>
+            <div className="screen min-h-0 flex-1">
+              <ComputationGraph record={record} />
             </div>
-          </div>
+          </Card>
 
-          {/* Правая колонка (xl — 4): «Результат» — текущий пример со всеми
-              входами, ŷ/L/тренд/вердикт + LOSS/LR (01.2-05, пункты 3/8 UAT) —
-              над панелью операции (операция / drill-down / экран эпохи) */}
-          <div className="flex min-h-0 flex-col gap-4 md:col-span-1 xl:col-span-4">
-            <ResultPanel />
-            <section aria-label="Панель шага" className="flex min-h-0 flex-1 flex-col">
-              {screen === 'epoch-end' ? (
-                <EpochSummary />
-              ) : drill !== null && record !== null ? (
-                <NumberDrilldown record={record} drill={drill} />
-              ) : (
-                <OperationPanel record={record} />
-              )}
-            </section>
-          </div>
+          {/* Панель шага (п.10) — верхний трек, xl 4: операция / drill-down;
+              экрана эпохи нет (ревью 2026-12-15, бесшовная граница);
+              высота = карточке графа (общий трек ряда);
+              мобильный тир — панель сразу под графом. Гейт ТОЛЬКО по drill
+              (план 4.1-20, ответ владельца 3): drill открывается и до первого
+              шага (record === null — «н/д»-разбор из спека), «кликабельно
+              всё — всегда» с начального экрана */}
+          <section aria-label="Панель шага" className="flex min-h-0 flex-col md:col-span-1 xl:col-span-4">
+            {drill !== null ? (
+              <NumberDrilldown record={record} drill={drill} />
+            ) : (
+              <OperationPanel record={record} />
+            )}
+          </section>
+
+          {/* Нижний трек (UAT 2026-12-03 №3): три карточки — прямые ячейки
+              main на всю ширину (по xl 4): левый край «Примеров» — на
+              вертикали панели, левый край «Лосса» — на краю контента main.
+              Высота ряда фиксированная (xl:h-[300px] — блок 6.1, середина
+              диапазона ~288–320px; цифра утверждается владельцем на
+              UAT-приёмке, корректировка = правка одной константы),
+              содержимое со внутренним скроллом, графики во viewBox без
+              обрезки */}
+          <Card className="min-h-[160px] xl:col-span-4 xl:h-[300px]">
+            <CardHeader>
+              <span className="icon" aria-hidden="true">
+                monitoring
+              </span>
+              <CardTitle>Лосс по сэмплам</CardTitle>
+              {/* LOSS-метрика (п.10; ex-зона «Результат»): моно-метка
+                  последнего числа лосса прогона; testid — e2e-контракт */}
+              <CardAction data-testid="loss-metric" className="ui-label num">
+                LOSS {lastLoss === null ? 'н/д' : formatKey(lastLoss)}
+              </CardAction>
+            </CardHeader>
+            <div className="screen min-h-0 flex-1 overflow-auto">
+              <LossChart />
+            </div>
+          </Card>
+          <Card className="min-h-[160px] xl:col-span-4 xl:h-[300px]">
+            <CardHeader>
+              {/* глиф scatter_plot (UAT 2026-12-03 №1 «нет иконки»): прежнее
+                  имя scatter_chart — лиатуры НЕТ в загруженном Material
+                  Symbols, рендерился текстовый фолбэк (playwright-проба
+                  measure 2026-12-03: span.icon 260px ≈ ширина строки
+                  против 20px у рендерящихся глифов; scatter_plot/bubble_
+                  chart/monitoring/hub/target — 20px). Зафиксировано: первый
+                  кандидат scatter_plot рендерится — фолбэк bubble_chart не
+                  потребовался */}
+              <span className="icon" aria-hidden="true">
+                scatter_plot
+              </span>
+              <CardTitle>График</CardTitle>
+              <CardAction className="ui-label">{scatterAxesLabel(spec)}</CardAction>
+            </CardHeader>
+            <div className="screen min-h-0 flex-1 overflow-auto">
+              <ScatterView />
+            </div>
+          </Card>
+          <ExamplesPanel />
         </main>
-
-        {/* Статус-бар 48px (DESIGN.md §4; 01.2-05, пункт 8 UAT): слева —
-            индикатор позиции (первый элемент), справа — hotkeys; LOSS/LR
-            переехали в карточку «Результат»; нарратив живёт в панели операции */}
-        <footer className="status-bar flex h-12 shrink-0 flex-wrap items-center gap-x-4 gap-y-1 px-4">
-          <span data-testid="step-indicator" className="ui-label whitespace-nowrap text-on-surface-variant">
-            {/* «Эпоха N · пример N · шаг N» — точный текст e2e-контракта
-                (smoke.spec.ts); разделитель держит один dot на литерал (63) */}
-            {[
-              ['Эпоха', epoch],
-              ['пример', sampleNumber],
-              ['шаг', stepNumber],
-            ]
-              .map((pair) => pair.join(' '))
-              .join(' · ')}
-          </span>
-          <span className="ml-auto hidden items-center gap-2 whitespace-nowrap text-on-surface-variant ui-label lg:flex">
-            <Kbd>Space</Kbd> шаг
-            <span className="meta-sep" aria-hidden="true" />
-            <Kbd>Esc</Kbd> к шагу
-          </span>
-        </footer>
       </ScenarioProvider>
+
+      {/* Футер ВНЕ keyed-поддерева урока (фикс ревью плана 05):
+          индикатор и контролы читают только useRunSlice/фасад run —
+          useScenario футеру не нужен; смена урока размонтирует поддерево
+          урока, футер не перемонтируется (фокус/нажатия контролов переживают
+          смену). Слева — фазный бейдж (САМЫЙ ПЕРВЫЙ элемент, блок 6.3
+          re-ревью 2026-12-15: вторая перевозка шапка → рядом с «Шагом»
+          4.1-09 → левый край) и индикатор позиции (e2e-контракт), справа —
+          FooterControls (кнопки с Kbd-чипом внутри справа, отступ от
+          границы; высота футера xl:h-[48px] — по высоте кнопки + паддинги,
+          ответ владельца п.5 2026-12-18, суперседит 72px плана 16;
+          ниже xl min-h с wrap — мобильный тир) */}
+      <footer className="status-bar flex min-h-12 shrink-0 flex-wrap items-start gap-x-4 gap-y-1 px-4 pt-1 xl:h-[48px]">
+        {/* Фазный бейдж — первый элемент футера, левый край (6.3); компактная
+            пилюля до-4.1-вида (цикл 4, блок 3 приёмки 2026-12-18 — план 4.1-25:
+            h-10 ряда кнопок снят как «слишком большой по высоте»), выравнивание
+            на ряд кнопок — self-center (центры совпадают), чипы Kbd висят ниже
+            колонок */}
+        <PhaseBadge />
+        <span data-testid="step-indicator" className="ui-label inline-flex h-10 items-center whitespace-nowrap text-on-surface-variant">
+          {/* «Эпоха N · пример N · шаг N» — точный текст e2e-контракта
+              (smoke.spec.ts); разделитель держит один dot на литерал (63) */}
+          {[
+            ['Эпоха', epoch],
+            ['пример', sampleNumber],
+            ['шаг', stepNumber],
+          ]
+            .map((pair) => pair.join(' '))
+            .join(' · ')}
+        </span>
+        <FooterControls />
+      </footer>
     </div>
       </MotionConfig>
     </Router>

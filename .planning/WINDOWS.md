@@ -1,10 +1,10 @@
 ---
 schema_version: 1
-open_count: 3
+open_count: 9
 waived_count: 1
 fixed_count: 7
-total_count: 11
-last_updated: 2026-11-25T07:05:35.086Z
+total_count: 17
+last_updated: 2026-12-07T09:36:01.242Z
 ---
 
 # Broken Windows Ledger
@@ -26,6 +26,12 @@ last_updated: 2026-11-25T07:05:35.086Z
 | 9 | 04 | deviation | src/tensor/expanders.test.ts | 1 | 04-06 Deviations №2: буквальный гейт GATES-UNTOUCHED неисполним вместе с D54-REMOVED — колокационный тест инварианта «drill-down = движок» импортировал XOR_SCENARIO и перепараметризован на спираль (a01e286); не-тестовые файлы src/tensor, .oxlintrc.json, src/structure.test.ts — без изменений. Прошу waive/подтвердить владельцу | waived | Подтверждено владельцем 2026-11-24: колокационный тест-инвариант «drill-down = движок» обязан следовать за составом реестра (XOR удалён по D-54); правка op-for-op только в src/tensor/expanders.test.ts, не-тестовые файлы src/tensor без изменений | 2026-11-24T17:53:01.399Z | 2026-11-24T18:28:10.947Z |
 | 10 | 04 | stub | src/ui/numbers/hint.ts |  | Тултип выхода градиентов активаций спирали (шаги 12 sigmoid-grad, 14 и 16 tanh-grad) без формулы подстановки: в записи activate-grad нет снапшота выхода активации — операнд формулы нечем взять из записи шага; так было до 04-08 (найдено тестом src/ui/numbers/hint.test.ts — пин известного пробела; вне плана — 04-stsenarii-klientskiy-routing-i-lektsionnyy-rezhim-revised-20/deferred-items.md №9) | open |  | 2026-11-25T06:56:34.629Z |  |
 | 11 | 04 | lint-warning | src/ui/scenario/ScenarioProvider.tsx | 29 | Новый warning lint-а (04-08, a2de8cd): react(only-export-components) в src/ui/scenario/ScenarioProvider.tsx — хук useScenario и компонент-провайдер в одном файле (Fast refresh работает только для файлов с одними компонентами); baseline предупреждений 18 → 19. Следствие решения плана 04-08 (маркер SCENARIO-PROVIDER требует createContext и useMemo в этом файле; тот же warning стоит на файлах кита) | open |  | 2026-11-25T07:05:35.086Z |  |
+| 12 | 4.1 | deviation | src/ui/dataset/ExamplesPanel.tsx |  | 4.1-08 deviation 1: Card className joined the bottom track (file outside Task 1 files list, required by plan's own layout gates) — auto-fixed, committed 9376060 | open |  | 2026-12-03T19:05:06.012Z |  |
+| 13 | 4.1 | deviation | e2e/smoke.spec.ts |  | 4.1-08 deviations 2/3/5: negative grep gate scoped to scenario specs (plan pattern caught unrelated HintData.note), removal-doc comments rephrased under the gate, e2e -g paren escaping — auto-fixed, committed 2096489 | open |  | 2026-12-03T19:05:06.150Z |  |
+| 14 | 4.1 | deviation | e2e/smoke.spec.ts |  | 4.1-09 deviations: plan grep literals -g "4)" are invalid regex (unmatched paren — escaped \\); plan test numbers 4a/16 map to actual spec (4a merged into 4 in 4.1-07; footer asserts live in 15, frames are 16) — asserts applied where they live + new 42; pre-existing test-15 pin on test-2 module var (stepwiseLossAfter) fails under isolated -g "5\\)" — out of scope, full-suite gate green | open |  | 2026-12-07T08:56:13.917Z |  |
+| 15 | 4.1 | deviation | src/ui/graph/frames.test.ts |  | 4.1-10 deviation 1: frames.test.ts added to Task 2 file slice (plan file list not closure-complete — loss-frame spec change broke its frame-count/membership gates); auto-fixed per Rule 3, committed fa495a1 | open |  | 2026-12-07T09:36:01.052Z |  |
+| 16 | 4.1 | deviation | src/run/scenario/types.ts |  | 4.1-10 deviation 2: hidden-flag removal staged to Task 3 (plan Task 2 action said drop the flag from op metas, but Task 2's own verify gate pnpm test would fail — trainingRun.test still filters by the field and the 5-click e2e contract is Task 3's slice); flag removed with the whole mechanism as one atomic slice, committed 5153c49; end state matches must_haves truth #4 | open |  | 2026-12-07T09:36:01.146Z |  |
+| 17 | 4.1 | deviation | src/run/scenario/bindings.ts |  | 4.1-10 deviation 3: bindings.ts added to Task 2 slice (lossChain factory — PATTERNS rule: spec bindings are built only via factories) and compGraph matvec gate narrowed to op:matvec ids (glyph dot no longer identifies matvec — BCE loss stations are also dot); committed fa495a1 | open |  | 2026-12-07T09:36:01.242Z |  |
 
 ````json
 [
@@ -169,6 +175,84 @@ last_updated: 2026-11-25T07:05:35.086Z
     "status": "open",
     "reason": "",
     "recorded_at": "2026-11-25T07:05:35.086Z",
+    "resolved_at": null,
+    "milestone": "v1.3"
+  },
+  {
+    "id": 12,
+    "kind": "deviation",
+    "phase": "4.1",
+    "file": "src/ui/dataset/ExamplesPanel.tsx",
+    "line": null,
+    "description": "4.1-08 deviation 1: Card className joined the bottom track (file outside Task 1 files list, required by plan's own layout gates) — auto-fixed, committed 9376060",
+    "status": "open",
+    "reason": "",
+    "recorded_at": "2026-12-03T19:05:06.012Z",
+    "resolved_at": null,
+    "milestone": "v1.3"
+  },
+  {
+    "id": 13,
+    "kind": "deviation",
+    "phase": "4.1",
+    "file": "e2e/smoke.spec.ts",
+    "line": null,
+    "description": "4.1-08 deviations 2/3/5: negative grep gate scoped to scenario specs (plan pattern caught unrelated HintData.note), removal-doc comments rephrased under the gate, e2e -g paren escaping — auto-fixed, committed 2096489",
+    "status": "open",
+    "reason": "",
+    "recorded_at": "2026-12-03T19:05:06.150Z",
+    "resolved_at": null,
+    "milestone": "v1.3"
+  },
+  {
+    "id": 14,
+    "kind": "deviation",
+    "phase": "4.1",
+    "file": "e2e/smoke.spec.ts",
+    "line": null,
+    "description": "4.1-09 deviations: plan grep literals -g \"4)\" are invalid regex (unmatched paren — escaped \\); plan test numbers 4a/16 map to actual spec (4a merged into 4 in 4.1-07; footer asserts live in 15, frames are 16) — asserts applied where they live + new 42; pre-existing test-15 pin on test-2 module var (stepwiseLossAfter) fails under isolated -g \"5\\)\" — out of scope, full-suite gate green",
+    "status": "open",
+    "reason": "",
+    "recorded_at": "2026-12-07T08:56:13.917Z",
+    "resolved_at": null,
+    "milestone": "v1.3"
+  },
+  {
+    "id": 15,
+    "kind": "deviation",
+    "phase": "4.1",
+    "file": "src/ui/graph/frames.test.ts",
+    "line": null,
+    "description": "4.1-10 deviation 1: frames.test.ts added to Task 2 file slice (plan file list not closure-complete — loss-frame spec change broke its frame-count/membership gates); auto-fixed per Rule 3, committed fa495a1",
+    "status": "open",
+    "reason": "",
+    "recorded_at": "2026-12-07T09:36:01.052Z",
+    "resolved_at": null,
+    "milestone": "v1.3"
+  },
+  {
+    "id": 16,
+    "kind": "deviation",
+    "phase": "4.1",
+    "file": "src/run/scenario/types.ts",
+    "line": null,
+    "description": "4.1-10 deviation 2: hidden-flag removal staged to Task 3 (plan Task 2 action said drop the flag from op metas, but Task 2's own verify gate pnpm test would fail — trainingRun.test still filters by the field and the 5-click e2e contract is Task 3's slice); flag removed with the whole mechanism as one atomic slice, committed 5153c49; end state matches must_haves truth #4",
+    "status": "open",
+    "reason": "",
+    "recorded_at": "2026-12-07T09:36:01.146Z",
+    "resolved_at": null,
+    "milestone": "v1.3"
+  },
+  {
+    "id": 17,
+    "kind": "deviation",
+    "phase": "4.1",
+    "file": "src/run/scenario/bindings.ts",
+    "line": null,
+    "description": "4.1-10 deviation 3: bindings.ts added to Task 2 slice (lossChain factory — PATTERNS rule: spec bindings are built only via factories) and compGraph matvec gate narrowed to op:matvec ids (glyph dot no longer identifies matvec — BCE loss stations are also dot); committed fa495a1",
+    "status": "open",
+    "reason": "",
+    "recorded_at": "2026-12-07T09:36:01.242Z",
     "resolved_at": null,
     "milestone": "v1.3"
   }

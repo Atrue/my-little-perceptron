@@ -76,6 +76,12 @@ export class SampleCursor {
       }
       case 'add':
         t.zPost[w.layer] = t.zPre[w.layer]!.add(this.model.biases[w.layer]!)
+        // identity-слой — проходной (D-64 п.4): шага activate нет, h = zPost
+        // (alias: loss читает h[K-1], mse-grad сеет grad на h — цепь backward
+        // сходится бит-в-бит с прежней семантикой identity-активации)
+        if (this.model.layers[w.layer]!.activation === 'identity') {
+          t.h[w.layer] = t.zPost[w.layer]!
+        }
         break
       case 'activate': {
         const act = w.activation
@@ -97,9 +103,14 @@ export class SampleCursor {
       case 'activate-grad':
         t.h[w.layer]!.runBackward()
         break
-      case 'affine-grad':
-        // add: градиенты биаса и pre-bias-суммы; затем matvec: веса и вход слоя
+      case 'add-grad':
+        // backward суммы слоя (первый шаг пары, UAT 2026-12-03 №8): градиенты
+        // биаса и pre-bias-суммы
         t.zPost[w.layer]!.runBackward()
+        break
+      case 'matvec-grad':
+        // backward матвека слоя (второй шаг пары): веса и вход слоя — тот же
+        // порядок вызовов, что у прежней общей backward-опы (zPost → zPre)
         t.zPre[w.layer]!.runBackward()
         break
       case 'sgd': {

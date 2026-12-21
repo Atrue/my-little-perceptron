@@ -334,8 +334,25 @@ sub { /* подстрочные индексы (план Б §5.5: ASCII z1 + <s
   grid-auto-flow: column;
   grid-auto-columns: minmax(108px, max-content);
   gap: 4px;
+  /* Одна фиксированная строка (блок 2.1 re-ревью 2026-12-15): высота полосы
+     не зависит от содержимого пилюль (появление числа/смена лейбла) —
+     22px = фикс-высота пилюли (.step-pill). СКРОЛЛ (ответ владельца п.2
+     2026-12-18, урок 3: «под шапкой на линии параметров появляется скролл,
+     из-за чего совсем не видно параметров»): вертикального скролла нет
+     НИКОГДА (overflow-y hidden), горизонтальный скроллбар НЕВИДИМ
+     (scrollbar-width none + ::-webkit-scrollbar display none — WebKit/
+     Safari; вариант «невидимый» дискреции владельца «невидимый или
+     всплывает при наведении — что проще»): скроллбар больше не съедает
+     часть полосы 22px — пилюли целиком видны; прокрутка колёсиком/drag и
+     автоскролл scrollIntoView (StepperBand) работают при скрытом
+     скроллбаре */
+  height: 22px;
   overflow-x: auto;
-  scrollbar-width: thin;
+  overflow-y: hidden;
+  scrollbar-width: none;
+}
+.step-band::-webkit-scrollbar {
+  display: none;
 }
 /* Travel-гало (точка 1 D-47, движок D-50): акцент активной пилюли (ring +
    тинт) переезжает к новой пилюле одним оверлеем — позиция = f(структуры)
@@ -360,6 +377,11 @@ sub { /* подстрочные индексы (план Б §5.5: ASCII z1 + <s
   align-items: baseline;
   gap: 4px;
   min-width: 0;
+  /* Фикс-высота (блок 2.1 re-ревью 2026-12-15; известный сдвиг 4.1-07):
+     «пусто → число» и различие метрик mono-буквы/цифры не меняют габарит.
+     Border-box учтён (прецедент DPR2-детерминизма e2e-конфига): 4px padding
+     ×2 + фикс-слот строки 14px (line-height метрик ниже) = 22px */
+  height: 22px;
   padding: 4px 8px;
   border-radius: 4px;
   background: var(--color-surface-container);
@@ -373,10 +395,12 @@ sub { /* подстрочные индексы (план Б §5.5: ASCII z1 + <s
   border-radius: 9999px;
   flex: none;
 }
-.step-pill-label { /* моно-лейбл LHS формулы: z1, ŷ, ∂L/∂W1… (waive 64) */
+.step-pill-label { /* моно-лейбл LHS формулы: z1, ŷ, ∂ŷ/∂b1… (waive 64) */
   font-family: var(--font-mono);
   font-size: 11px;
-  line-height: 1.2;
+  /* Фикс-слот строки 14px: метрики буквы и <sub>-индекса (sub { line-height: 0 })
+     не меняют габарит пилюли (блок 2.1 re-ревью 2026-12-15) */
+  line-height: 14px;
   color: var(--color-on-surface-variant);
   white-space: nowrap;
   overflow: hidden;
@@ -384,10 +408,12 @@ sub { /* подстрочные индексы (план Б §5.5: ASCII z1 + <s
 }
 .step-pill-value { /* mono-значение шага — табличные цифры; пусто до вычисления */
   margin-left: auto;
-  min-width: 4ch;
+  min-width: 4ch; /* резерв слота: «пусто — та же позиция», как station-value графа */
   font-family: var(--font-mono);
   font-size: 12px;
-  line-height: 1.2;
+  /* Тот же фикс-слот строки, что у лейбла: mono-цифра ≠ буква по метрикам —
+     габарит один (блок 2.1 re-ревью 2026-12-15) */
+  line-height: 14px;
   font-variant-numeric: tabular-nums;
   color: var(--color-on-surface);
   white-space: nowrap;
@@ -411,160 +437,14 @@ sub { /* подстрочные индексы (план Б §5.5: ASCII z1 + <s
   50% { opacity: 0.4; }
 }
 
-/* Формула-строка (01.2-01) — навигационное ядро: полная формула сети
-   (forward · лосс · update) полосой на всю ширину между шапкой и лентой.
-   Числовой слой продукта — моно; символы — кнопки выбора звена (aria-pressed
-   → primary-тинт 12%), скобки/операторы — текст; разделитель · несёт фазный
-   цвет токена (inline-стилем из компонента). Hand-rolled, без KaTeX. */
-.formula-strip {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: baseline;
-  column-gap: 20px;
-  row-gap: 4px;
-  padding: 8px 16px;
-  border-bottom: 1px solid var(--color-outline-variant);
-  font-family: var(--font-mono);
-  font-size: var(--num-size);
-  line-height: 1.3;
-  font-variant-numeric: tabular-nums;
-}
-.formula-seg {
-  display: inline-flex;
-  align-items: baseline;
-  gap: 3px;
-  white-space: nowrap;
-}
-.formula-sep {
-  font-weight: 700;
-}
-.formula-sym {
-  margin: 0;
-  padding: 0 1px;
-  border: 0;
-  border-radius: 3px;
-  background: transparent;
-  color: inherit;
-  font: inherit;
-  cursor: pointer;
-  text-decoration: underline dotted;
-  text-underline-offset: 4px;
-  transition: background-color 150ms ease-out, color 150ms ease-out;
-}
-.formula-sym:hover {
-  color: var(--color-primary);
-}
-.formula-sym[aria-pressed="true"] {
-  background: color-mix(in srgb, var(--color-primary) 12%, transparent);
-  color: var(--color-primary);
-}
-
-/* Панель звена (01.2-01): раскрывается под формульной строкой при выборе
-   символа — заголовок + формула звена (крупно) + живые числа звена;
-   крестик/Esc снимают выбор. Существующие токены, без новых цветов. */
-.link-panel {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 8px 24px;
-  padding: 8px 16px;
-  border-bottom: 1px solid var(--color-outline-variant);
-  background: var(--color-surface-container-low);
-}
-.link-close { /* компактный крестик снятия выбора (меньше .btn-стандарта) */
-  min-height: 0;
-  padding: 4px;
-}
-.link-panel-main {
-  display: flex;
-  flex-direction: column;
-  gap: 2px;
-}
-.link-formula { /* формула звена — крупно (паттерн result-value) */
-  font-size: calc(var(--num-size) * 1.25);
-}
-.link-numbers {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: baseline;
-  gap: 4px 24px;
-}
-
-/* История звена (01.2-02, пункт 4 ТЗ): раскрывающаяся секция панели звена
-   (details-паттерн, свёрнута по умолчанию) — спарклайн/мини-таблица по
-   сэмплам; границы эпох — тик/левая граница столбца, границы прогонов —
-   вертикаль/жирная граница; live-значение отдельной строкой; потолок ~40
-   точек («+N раньше»). Существующие токены, без новых цветов. */
-.link-history {
-  flex-basis: 100%; /* панель звена — flex-wrap: история на всю ширину */
-  min-width: 0;
-}
-.link-history-summary {
-  cursor: pointer;
-  color: var(--color-on-surface-variant);
-  user-select: none;
-}
-.link-history-summary:hover {
-  color: var(--color-primary);
-}
-.link-history-body {
-  display: flex;
-  flex-direction: column;
-  gap: 4px;
-  padding-top: 2px;
-}
-.link-history-cap { /* «+N раньше» — индикация скрытых точек за потолком */
-  color: var(--color-on-surface-variant);
-}
-.link-history-single {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 8px 16px;
-}
-.link-sparkline {
-  display: block;
-  width: 100%;
-  max-width: 280px;
-  height: 44px;
-}
-.link-history-last,
-.link-history-live {
-  color: var(--color-on-surface);
-}
-.link-history-scroll {
-  overflow-x: auto;
-  max-width: 100%;
-}
-.link-history-table {
-  width: 100%;
-  border-collapse: collapse;
-  white-space: nowrap;
-}
-.link-history-table th,
-.link-history-table td {
-  padding: 0 6px;
-  font-size: calc(var(--num-size) * 0.75);
-}
-.link-history-table .text-right {
-  text-align: right;
-}
-.link-history-rowhead { /* метки компонент звена (W1[0,0]…) — моно, weight 400 */
-  text-align: left;
-  font-weight: 400;
-  color: var(--color-on-surface);
-}
-.link-history-table .col-epoch-start { /* граница эпохи — волосок */
-  border-left: 1px solid var(--color-outline-variant);
-}
-.link-history-table .col-run-start { /* граница прогона — жирнее */
-  border-left: 2px solid var(--color-outline);
-}
-
-/* Статус-бар (DESIGN.md §4; 01.2-05): фиксированный футер 48px (sticky
-   bottom — прибит к нижней кромке вьюпорта), слева индикатор позиции,
-   справа hotkeys; LOSS/LR живут в карточке «Результат»; backdrop-blur
-   разрешён только хрому. */
+/* Статус-бар (DESIGN.md §4; 4.1 п.7; ревью владельца 2026-12-18): sticky-
+   футер измеримой высоты (xl:h-[48px] на App-футере — высота кнопки
+   контролов 40px + паддинги: ответ владельца п.5 2026-12-18 «уменьшаем на
+   высоту чипа. Ориентируйся по высоте кнопки», суперседит 72px под колонку
+   «кнопка + чип под ней» плана 16; ниже xl min-h-12 с wrap), слева фазный
+   бейдж — первый элемент (PhaseBadge) и индикатор позиции, справа
+   FooterControls — кнопки с Kbd-чипом ВНУТРИ справа от текста, с отступом
+   от границы; backdrop-blur разрешён только хрому. */
 .status-bar {
   position: sticky;
   bottom: 0;
@@ -573,46 +453,26 @@ sub { /* подстрочные индексы (план Б §5.5: ASCII z1 + <s
   background: color-mix(in srgb, var(--color-background) 85%, transparent);
   backdrop-filter: blur(8px);
 }
-.meta-sep { /* волосяной разделитель мета-групп (вместо middle-dot строк) */
-  width: 1px;
-  height: 14px;
-  background: var(--color-outline-variant);
-}
-/* Kbd — kit Kbd (D-43, 03-02): .kbd удалён с последним потребителем */
+/* Kbd — kit Kbd (D-43, 03-02): .kbd удалён с последним потребителем;
+   .meta-sep удалён вместе с hotkeys-строкой футера (4.1 п.7) */
 
-/* Зона результата (redesign): ŷ/y/L крупным моно — акцент на результате.
-   Лекционный режим масштабирует через --num-size; вес 400 (DESIGN.md §3). */
-.result-value {
-  font-family: var(--font-mono);
-  font-size: calc(var(--num-size) * 1.25);
-  font-weight: 400;
-  line-height: 1.2;
-  font-variant-numeric: tabular-nums;
-}
-.result-trend { /* тренд L против предыдущей лосс-точки — нейтральный глиф */
-  font-size: 0.7em;
-  color: var(--color-on-surface-variant);
-}
-
-/* «Примеры» (01.2-02; 01.2-05 — карточка полосы истории): вся обучающая
-   выборка — вход x → метка y, у пройденных текущей эпохи ŷ + вердикт ✓/✗;
-   текущий пример подсвечен primary-тинтом и обводкой. Строки — индикаторы
-   (forward-only): не кнопки, клика назад нет. */
+/* «Примеры» (01.2-02; 01.2-07 — таблица-датасет): колонки = переменные
+   урока, у пройденных текущей эпохи живое ŷ; текущий пример подсвечен
+   travel-гало строки (.samples-row-halo) и тинтом current-строки. Строки —
+   индикаторы (forward-only): не кнопки, клика назад нет. */
 .samples-list {
   display: flex;
   flex-direction: column;
   gap: 2px;
 }
-.sample-row {
-  display: flex;
-  align-items: baseline;
-  gap: 12px;
-  padding: 2px 8px;
-  border: 1px solid transparent;
-  border-radius: 4px;
-}
+/* Строки таблицы «Примеров» (01.2-07): legacy flex-бокс списка (display:flex +
+   padding/border/radius эпохи .samples-list) ломал колонную сетку — flex
+   blockified td до block, каждая строка версталась независимо и колонки
+   разъезжались по вертикали (блок 8.2 re-ревью 2026-12-15, дефект 6.2 «в
+   столбце x находится вся строка»). Теперь строки — обычные table-row одной
+   таблицы: границы колонок общие. Класс остаётся маркером e2e
+   (.sample-row/.sample-row-current) и носителем фона current-строки. */
 .sample-row-current {
-  border-color: var(--color-primary);
   background: color-mix(in srgb, var(--color-primary) 8%, transparent);
 }
 .sample-io { /* вход → метка: моно, всегда видна */
@@ -771,37 +631,12 @@ circle.diag-hit:focus-visible {
   transition: transform 250ms cubic-bezier(0, 0, 0.2, 1);
 }
 
-/*
- * Цепь-станций диаграммы (01.2-04, пункты 1/2/4/6/7 UAT): раскладка по
- * формуле пример → x → z1(+b1) → tanh → a1 → z2(+b2) → σ → ŷ → BCE → L.
- * Значения станций — ВНУТРИ узлов (буква сверху, живое число снизу); вход x
- * вписан в цепь маркером «пример k» и подводами-пунктирами (звено x
- * подсвечивает и их); биасы — чипы «+b₁ⱼ» станций сумм; лосс — плашка BCE +
- * узел L. Стили — строго на существующих токенах.
- *
- * Подсветка выбранного звена (selectionGeometry) — primary: мятный внешний
- * кейсинг рёбер (+6px против амбер-кейсинга +3px активной op), ринг узлов,
- * обводка+тинт 10% плашек/чипов/подводов — отличима от амбера активной
- * операции (D-25) и сосуществует с ней. Подписи весов видны и на выбранном
- * звене. data-selection на svg-корне — e2e-хук (01.2-03).
+ * Стили старой диаграммы-станций (01.2-04): с 2.1 граф вычислений переехал
+ * на g-node/diag-edge-классы — классы ниже НЕ используются TSX (мёртвые
+ * правила; удаление — отдельная чистка, вне скоупа 4.1-02). Сервер подсветки
+ * выбранного звена (селкейсинг рёбер, ринг узлов, primary-правила станций)
+ * удалён вместе с звеньевым слоем (D-64 п.1).
  */
-.diag-edge-selcasing {
-  stroke-linecap: round;
-  stroke-width: calc((var(--w) + 6) * var(--edge-scale, 1));
-  opacity: 0; /* постоянный рендер, видимость классом (паттерн кейсинга R5) */
-}
-.diag-edge-g.diag-selected .diag-edge-selcasing {
-  opacity: 1;
-}
-.diag-node-selring {
-  fill: none;
-  stroke: var(--color-primary);
-  stroke-width: 2;
-  opacity: 0;
-}
-.diag-node-selring.on {
-  opacity: 1;
-}
 .diag-sample-marker { /* маркер источника-примера «пример k» */
   fill: var(--color-surface-container);
   stroke: var(--color-outline-variant);
@@ -819,9 +654,6 @@ circle.diag-hit:focus-visible {
   stroke-dasharray: 2 3;
   fill: none;
   pointer-events: none;
-}
-.diag-feed-g.diag-selected .diag-feed {
-  stroke: var(--color-primary); /* звено x подсвечивает и подводы (Gap 1) */
 }
 .diag-node-value { /* живое число станции внутри узла (буква сверху, число снизу) */
   font-family: var(--font-mono);
@@ -867,31 +699,6 @@ circle.diag-hit:focus-visible {
 .diag-bias-g.active .diag-bias-chip {
   stroke: var(--color-tertiary);
   fill: color-mix(in srgb, var(--color-tertiary) 12%, var(--color-surface-container));
-}
-/* выбранное звено: primary на станциях (тинт 10% — паттерн активной op) */
-.diag-selected .diag-bias-chip {
-  stroke: var(--color-primary);
-  fill: color-mix(in srgb, var(--color-primary) 10%, var(--color-surface-container));
-}
-.diag-selected .diag-bias-chip-label {
-  fill: var(--color-primary);
-}
-.diag-selected .diag-node-value {
-  fill: var(--color-primary);
-}
-.diag-selected .diag-plate {
-  stroke: var(--color-primary);
-  fill: color-mix(in srgb, var(--color-primary) 10%, transparent);
-}
-.diag-selected .diag-plate-label {
-  fill: var(--color-primary);
-}
-.diag-selected .diag-out-label {
-  fill: var(--color-primary);
-}
-/* подписи весов: активная op, hover и выбранное звено (анти-«стена цифр») */
-.diag-edge-g.diag-selected .diag-edge-label {
-  opacity: 1;
 }
 
 /*
@@ -1038,10 +845,6 @@ circle.diag-hit:focus-visible {
   fill: var(--color-on-surface);
   font-size: calc(10px * var(--diag-scale, 1));
 }
-.g-node-value-over { /* значение НАД блоком, когда не влезло (2.1-02, фикс 5) */
-  fill: var(--color-on-surface-variant);
-  font-size: calc(9px * var(--diag-scale, 1));
-}
 /* Рамка-нейрон (2.1-03, фикс 4): слабый полупрозрачный фон-контейнер */
 .g-frame-box {
   fill: color-mix(in srgb, var(--color-surface-container) 45%, transparent);
@@ -1072,7 +875,6 @@ circle.diag-hit:focus-visible {
 .g-op-label {
   pointer-events: none;
 }
-.g-node-selring,
 .g-op circle {
   fill: var(--color-surface-container);
   stroke: var(--color-outline-variant);
@@ -1090,46 +892,6 @@ circle.diag-hit:focus-visible {
 .g-node.active .g-node-box {
   stroke: var(--color-tertiary); /* амбер активного шага (лента) */
   stroke-width: 3;
-}
-.g-op.diag-selected circle,
-.g-node.diag-selected .g-node-box {
-  stroke: var(--color-primary); /* мятный primary выбранного звена цепи */
-  stroke-width: 3;
-}
-.g-node-selring {
-  fill: none;
-  stroke: var(--color-primary);
-  stroke-width: 2;
-  opacity: 0;
-}
-.g-node.diag-selected .g-node-selring,
-.g-op.diag-selected .g-node-selring {
-  opacity: 1;
-}
-.g-tip { /* hover-тултип рёбра: fwd/bwd значения источника; верхний слой SVG (2.1-02) */
-  opacity: 0;
-  pointer-events: none;
-  transition: opacity 120ms ease;
-  text-anchor: middle;
-}
-.g-tip.visible {
-  opacity: 1;
-}
-.g-tip rect {
-  fill: var(--color-surface-container-high);
-  stroke: var(--color-outline-variant);
-}
-.g-tip text {
-  fill: var(--color-on-surface);
-  font-size: calc(10px * var(--diag-scale, 1));
-}
-.g-tip .g-tip-bwd {
-  fill: var(--color-on-surface-variant);
-}
-@media (prefers-reduced-motion: reduce) {
-  .g-tip {
-    transition: none;
-  }
 }
 .graph-zoom { /* контролы масштаба канвы: sticky-угол полосы прокрутки */
   position: sticky;
@@ -1150,14 +912,16 @@ circle.diag-hit:focus-visible {
   overflow-x: auto;
   min-height: 0;
 }
-/* Режим «График» карточки «Примеры» (04-05, D-62): SVG-scatter — квадратная
-   канва container-lowest («экран»), растягивается по ширине карточки;
+/* Карточка «График» — SVG-scatter (4.1-05, D-62; размеры — от контейнера
+   UAT 2026-12-03 №1): канва умещается в экран карточки (flex-слот h-56 на
+   xl) без обрезки/переполнения — width/height 100% + viewBox-квадрат
+   (preserveAspectRatio по умолчанию вписывает геометрию без искажения);
    раскладка — чистая функция scatterLayout (детерминизм двойных прогонов);
    точки/тики масштабируются лекционным --diag-scale через CSS r/font-size */
 .samples-scatter {
   display: block;
   width: 100%;
-  height: auto; /* квадрат через viewBox */
+  height: 100%;
   background: var(--color-surface-container-lowest);
   font-variant-numeric: tabular-nums;
 }
@@ -1210,32 +974,58 @@ circle.diag-hit:focus-visible {
 }
 .samples-table {
   width: 100%;
+  table-layout: fixed;
   border-collapse: collapse;
   font-variant-numeric: tabular-nums;
   position: relative; /* текст строк — над гало-подсветкой (paint order) */
   z-index: 1;
+  /* Колонная сетка (блок 8.2, ревью владельца 2026-12-18 — суперсессия
+     колонной сетки первого захода re-ревью 2026-12-15): table-layout fixed —
+     ширины колонок — функция СТРУКТУРЫ, не содержимого (требования 1 и 6:
+     колонки равные всегда; появление ŷ не «дышит»). min-width таблицы —
+     из числа колонок × MIN_COL_PX, ставит ExamplesPanel (фиксированный
+     layout игнорирует min-width ячеек); таблица шире контейнера — wrap
+     скроллит горизонтально (требования 2/4), при гарантированной ширине
+     (1024px) скролла нет (требование 5). Одна таблица = один грид —
+     границы колонок общие для всех строк (см. .sample-row ниже: legacy
+     flex-бокс списка ломал единство грида); горизонтальный скролл wrap
+     сохранён (спираль: широкие колонки входов) */
 }
 .samples-table th,
 .samples-table td {
   padding: 6px 10px;
-  text-align: right;
-  border-bottom: 1px solid var(--color-surface-container);
-}
-.samples-table th:first-child,
-.samples-table td:first-child,
-.samples-table th:last-child,
-.samples-table td:last-child {
+  /* ЕДИНОЕ ВЛЕВО (gap-цикл 4, блок 4 приёмки 2026-12-18 — вердикт «не ok»:
+     «x шире чем y и ŷ, у всех должна быть одинаковая ширина»). Диагноз:
+     DOM-ширины колонок РАВНЫ (замер оркестратора, 12 комбинаций
+     вьюпорт×урок — дельта ≤ 0.04px, fixed layout работает), неровность
+     ВИДИМАЯ — смешанное выравнивание (первый/последний столбец влево,
+     средние вправо) при отсутствии вертикальных границ колонок кластеризует
+     числа (y и ŷ слипаются на общей границе, x висит у левого края), глаз
+     читает равные колонки неравными. Выбор владельца — ВСЕ ВЛЕВО: левый
+     край числа совпадает с границей колонки, глаз видит реальный грид;
+     шапка и числа на одной линии. Центр отклонён (formatKey — переменная
+     разрядность: «0», «−4.000», e-нотация — числа «пляшут»). Спец-кейс
+     краевых столбцов (первый/последний — влево) + right-дефолт удалены —
+     гейт класса «смешанное выравнивание» невозможен по построению
+     (e2e тест 44) */
   text-align: left;
+  /* nowrap + скрытие избытка (блок 8.2, 2026-12-18): длинное значение не
+     раздувает и не переносит ячейку — в обычном состоянии формат formatKey
+     «−4.000» влезает по min-width колонки (72px ≥ 6 глифов + padding),
+     полное число на hover — kit Tooltip (NumberHint) */
+  white-space: nowrap;
+  overflow: hidden;
+  /* нижняя обводка ячеек удалена (блок 8.1 re-ревью 2026-12-15): тёмная
+     линия под каждой ячейкой читалась как обводка; фоновых полос строк нет */
 }
 .samples-table thead th {
+  /* разделитель шапки (hairline outline-variant) — не обводка ячеек (8.1
+     снял только линии под ячейками данных); колонная сетка — грида общая */
   border-bottom: 1px solid var(--color-outline-variant);
 }
 .sample-row-current td {
   /* визуальную подсветку несёт .samples-row-halo (переезд); класс остаётся
      контрактом (e2e) и смысловым маркером текущей строки */
-}
-.samples-table td:first-child {
-  text-align: left;
 }
 /* ŷ/вердикты «Примеров» приезжают fade+rise — как значения пилюль ленты
    (step-value-rise, точка 1); mount-span играет анимацию один раз */

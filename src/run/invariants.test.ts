@@ -62,8 +62,8 @@ function runEpochOf(spec: ScenarioModel, record: boolean): EpochResult {
   return { weights: model.params().map((p) => Float64Array.from(p.data)), losses, records }
 }
 
-describe('инварианты урока 1 «2x+10» (D-51: identity + MSE)', () => {
-  it('«пошагово = fast-forward» бит-в-бит: веса и лосс-точки эпохи идентичны (10 сэмплов × 8 оп)', () => {
+describe('инварианты урока 1 «2x+10» (D-51/D-64: walk 7 оп — backward расщеплён, UAT 2026-12-03 №8)', () => {
+  it('«пошагово = fast-forward» бит-в-бит: веса и лосс-точки эпохи идентичны (10 сэмплов × 7 оп)', () => {
     const stepwise = runEpochOf(LESSON1_SCENARIO, true)
     const batch = runEpochOf(LESSON1_SCENARIO, false)
     expect(stepwise.weights).toHaveLength(batch.weights.length)
@@ -72,9 +72,7 @@ describe('инварианты урока 1 «2x+10» (D-51: identity + MSE)', (
     }
     expect(stepwise.losses).toEqual(batch.losses)
     expect(stepwise.losses).toHaveLength(LESSON1_SCENARIO.samples.length)
-    expect(stepwise.records, '10 сэмплов × 8 оп = 80 записей').toHaveLength(
-      LESSON1_SCENARIO.samples.length * LESSON1_SCENARIO.ops.length,
-    )
+    expect(stepwise.records, '10 сэмплов × 7 оп = 70 записей').toHaveLength(LESSON1_SCENARIO.samples.length * 7)
   })
 
   it('детерминизм: два независимых прогона идентичны', () => {
@@ -87,8 +85,8 @@ describe('инварианты урока 1 «2x+10» (D-51: identity + MSE)', (
   })
 })
 
-describe('инварианты урока 2 «10x+y» (D-51: identity + MSE, 2 входа)', () => {
-  it('«пошагово = fast-forward» бит-в-бит: веса и лосс-точки эпохи идентичны (9 сэмплов × 8 оп)', () => {
+describe('инварианты урока 2 «10x+y» (D-51/D-64: walk 7 оп — backward расщеплён, UAT 2026-12-03 №8; 2 входа)', () => {
+  it('«пошагово = fast-forward» бит-в-бит: веса и лосс-точки эпохи идентичны (9 сэмплов × 7 оп)', () => {
     const stepwise = runEpochOf(LESSON2_SCENARIO, true)
     const batch = runEpochOf(LESSON2_SCENARIO, false)
     expect(stepwise.weights).toHaveLength(batch.weights.length)
@@ -97,9 +95,7 @@ describe('инварианты урока 2 «10x+y» (D-51: identity + MSE, 2 �
     }
     expect(stepwise.losses).toEqual(batch.losses)
     expect(stepwise.losses).toHaveLength(LESSON2_SCENARIO.samples.length)
-    expect(stepwise.records, '9 сэмплов × 8 оп = 72 записи').toHaveLength(
-      LESSON2_SCENARIO.samples.length * LESSON2_SCENARIO.ops.length,
-    )
+    expect(stepwise.records, '9 сэмплов × 7 оп = 63 записи').toHaveLength(LESSON2_SCENARIO.samples.length * 7)
   })
 
   it('детерминизм: два независимых прогона идентичны', () => {
@@ -118,7 +114,7 @@ describe('инварианты урока 2 «10x+y» (D-51: identity + MSE, 2 �
  * появления спека).
  */
 describe('инварианты урока 3 «спираль» (D-52: tanh×2 + sigmoid + BCE)', () => {
-  it('«пошагово = fast-forward» бит-в-бит: веса и лосс-точки эпохи идентичны (50 сэмплов × 18 оп)', () => {
+  it('«пошагово = fast-forward» бит-в-бит: веса и лосс-точки эпохи идентичны (50 сэмплов × 21 опа)', () => {
     const spiral = SPIRAL_SCENARIO
     const stepwise = runEpochOf(spiral, true)
     const batch = runEpochOf(spiral, false)
@@ -128,7 +124,7 @@ describe('инварианты урока 3 «спираль» (D-52: tanh×2 + 
     }
     expect(stepwise.losses).toEqual(batch.losses)
     expect(stepwise.losses).toHaveLength(spiral.samples.length)
-    expect(stepwise.records, '50 сэмплов × 18 оп = 900 записей').toHaveLength(spiral.samples.length * spiral.ops.length)
+    expect(stepwise.records, '50 сэмплов × 21 опа = 1050 записей').toHaveLength(spiral.samples.length * spiral.ops.length)
   })
 
   it('детерминизм: два независимых прогона идентичны', () => {
@@ -143,63 +139,75 @@ describe('инварианты урока 3 «спираль» (D-52: tanh×2 + 
 })
 
 
-/** Эталон-мостик урока 1 (NFR-02): outputs + grads всех 8 операций сэмпла 1. */
+/** Эталон-мостик урока 1 (NFR-02): outputs + grads операций сэмпла 1.
+ *  Сверка — lookup контрольного шага ПО ИМЕНИ операции (не по индексу):
+ *  форма walk зависит от активаций (identity-слой без шагов, D-64 п.4),
+ *  индексы исполненных оп выводятся из cursor.walk. */
 const ETALON = ETALON_LESSON1_SAMPLE_1
 
 describe('per-op сверка с контрольными константами урока 1 (пакетный путь, без записи)', () => {
+  const spec = LESSON1_SCENARIO
+  const etalonByOp = new Map<string, (typeof ETALON)[number]>(ETALON.map((s) => [s.op, s]))
+
+  /** Контрольный шаг по имени операции (lookup; нет — ошибка). */
+  function etalonStep(op: string): (typeof ETALON)[number] {
+    const s = etalonByOp.get(op)
+    if (s === undefined) throw new Error(`etalon: нет контрольного шага ${op}`)
+    return s
+  }
+
   /** Курсор сэмпла 1 на свежей модели БЕЗ рекордера; исполнено ops операций. */
   function batchTo(ops: number): { model: ReturnType<typeof buildModel>; cursor: SampleCursor } {
-    const spec = LESSON1_SCENARIO
     const sample = spec.samples[0]!
     const cursor = new SampleCursor(buildModel(spec), sample.x, sample.y, spec.lr)
     for (let op = 0; op < ops; op++) cursor.advance()
     return { model: cursor.model, cursor }
   }
 
-  it('forward-опы 0..3: промежуточные тензоры совпадают (rel ≤ 1e-6)', () => {
-    const { cursor } = batchTo(0)
-    const t = cursor.tensors
-    const forwardChecks: (() => void)[] = [
-      () => flatten(ETALON[0]!.outputs as number[]).forEach((e, i) => expectClose(t.zPre[0]!.data[i]!, e, `оп 0 z[${String(i)}]`)),
-      () => flatten(ETALON[1]!.outputs as number[]).forEach((e, i) => expectClose(t.zPost[0]!.data[i]!, e, `оп 1 z[${String(i)}]`)),
-      () => flatten(ETALON[2]!.outputs as number[]).forEach((e, i) => expectClose(t.h[0]!.data[i]!, e, `оп 2 ŷ[${String(i)}]`)),
-      () => expectClose(t.L!.data[0]!, (ETALON[3]!.outputs as number[])[0]!, 'оп 3 L'),
+  it('forward: z после matvec, z+b после add, L на скрытой loss-опе — значения совпадают (rel ≤ 1e-6)', () => {
+    const cursor = batchTo(0).cursor
+    const steps = [etalonStep('matvec'), etalonStep('add'), etalonStep('mse')]
+    const readouts: ((c: SampleCursor) => TensorValues)[] = [
+      (c) => Array.from(c.tensors.zPre[0]!.data),
+      (c) => Array.from(c.tensors.zPost[0]!.data),
+      (c) => Array.from(c.tensors.L!.data),
     ]
-    for (const check of forwardChecks) {
+    for (let k = 0; k < 3; k++) {
       cursor.advance()
-      check()
+      flatten(readouts[k]!(cursor)).forEach((v, i) => {
+        const e = flatten(steps[k]!.outputs)[i]!
+        expectClose(v, e, `оп ${String(k)} (${steps[k]!.op})[${String(i)}]`)
+      })
     }
   })
 
-  it('backward-опы 4..6: градиенты живых тензоров совпадают (rel ≤ 1e-6)', () => {
-    const { model, cursor } = batchTo(3 * LESSON1_SCENARIO.net.length + 1)
-    const t = cursor.tensors
-    // 4: mse-grad
+  it('backward: ∂L/∂ŷ после loss-grad; ∂L/∂b после add-grad; ∂L/∂W, ∂L/∂x после matvec-grad (rel ≤ 1e-6)', () => {
+    const { model, cursor } = batchTo(3) // matvec, add, loss исполнены
+    // op 3 = loss-grad (mse-grad): grad сеется на h = alias zPost
     cursor.advance()
-    flatten(ETALON[4]!.grads!['∂L/∂ŷ']!).forEach((e, i) => expectClose(t.h[0]!.grad![i]!, e, `оп 4 dyhat[${String(i)}]`))
-    // 5: identity-grad
+    flatten(etalonStep('mse-grad').grads!['∂L/∂ŷ']!).forEach((e, i) => expectClose(cursor.tensors.h[0]!.grad![i]!, e, `dyhat[${String(i)}]`))
+    // op 4 = add-grad: градиент биаса слоя (восходящий градиент ∂L/∂z — без изменений)
     cursor.advance()
-    flatten(ETALON[5]!.grads!['∂L/∂z']!).forEach((e, i) => expectClose(t.zPost[0]!.grad![i]!, e, `оп 5 dz[${String(i)}]`))
-    // 6: affine-grad
+    flatten(etalonStep('add-grad').grads!['∂L/∂b']!).forEach((e, i) => expectClose(model.biases[0]!.grad![i]!, e, `db[${String(i)}]`))
+    // op 5 = matvec-grad: градиенты веса и входа
     cursor.advance()
-    const g6 = ETALON[6]!.grads!
-    flatten(g6['∂L/∂W']!).forEach((e, i) => expectClose(model.weights[0]!.grad![i]!, e, `оп 6 dW[${String(i)}]`))
-    flatten(g6['∂L/∂b']!).forEach((e, i) => expectClose(model.biases[0]!.grad![i]!, e, `оп 6 db[${String(i)}]`))
-    flatten(g6['∂L/∂x']!).forEach((e, i) => expectClose(cursor.x.grad![i]!, e, `оп 6 dx[${String(i)}]`))
+    const g = etalonStep('matvec-grad').grads!
+    flatten(g['∂L/∂W']!).forEach((e, i) => expectClose(model.weights[0]!.grad![i]!, e, `dW[${String(i)}]`))
+    flatten(g['∂L/∂x']!).forEach((e, i) => expectClose(cursor.x.grad![i]!, e, `dx[${String(i)}]`))
   })
 
-  it('sgd-оп 7: все параметры обновлены по W = W − η·∂L/∂W (из контрольных градиентов)', () => {
-    const spec = LESSON1_SCENARIO
+  it('sgd-оп: все параметры обновлены по W = W − η·∂L/∂W (из контрольных градиентов)', () => {
     const { model, cursor } = batchTo(0)
     while (!cursor.done) cursor.advance()
-    const g6 = ETALON[6]!.grads!
+    const g = etalonStep('matvec-grad').grads!
+    const gb = etalonStep('add-grad').grads!
     const lr = spec.lr
     const startW = (spec.startWeights.w1 as number[]).flat()
     const startB = spec.startWeights.b1 as number[]
-    flatten(g6['∂L/∂W']!).forEach((g, i) => expectClose(model.weights[0]!.data[i]!, startW[i]! - lr * g, `W[${String(i)}]`))
-    flatten(g6['∂L/∂b']!).forEach((g, i) => expectClose(model.biases[0]!.data[i]!, startB[i]! - lr * g, `b[${String(i)}]`))
+    flatten(g['∂L/∂W']!).forEach((grad, i) => expectClose(model.weights[0]!.data[i]!, startW[i]! - lr * grad, `W[${String(i)}]`))
+    flatten(gb['∂L/∂b']!).forEach((grad, i) => expectClose(model.biases[0]!.data[i]!, startB[i]! - lr * grad, `b[${String(i)}]`))
     // контрольное «до → после» W[0,0]: станция после update = последний элемент выхода sgd
-    const sgd = ETALON[7]!.outputs as number[]
+    const sgd = etalonStep('sgd').outputs as number[]
     expectClose(model.weights[0]!.data[0]!, sgd.at(-1)!, 'W[0,0] после sgd')
   })
 })
