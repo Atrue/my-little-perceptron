@@ -402,7 +402,7 @@ describe('compGraph: группы шага цепочки и значения н
     expect([...spiralInv.stepGroups[26]!.nodes].sort(), 'arrival L2 — только value-узлы W2/a1').toEqual(
       [...Array.from({ length: 9 }, (_, m) => `W2[${String(m)}]`), 'a1[0]', 'a1[1]', 'a1[2]'].sort(),
     )
-    expect([...spiralInv.stepGroups[26]!.edges], 'arrival L2: по 4 ребра на каждый «·» (W×3 + a1)').toHaveLength(12)
+    expect([...spiralInv.stepGroups[26]!.edges], 'arrival L2: по 6 рёбер на каждый «·» (W×3 + a1×3, dense W2)').toHaveLength(18)
     // приход ∂z1 на z1-вертикаль (s29): рёбра z1→tanh1 (реверс до lit z1)
     expect([...spiralInv.stepGroups[28]!.nodes].sort(), 'приход ∂z1 — вертикаль разом').toEqual(
       ['z1[0]', 'z1[1]', 'z1[2]'].sort(),

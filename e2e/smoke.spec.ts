@@ -2652,7 +2652,7 @@ test('45) спираль: приходы backward — числом своим ш
   }
   await expect(gradUnder('W2[4]'), 's27: ∂W2 под весом виден').toBeVisible()
   await expect(gradUnder('a1[1]'), 's27: ∂a1 под a1-вертикалью виден').toBeVisible()
-  await expect(activeEdges(), 's27: анимация = 12 веерных рёбер W2/a1 (до выделенного)').toHaveCount(12)
+  await expect(activeEdges(), 's27: анимация = 18 веерных рёбер W2/a1 (dense W2: W×3+a1×3 на «·»; до выделенного)').toHaveCount(18)
   await page.getByTestId('btn-next').click()
   await expect(page.getByTestId('step-indicator'), 's28 — шаг 29').toHaveText('Эпоха 1 · пример 1 · шаг 29')
   await expect(litOn('op:tanh1[1]'), 's28: станция tanh1 горит').toBeVisible()
