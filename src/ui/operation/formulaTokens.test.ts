@@ -289,25 +289,51 @@ describe('formulaTokens — интерактивные символы форму
       'W', ' = ', 'W', ' − ', 'η', ' · ', '∂w1,1',
     ])
     const syms = tokens.filter((t) => t.kind === 'sym')
-    const bySym = new Map(syms.map((t) => [t.sym, t]))
-    expect(bySym.get('W')).toMatchObject({ ref: 'W3[0,0][1]', changed: true, isResult: true })
-    expect(bySym.get('∂w1,1')).toMatchObject({ base: '∂L/∂W3', ref: '∂L/∂W3[0,0][0]', changed: false })
-    // refs алиасов резолвятся в запись (гейт (б) на алиасной статье)
-    expect(resolveRef(record, bySym.get('W')!.ref)).not.toBeNull()
-    expect(resolveRef(record, bySym.get('∂w1,1')!.ref)).not.toBeNull()
+    // выбор статьи по вхождению (ревью CodeRabbit PR #5): LHS W — результат
+    // («после»), RHS W — снапшот входа («до» = 1), η/∂w1,1 — входы
+    const [wLhs, wRhs] = syms.filter((t) => t.sym === 'W')
+    expect(wLhs).toMatchObject({ ref: 'W3[0,0][1]', changed: true, isResult: true })
+    expect(wRhs).toMatchObject({ ref: 'W3[0,0][0]', changed: true, isResult: false })
+    expect(syms.find((t) => t.sym === '∂w1,1')).toMatchObject({ base: '∂L/∂W3', ref: '∂L/∂W3[0,0][0]', changed: false })
+    // refs обеих статей резолвятся в запись (гейт (б) на алиасных статьях)
+    expect(resolveRef(record, wLhs!.ref)).not.toBeNull()
+    expect(resolveRef(record, wRhs!.ref)).not.toBeNull()
   })
 
-  it('sgd урока 1: символ W — пара «до → после», ref результата несёт значение ПОСЛЕ (число шага ленты)', () => {
+  it('sgd урока 1: символ W — пара «до → после» по вхождению: LHS «после» (число ленты), RHS «до» (ревью CodeRabbit PR #5)', () => {
     const records = sampleRecords(LESSON1_SCENARIO)
     const record = records[6]!
     expect(record.op).toBe('sgd')
     const syms = formulaTokens(record, record.formula).filter((t) => t.kind === 'sym')
-    const w = syms.find((t) => t.sym === 'W')
-    expect(w).toMatchObject({ ref: 'W[0,0][1]', changed: true, isResult: true, note: null })
+    const [wLhs, wRhs] = syms.filter((t) => t.sym === 'W')
+    expect(wLhs).toMatchObject({ ref: 'W[0,0][1]', changed: true, isResult: true, note: null })
+    expect(wRhs).toMatchObject({ ref: 'W[0,0][0]', changed: true, isResult: false })
     // «изменившееся»-акцент: changed-маркер записи sgd — ровно W (η/∂w1,1 без акцента)
     expect(syms.filter((t) => t.changed).map((t) => t.sym)).toEqual(['W', 'W'])
-    // число результата = значение после update — пин эталона (пара 1 → 0.84)
-    expect(resolveRef(record, w!.ref)?.value).toBe((ETALON_LESSON1_SAMPLE_1[6]!.outputs as number[])[1]!)
+    // LHS = значение после update — пин эталона (пара 1 → 0.84);
+    // RHS = снапшот входа «до» = 1 (строке подстановки больше не противоречит)
+    expect(resolveRef(record, wLhs!.ref)?.value).toBe((ETALON_LESSON1_SAMPLE_1[6]!.outputs as number[])[1]!)
+    expect(resolveRef(record, wRhs!.ref)?.value).toBe((ETALON_LESSON1_SAMPLE_1[6]!.outputs as number[])[0]!)
+  })
+
+  it('add урока 1 (презентационная запись s2): RHS z — снапшот входа −4, не выход 1; LHS ŷ без статьи — текст (ревью CodeRabbit PR #5)', () => {
+    swapLesson(LESSON1_SCENARIO.id)
+    const run = getRun()
+    run.advance()
+    run.advance()
+    const record = run.currentRecord!
+    expect(record.formula, 's2 — презентационная формула шага').toBe('ŷ = z + b')
+    const syms = formulaTokens(record, record.formula).filter((t) => t.kind === 'sym')
+    // outputs.sym записи — 'z' (resultSym применён на hop-копии s3): слот z
+    // несёт input −4 и result 1; RHS выбирает input
+    const z = syms.find((t) => t.sym === 'z')!
+    expect(z.isResult, 'RHS z — не результат').toBe(false)
+    expect(z.preferInput, 'RHS z — input-статья (prefer для resolveRef)').toBe(true)
+    expect(resolveRef(record, z.ref, 'input')?.value, 'RHS z = входу zPre (−4), не zPost').toBe(
+      LESSON1_SCENARIO.samples[0]!.x[0]!,
+    )
+    // строка подстановки: RHS = −4, итог = 1 — кнопка и строка согласованы
+    expect(syms.find((t) => t.sym === 'b')?.ref).toBe('b')
   })
 
   it('потолок KEY_SYMBOL_CAP: 8-й интерактивный символ строки — ошибка (гейт будущих уроков)', () => {

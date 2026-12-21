@@ -252,9 +252,11 @@ export function NumberDrilldown({ record, drill }: { record: StepRecord | null; 
 
   // ИСПОЛНЕН: замороженная запись собственного шага (source) или запись
   // текущего шага (панельные символы — source не задан, как прежде).
+  // prefer 'input' (input-статья формулы): ref — вход записи («до»).
   const stepRecord = drill.source?.kind === 'step' ? (stepRecords[drill.source.step] ?? null) : record
   if (stepRecord !== null) {
-    const resolved = resolveRef(stepRecord, drill.ref)
+    const resolved = resolveRef(stepRecord, drill.ref, drill.prefer)
+    const preferInput = drill.prefer === 'input'
     const terminal = resolved !== null && resolved.sym === '∂L/∂x'
     const isBackward = stepRecord.phase === 'backward'
     const lines = stepRecord.formulas ?? [stepRecord.formula]
@@ -267,6 +269,9 @@ export function NumberDrilldown({ record, drill }: { record: StepRecord | null; 
         ) : (
           <>
             <DrillHeading sym={resolved?.sym ?? refSym(drill.ref)} value={resolved?.value ?? null} />
+            {preferInput && (
+              <p className="ui-text text-on-surface-variant">снапшот входа — «до» операции (рендер по вхождению)</p>
+            )}
             <FormulaWithSubstitution lines={lines} subs={subs} />
             {resolved !== null && (
               <p data-testid="drill-provenance" className="ui-text text-on-surface">

@@ -386,9 +386,13 @@ export class TrainingRun {
   /** Открывает drill (план 4.1-20): ref числа + владелец клика (source —
    *  drillTargetOf графа; ГЕЙТА ДОСТУПНОСТИ НЕТ — цель валидна всегда,
    *  ответ владельца 3). Без source — прежнее поведение (панельные символы,
-   *  запись текущего шага). */
-  openDrill(ref: string, source?: DrillSource): void {
-    this.drill = source === undefined ? { kind: 'number', ref } : { kind: 'number', ref, source }
+   *  запись текущего шага). prefer 'input' (input-статья формулы, ревью
+   *  CodeRabbit PR #5) — ref резолвится входом записи («до»). */
+  openDrill(ref: string, source?: DrillSource, prefer?: 'input'): void {
+    const drill: Drill = { kind: 'number', ref }
+    if (source !== undefined) drill.source = source
+    if (prefer !== undefined) drill.prefer = prefer
+    this.drill = drill
     this.version += 1
     this.emit()
   }

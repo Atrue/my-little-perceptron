@@ -50,19 +50,28 @@ function matrixRowsOf(data: Float64Array, rows: number): number[][] {
   return out
 }
 
-/** Разрешение ref → число: текущая запись (grads → outputs → inputs), затем
- *  живые глобальные тензоры прогона. Только lookup, без вычислений. */
-export function resolveRef(record: StepRecord, ref: string): ResolvedNumber | null {
+/** Разрешение ref → число: текущая запись (grads → outputs → inputs; prefer
+ *  'input' переворачивает порядок — снапшот входа «до» для input-статей
+ *  словаря формулы, ревью CodeRabbit PR #5), затем живые глобальные тензоры
+ *  прогона. Только lookup, без вычислений. */
+export function resolveRef(record: StepRecord, ref: string, prefer?: 'input'): ResolvedNumber | null {
   const m = /^(.+)\[(\d+)\]$/.exec(ref)
   const sym = m ? m[1]! : ref
   const index = m ? Number(m[2]) : 0
 
   const stepProvenance = `шаг ${record.index + 1} (${record.op})`
   const local: { values: TensorValues; provenance: string }[] = []
-  if (record.grads !== null && sym in record.grads) local.push({ values: record.grads[sym]!, provenance: stepProvenance })
-  if (record.outputs.sym === sym) local.push({ values: record.outputs.values, provenance: stepProvenance })
+  const gradEntry =
+    record.grads !== null && sym in record.grads ? { values: record.grads[sym]!, provenance: stepProvenance } : null
+  const outputEntry =
+    record.outputs.sym === sym ? { values: record.outputs.values, provenance: stepProvenance } : null
   const input = record.inputs.find((i) => i.sym === sym)
-  if (input !== undefined) local.push({ values: input.values, provenance: input.provenance ?? stepProvenance })
+  const inputEntry = input !== undefined ? { values: input.values, provenance: input.provenance ?? stepProvenance } : null
+  local.push(
+    ...(prefer === 'input'
+      ? [inputEntry, gradEntry, outputEntry]
+      : [gradEntry, outputEntry, inputEntry]).filter((e): e is { values: TensorValues; provenance: string } => e !== null),
+  )
 
   if (local.length > 0) {
     const all = flattenTensorValues(local[0]!.values)

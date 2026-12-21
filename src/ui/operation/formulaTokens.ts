@@ -48,6 +48,10 @@ export interface FormulaSymToken {
   note: string | null
   /** Результат формулы (outputs.sym): hover — подстановка чисел + итог. */
   isResult: boolean
+  /** Статья входа при раздельных input/result записях символа (ревью
+   *  CodeRabbit PR #5): hover резолвит «до» (prefer 'input'), drill — так же.
+   *  Отсутствует — обычный путь resolveRef (grads → outputs → inputs). */
+  preferInput?: true
 }
 
 /** Неинтерактивный фрагмент формулы (операторы, скобки, пробелы, чужие символы). */
@@ -115,11 +119,13 @@ function stripIndexSuffix(sym: string): string {
  *  компонентным индексом (sgd) наращивает компонент сверху. Результат
  *  update-опы — значение ПОСЛЕ («до → после»): тот же номер, что несёт
  *  лента шагов (firstOpValue), ref из записи шага, не живого тензора. */
+type DictEntry = { base: string; ref: string; total: number; note: string | null; isResult: boolean }
+
 function entryOf(
   record: StepRecord,
   io: { sym: string; values: TensorValues },
   isResult: boolean,
-): { base: string; ref: string; total: number; note: string | null; isResult: boolean } | null {
+): DictEntry | null {
   const flat = flatLength(io.values)
   if (flat === 0) return null
   const indexed = INDEX_SUFFIX.test(io.sym)
@@ -134,24 +140,31 @@ function entryOf(
   return { base: stripIndexSuffix(io.sym), ref, total: flat, note, isResult }
 }
 
-/** Словарь символов записи: inputs syms + grads keys + outputs.sym (результат
- *  старше входа того же символа — add: zPre-вход и zPost-выход) + 'y'/'η'
+/** Словарь символов записи: inputs syms + grads keys + outputs.sym + 'y'/'η'
  *  (границы графа — resolveRef достаёт y из живых тензоров прогона; η входит
- *  в запись sgd-шага). Формулы sgd пишут выходной слой без номера
- *  («W = W − η · ∂w1,1» у спирали, запись шага — W3[0,0]/∂L/∂W3[0,0]):
- *  нумерованный символ слоя, ОТСУТСТВУЮЩИЙ в формуле, получает алиас без
- *  номера — та же статья словаря (ref/total/note); longest-match всегда
- *  выбирает нумерованный символ, алиас работает только на «безымянных»
- *  глифах формулы. */
+ *  в запись sgd-шага). Символ несёт РАЗДЕЛЬНЫЕ input/result статьи: result —
+ *  выход записи («после»), input — снапшот входа («до»; add: zPre −4 против
+ *  zPost 1, sgd: W[0,0] 1 против пары «до → после»).
+ *
+ *  Выбор статьи — по ВХОЖДЕНИЮ символа в формулу (formulaTokens; ревью
+ *  CodeRabbit PR #5: единая статья затирала input результатом — обе кнопки W
+ *  в sgd показывали «после», RHS z на add показывал выход вместо входа).
+ *  Формулы sgd пишут выходной слой без номера («W = W − η · ∂w1,1» у
+ *  спирали, запись шага — W3[0,0]/∂L/∂W3[0,0]): нумерованный символ слоя,
+ *  ОТСУТСТВУЮЩИЙ в формуле, получает алиас без номера — тот же слот
+ *  (ref/total/note); longest-match всегда выбирает нумерованный символ,
+ *  алиас работает только на «безымянных» глифах формулы. */
 function dictionaryOf(
   record: StepRecord,
   formula: string,
-): Map<string, { base: string; ref: string; total: number; note: string | null; isResult: boolean }> {
-  const dict = new Map<string, { base: string; ref: string; total: number; note: string | null; isResult: boolean }>()
-  const put = (entry: { base: string; ref: string; total: number; note: string | null; isResult: boolean } | null): void => {
+): Map<string, { base: string; input: DictEntry | null; result: DictEntry | null }> {
+  const dict = new Map<string, { base: string; input: DictEntry | null; result: DictEntry | null }>()
+  const put = (entry: DictEntry | null): void => {
     if (entry === null) return
-    const existing = dict.get(entry.base)
-    if (existing === undefined || (entry.isResult && !existing.isResult)) dict.set(entry.base, entry)
+    const slot = dict.get(entry.base) ?? { base: entry.base, input: null, result: null }
+    if (entry.isResult) slot.result = entry
+    else slot.input ??= entry
+    dict.set(entry.base, slot)
   }
   const asIo = (sym: string, values: TensorValues): { sym: string; values: TensorValues } => ({ sym, values })
   for (const input of record.inputs) put(entryOf(record, asIo(input.sym, input.values), false))
@@ -160,14 +173,17 @@ function dictionaryOf(
   }
   put(entryOf(record, asIo(record.outputs.sym, record.outputs.values), true))
   for (const boundary of ['y', 'η']) {
-    if (!dict.has(boundary)) dict.set(boundary, { base: boundary, ref: boundary, total: 1, note: null, isResult: false })
+    if (!dict.has(boundary)) {
+      const entry: DictEntry = { base: boundary, ref: boundary, total: 1, note: null, isResult: false }
+      dict.set(boundary, { base: boundary, input: entry, result: entry })
+    }
   }
   const numbered = /^([^0-9]+)([0-9]+)$/
-  for (const [base, entry] of [...dict]) {
+  for (const [base, slot] of [...dict]) {
     const m = numbered.exec(base)
     if (m !== null && !formula.includes(base)) {
       const alias = m[1]!
-      if (!dict.has(alias)) dict.set(alias, entry)
+      if (!dict.has(alias)) dict.set(alias, slot)
     }
   }
   registerNotationBridge(record, dict)
@@ -187,18 +203,18 @@ function dictionaryOf(
  * Longest-match сортировка не меняется: алиасы длиннее своих баз там, где
  * формула пиш element-нотацию, и не конфликтуют с глифами записей.
  */
-function registerNotationBridge(record: StepRecord, dict: Map<string, { base: string; ref: string; total: number; note: string | null; isResult: boolean }>): void {
+function registerNotationBridge(record: StepRecord, dict: Map<string, { base: string; input: DictEntry | null; result: DictEntry | null }>): void {
   const gradPrefix = /^∂L\/∂(.+)$/
-  for (const [base, entry] of [...dict]) {
+  for (const [base, slot] of [...dict]) {
     const m = gradPrefix.exec(base)
     if (m === null) continue
     const rest = m[1]!
     const alias = `∂${rest}`
-    if (!dict.has(alias)) dict.set(alias, entry)
-    if (/^[Ww].*$/.test(rest) && !dict.has('∂w1,1')) dict.set('∂w1,1', entry)
+    if (!dict.has(alias)) dict.set(alias, slot)
+    if (/^[Ww].*$/.test(rest) && !dict.has('∂w1,1')) dict.set('∂w1,1', slot)
     if (/^[Bb]$/.test(rest) && !dict.has('∂b1')) {
       const layer = record.layer > 0 ? record.layer : 1
-      dict.set(`∂b${String(layer)}`, entry)
+      dict.set(`∂b${String(layer)}`, slot)
     }
   }
 }
@@ -211,6 +227,10 @@ function registerNotationBridge(record: StepRecord, dict: Map<string, { base: st
 export function formulaTokens(record: StepRecord, formula: string): FormulaToken[] {
   const dict = dictionaryOf(record, formula)
   const bases = [...dict.keys()].sort((a, b) => b.length - a.length)
+  // позиция первого «=» статьи-результата: символ левее — результат («после»),
+  // символы правее — снапшот входа («до»; правило строк подстановки, ревью
+  // CodeRabbit PR #5). Нет «=» — всё RHS (input-first).
+  const eqIdx = formula.indexOf('=')
   const tokens: FormulaToken[] = []
   let text = ''
   let i = 0
@@ -224,12 +244,16 @@ export function formulaTokens(record: StepRecord, formula: string): FormulaToken
       }
     }
     if (base !== undefined) {
-      const entry = dict.get(base)
+      const slot = dict.get(base)
+      const chosen = slot !== undefined ? ((i < eqIdx ? slot.result : slot.input) ?? slot.result ?? slot.input) : null
+      const entry = chosen ?? undefined
       if (entry !== undefined) {
         if (text.length > 0) {
           tokens.push({ kind: 'text', text })
           text = ''
         }
+        // preferInput — выбрана input-статья при живом result (RHS-вхождение
+        // символа с «до/после»): ref неоднозначен для outputs-first resolveRef
         tokens.push({
           kind: 'sym',
           sym: base,
@@ -242,6 +266,9 @@ export function formulaTokens(record: StepRecord, formula: string): FormulaToken
           total: entry.total,
           note: entry.note,
           isResult: entry.isResult,
+          ...(slot !== undefined && slot.result !== null && slot.input !== null && !entry.isResult
+            ? { preferInput: true as const }
+            : {}),
         })
         i += base.length
         continue

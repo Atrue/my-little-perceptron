@@ -82,6 +82,6 @@ export const run = {
   nextEpochStart: (): void => current.nextEpochStart(),
   reset: (): void => current.reset(),
   toggleMode: (): void => current.toggleMode(),
-  openDrill: (ref: string, source?: DrillSource): void => current.openDrill(ref, source),
+  openDrill: (ref: string, source?: DrillSource, prefer?: 'input'): void => current.openDrill(ref, source, prefer),
   closeDrill: (): void => current.closeDrill(),
 }

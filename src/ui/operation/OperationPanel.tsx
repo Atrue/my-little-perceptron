@@ -35,7 +35,9 @@ import { useScenario } from '../scenario/ScenarioProvider'
 const RESULT_ARIA = 'результат — подстановка и итог'
 
 function FormulaSym({ token, record }: { token: FormulaSymToken; record: StepRecord }) {
-  const hint = buildHintData(record, token.ref)
+  // input-статья (RHS «до») резолвится входом записи — иначе outputs-first
+  // resolveRef показывает выход того же символа (ревью CodeRabbit PR #5)
+  const hint = token.preferInput === true ? buildHintData(record, token.ref, 'input') : buildHintData(record, token.ref)
   // «+N»-сноска вектора — note тултипа (без нового CSS: .ui-text NumberHint)
   const hintData = hint !== null && token.note !== null ? { ...hint, note: token.note } : hint
   return (
@@ -45,9 +47,10 @@ function FormulaSym({ token, record }: { token: FormulaSymToken; record: StepRec
         className={`value-btn ${token.changed ? 'value-changed' : ''}`}
         data-testid={`op-sym-${token.ascii}`}
         data-ref={token.ref}
+        data-prefer={token.preferInput === true ? 'input' : undefined}
         aria-label={token.isResult ? RESULT_ARIA : undefined}
         onClick={() => {
-          run.openDrill(token.ref)
+          run.openDrill(token.ref, undefined, token.preferInput === true ? 'input' : undefined)
         }}
       >
         <SubscriptText text={token.sym} />

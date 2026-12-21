@@ -1978,6 +1978,12 @@ test('39) интерактивная формула (WINDOWS #6 + п.8; блок
   await expect(hint, 'результат sgd — значение после update (пин эталона[6])').toContainText(formatKey(lesson1SgdAfter()))
   await page.keyboard.press('Escape')
   await expect(hint).toBeHidden()
+  // RHS W (второе вхождение) — снапшот входа «до» = 1: выбор статьи по
+  // вхождению, строка подстановки и кнопки согласованы (ревью CodeRabbit PR #5)
+  await page.getByTestId('op-sym-W').nth(1).hover()
+  await expect(hint, 'RHS W — «до» из записи (по вхождению)').toContainText(formatKey(sgdBefore))
+  await page.keyboard.press('Escape')
+  await expect(hint).toBeHidden()
   await expectSubstitution(
     `W = ${formatKey(sgdBefore)} − ${formatKey(L1.lr)} · ${formatKey(dW)} = ${formatKey(lesson1SgdAfter())}`,
   )

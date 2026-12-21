@@ -157,13 +157,16 @@ function outputFormula(record: StepRecord, flatIndex: number): string | null {
 }
 
 /** Контент tier 1 для ref: значение (resolveRef) + формула (выход операции)
- *  + градиент ∂L/∂sym при наличии. null — данных нет, тултип не показываем. */
-export function buildHintData(record: StepRecord | null, ref: string): HintData | null {
+ *  + градиент ∂L/∂sym при наличии. null — данных нет, тултип не показываем.
+ *  prefer 'input' (input-статьи словаря формулы, ревью CodeRabbit PR #5):
+ *  ref резолвится входом записи («до»); формулы выхода нет — символ в этой
+ *  позиции формулы используется как вход. */
+export function buildHintData(record: StepRecord | null, ref: string, prefer?: 'input'): HintData | null {
   if (record === null) return null
-  const resolved = resolveRef(record, ref)
+  const resolved = resolveRef(record, ref, prefer)
   if (resolved === null) return null
   const i = indexOf(ref)
-  const formula = resolved.sym === record.outputs.sym ? outputFormula(record, i) : null
+  const formula = prefer === 'input' ? null : resolved.sym === record.outputs.sym ? outputFormula(record, i) : null
   const gradValues =
     record.grads !== null && resolved.sym !== record.outputs.sym
       ? record.grads[`${GRAD_PREFIX}${resolved.sym}`]

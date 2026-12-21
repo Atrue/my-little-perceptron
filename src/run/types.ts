@@ -38,6 +38,9 @@ export interface Drill {
   /** Владелец числа (drillTargetOf графа); нет — прежнее поведение
    *  (панельные символы, запись текущего шага). */
   source?: DrillSource
+  /** input-статья формулы (ревью CodeRabbit PR #5): ref резолвится входом
+   *  записи (prefer 'input' resolveRef), не выходом того же символа. */
+  prefer?: 'input'
 }
 
 /**
