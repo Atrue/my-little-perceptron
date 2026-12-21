@@ -5,6 +5,7 @@ import { NumberHint } from '../numbers/NumberHint'
 import type { HintData } from '../numbers/hint'
 import { SCATTER_VIEWBOX, scatterLayout, scatterMap } from './scatterLayout'
 import { GRID_N, boundaryGeometry, projectNet } from './boundaryPlane'
+import { datasetColumns } from './datasetColumns'
 import { useScenario } from '../scenario/ScenarioProvider'
 
 /**
@@ -55,6 +56,7 @@ export function ScatterView() {
   const version = useRunSlice((r) => r.version)
   const { spec } = useScenario()
 
+  const columns = datasetColumns(spec)
   const layout = useMemo(() => scatterLayout(spec.samples), [spec])
   const { mapX, mapY } = scatterMap(layout.bounds)
 
