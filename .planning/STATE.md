@@ -4,11 +4,11 @@ milestone: v1.3
 current_phase: "04.1"
 current_phase_name: Правки UX walkthrough (INSERTED 2026-11-25, D-64)
 status: executing
-stopped_at: Cycle 6 planned (plan 30, owner directive) — wave 30 dispatching; приёмка cycle 5: веер-семантика не ok (b не горит на веере спирали)
-last_updated: "2026-12-18T14:20:00.000Z"
-last_activity: 2026-12-18
-last_activity_desc: приёмка cycle 5 — веер спирали зажигает только «·», на линейном «·»+b (детерминизм нарушен); план 30 написан
-state_head: 8453b30
+stopped_at: Gap-cycle 6 closed (plan 30 executed, gates green) — ready for owner re-acceptance (1 item: веер «·»+b на спирали), then /gsd-verify-work 4.1
+last_updated: "2026-12-21T06:17:58.000Z"
+last_activity: 2026-12-21
+last_activity_desc: 4.1-30 исполнен (resume после сетевого обрыва) — веера спирали «·»+b, класс-гейт на трёх уроках, D-70; 371 unit / e2e 45×2 / shasum 14/14
+state_head: f4c65d491f1c412b11bb2d13f8759b2720f54a60
 progress:
   total_phases: 8
   completed_phases: 7
@@ -27,12 +27,12 @@ See: .planning/PROJECT.md (updated 2026-11-25)
 
 ## Current Position
 
-Phase: 04.1 (Правки UX walkthrough (INSERTED 2026-11-25, D-64)) — EXECUTING gap-cycle 6 (plan 30, owner directive)
-Plan: 30 of 30 — dispatching
-Status: Executing (gap-цикл №6: веер = «·»+b на всех уроках)
-Last activity: 2026-12-18 — приёмка cycle 5 (веер-семантика не ok → цикл 6)
+Phase: 04.1 (Правки UX walkthrough (INSERTED 2026-11-25, D-64)) — PLANS COMPLETE 30/30; gap-cycle 6 closed, ready for owner re-acceptance
+Plan: 30 of 30 — complete
+Status: Awaiting owner re-acceptance (веер «·»+b на спирали) → /gsd-verify-work 4.1
+Last activity: 2026-12-21 — 4.1-30 executed (веер = «·»+b, класс-гейт 1/2/3, D-70)
 
-Progress: [██████████] 7/8 фаз + 4.1 plans 29/30 (6 gap-циклов UAT: цикл 6 в работе)
+Progress: [██████████] 7/8 фаз + 4.1 plans 30/30 (6 gap-циклов UAT закрыто)
 
 ## Performance Metrics
 
@@ -122,6 +122,7 @@ Progress: [██████████] 7/8 фаз + 4.1 plans 29/30 (6 gap-�
 | Phase 04.1 P27 | 9 min | 3 tasks | 8 files |
 | Phase 04.1 P28 | 10 min | 3 tasks | 4 files |
 | Phase 04.1 P29 | 4 min | 2 tasks | 2 files |
+| Phase 04.1 P30 | 16 min + resume | 3 tasks | 6 files |
 | Phase 04.1 P18 | 17 min | 3 tasks | 9 files |
 
 ## Accumulated Context
@@ -327,6 +328,9 @@ Recent decisions affecting current work:
 
 - [Phase 04.1]: [Цикл 6] Приёмка cycle 5 (2026-12-18): веер-семантика — не ok («на линейной после + горят * и b1, на спирале только *»). Диагноз: lesson-1 s7 = anchor op:matvec + lit ['b[0]'] + рёбра (веер = оба потребителя); спираль s21/s26/s31 = только op:matvec* (b не горит, ∂b молча через биндинг-гейт = веерной опе 13/17/21). План 30: веера спирали = «·»+b (lit + явные рёбра по эталону s7), «+»-град — только «+», кросс-уроковый class-gate, e2e-пин, D-70; цепочка 33/21 не меняется. Канон дополнен: веер = «·» + b вместе
 
+- [Phase 04.1]: [4.1-30] Цикл 6 (веер-семантика): веера спирали s21/s26/s31 = anchor «·»-станция + lit b-узлы слоя (b3[0]; b2[0..2]; b1[0..2]) + явные рёбра «·»→«+» и b→«+» (эталон lesson-1 s7); «+»-град шаги — только «+», b чистый до веера (grad-гейты b = веерные опы); кросс-уроковый class-gate «веер = «·»+b» (уроки 1/2/3), e2e-пин живого экрана, D-70/UI-SPEC; исполнение — resume после сетевого обрыва 2026-12-18 (Task 1 сохранён, Task 2 дослит); гейты 371 unit / lint 0 / e2e 45×2 / shasum 14/14 (байты не менялись — spiral backward вне кадров); отклонений нет
+- [Phase 04.1]: Цикл 6 закрыт — приёмка владельца: ОДИН пункт (урок 3, шаги 20→21: на «+»3-граде горит только «+», на веере горят «·»3 и b3 с ∂b3 — зеркало s7 урока 1); затем /gsd-verify-work 4.1
+
 ### Pending Todos
 
 - `.planning/todos/pending/deferred-h2-h3-validation.md` — отложенный этап H2/H3 (сбор данных + вердикт). **Активация: только явный запрос владельца, после завершения разработки; в планы фаз не включать** (D-24).
@@ -356,6 +360,6 @@ Recent decisions affecting current work:
 
 ## Session Continuity
 
-Last session: 2026-12-18T13:58:11.000Z
-Stopped at: Gap-cycle 5 closed 29/29 — awaiting owner re-acceptance (1 item)
+Last session: 2026-12-21T06:17:58.000Z
+Stopped at: Gap-cycle 6 closed 30/30 — awaiting owner re-acceptance (1 item)
 Resume file: None
