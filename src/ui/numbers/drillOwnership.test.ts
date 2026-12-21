@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { getRun, swapLesson } from '../../run/run'
-import { LESSON1_SCENARIO } from '../../run/scenario'
+import { LESSON1_SCENARIO, SPIRAL_SCENARIO } from '../../run/scenario'
 import { ETALON_LESSON1_SAMPLE_1 } from '../../run/etalon-constants'
 import { resolveRef } from './resolve'
 import { drillTargetOf } from './drillOwnership'
@@ -159,8 +159,32 @@ describe('Drill-ownership: матрица урока 1 — 9 шагов × 8 э�
     expect(resolveRef(rec, 'ŷ')?.value, 'ŷ = эталон add').toBe(etalonKey(ETALON_SLOT_BY_OP['add']!))
   })
 
-  it('параметр после update: подстановка «до → после» от замороженной записи update (до границы сэмпла — слот, на границе — запись sgd панели)', () => {
-    swapLesson(L1.id)
+  it('станции-сиблинги спирали (lit при anchor [0]) — собственный шаг, не null: клик op:tanh1[1] до первого шага открывает tanh-формулу (ревью CodeRabbit PR #5)', () => {
+    // спираль: группы несут anchor [0] + lit [1]/[2] — lookup только по
+    // anchor возвращал null, клик сиблинга оставался на текущей записи
+    const S = SPIRAL_SCENARIO
+    for (const nodeId of ['op:tanh1[1]', 'op:tanh1[2]', 'op:matvec2[1]', 'op:add2[2]']) {
+      const target = drillTargetOf(S, nodeId)
+      expect(target, `${nodeId}: цель валидна (не null)`).not.toBeNull()
+      expect(target!.kind, `${nodeId}: цель — шаг`).toBe('step')
+      const step = target!.kind === 'step' ? target!.step : -1
+      const own = S.render.steps[step]!
+      expect(
+        own.anchor === nodeId || own.lit.includes(nodeId),
+        `${nodeId}: шаг-владелец содержит станцию`,
+      ).toBe(true)
+      expect(own.ops.length, `${nodeId}: шаг с исполненными опами`).toBeGreaterThan(0)
+    }
+    // точные владельцы: tanh1-сиблинги → s4 (tanh-шаг, НЕ matvec-формула),
+    // matvec2[1] → s6, add2[2] → s7 (индексы SPIRAL_STEP_TABLE)
+    expect(drillTargetOf(S, 'op:tanh1[1]')).toEqual({ kind: 'step', step: 3 })
+    expect(drillTargetOf(S, 'op:tanh1[2]')).toEqual({ kind: 'step', step: 3 })
+    expect(drillTargetOf(S, 'op:matvec2[1]')).toEqual({ kind: 'step', step: 5 })
+    expect(drillTargetOf(S, 'op:add2[2]')).toEqual({ kind: 'step', step: 6 })
+    expect(S.render.steps[3]!.formula, 's4 — tanh-шаг').toBe('a1 = tanh(z1)')
+  })
+
+  it('параметр после update: подстановка «до → после» от замороженной записи update (до границы сэмпла — слот, на границе — запись sgd панели)', () => {    swapLesson(L1.id)
     const run = getRun()
     for (let i = 0; i < STEPS; i++) run.advance()
     expect(run.sampleStepRecords[UPDATE_STEP] ?? null, 'граница сэмпла: слоты чисты').toBeNull()
