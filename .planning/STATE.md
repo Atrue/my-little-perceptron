@@ -1,19 +1,18 @@
 ---
 gsd_state_version: "1.0"
 milestone: v1.3
-current_phase: "04.1"
-status: completed
+status: Awaiting next milestone
 stopped_at: Phase 04.1 complete — all phases complete
-last_updated: "2026-12-21T07:23:46.996Z"
+last_updated: "2026-12-21T07:42:55.331Z"
 last_activity: 2026-12-21
-last_activity_desc: Phase 04.1 complete
-state_head: 105a2d996ab27a82264a857724d70b15031e15e1
+last_activity_desc: Milestone v1.3 completed and archived
+state_head: 5788fd6f302c11e4e5fbf011460b5f8557f455f9
 progress:
   total_phases: 8
   completed_phases: 8
   total_plans: 74
   completed_plans: 74
-  percent: 100
+current_phase: "04.1"
 ---
 
 # Project State
@@ -27,12 +26,10 @@ See: .planning/PROJECT.md (updated 2026-12-21)
 
 ## Current Position
 
-Phase: 04.1
-Plan: Not started
-Status: All phases complete
-Last activity: 2026-12-21 — Phase 04.1 complete
-
-Progress: [██████████] 100%
+Phase: Milestone v1.3 complete
+Plan: —
+Status: Awaiting next milestone
+Last activity: 2026-12-21 — Milestone v1.3 completed and archived
 
 ## Performance Metrics
 
@@ -358,6 +355,19 @@ Recent decisions affecting current work:
 | validation | H2/H3: 5 проблем-интервью + 5–8 юзабилити-сессий, агрегаты EVIDENCE.md, go/no-go-вердикт (бывш. Tasks 3–4 плана 01-04), фиксация в STATE/DECISIONS | Отложено решением владельца (D-24); инструменты готовы, пороги зафиксированы; активация — только явный запрос, после фаз 2–4 | 2026-11-05 | post-development (до пилотов) |
 | scope | Замер понимания и подготовка к пилоту (бывш. Phase 4): pre/post-тест (DOCS-06), анонимная аналитика North Star, доступность, харденинг/деплой | Parking по D-35 (2026-11-16) — без даты и планов; возврат по явному запросу владельца | 2026-11-16 | post-phase-4 |
 | scope | Датасеты и сценарии за пределами библиотеки 3 сценариев: MNIST, neuron(AND), XOR | Parking по D-35 (2026-11-16): «больше наборов данных пока не будет»; конкретных планов нет; эталон-регрессии движка в тестах остаются | 2026-11-16 | future |
+| quick_tasks | ui-redesign-design-md (2026-11-05, каталог quick отсутствует) | acknowledged | 2026-12-21 | v1.3 |
+| todos | deferred-h2-h3-validation.md (H2/H3-валидация) | (presence-only) | 2026-12-21 | v1.3 |
+| deferred_items | 04/deferred-items.md: №3 — prose-комментарии с именами удалённых носителей (остаток) | acknowledged | 2026-12-21 | v1.3 |
+| deferred_items | 04/deferred-items.md: №7 — переносимость чисел спирали между JS-движками (owner decision) | acknowledged | 2026-12-21 | v1.3 |
+| deferred_items | 04/deferred-items.md: №9 — тултипы градиентов активаций спирали (WINDOWS #10) | acknowledged | 2026-12-21 | v1.3 |
+| deferred_items | 04/deferred-items.md: №10 — судьба isLegacyHash (owner decision) | acknowledged | 2026-12-21 | v1.3 |
+| deferred_items | 04/deferred-items.md: №11 — два формата чисел в тултипе | acknowledged | 2026-12-21 | v1.3 |
+| deferred_items | 04/deferred-items.md: №12 — lint-warning only-export-components (WINDOWS #11) | acknowledged | 2026-12-21 | v1.3 |
+| deferred_items | 04.1/deferred-items.md: №1 — мёртвые CSS-классы diag-* в src/index.css | acknowledged | 2026-12-21 | v1.3 |
+| deferred_items | 04.1/deferred-items.md: №5 — устаревшие док-комментарии verdict/datasetColumns | acknowledged | 2026-12-21 | v1.3 |
+| deferred_items | 04.1/deferred-items.md: №6 — некоммиченная правка .gitignore в рабочем дереве | acknowledged | 2026-12-21 | v1.3 |
+
+(Ещё 9 позиций аудита v1.3 помечены `resolved` в таблицах deferred-items.md фаз 04/04.1 — закрыты более поздними работами, сверено по коду при закрытии маилстоуна 2026-12-21.)
 
 (v2-требования — CONSTR-01..03, GROWTH-01, B2B-01 — трекаются в REQUIREMENTS.md § v2, вне roadmap.)
 
@@ -366,3 +376,7 @@ Recent decisions affecting current work:
 Last session: 2026-12-21T07:35:00.000Z
 Stopped at: Phase 04.1 complete (VERIFICATION passed 152/152, UAT 10/10) — milestone v1.3 все 8 фаз закрыты (74/74 планов); завершение милстоуна (/gsd-complete-milestone) и именование v1.4 — решение владельца (ревизия ROADMAP D-64)
 Resume file: None
+
+## Operator Next Steps
+
+- Start the next milestone with /gsd-new-milestone
