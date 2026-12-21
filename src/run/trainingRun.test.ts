@@ -207,6 +207,18 @@ describe('TrainingRun: эпохи и fast-forward (R3)', () => {
     expect(run.currentRecord?.op).toBe('sgd')
   })
 
+  it('sampleCompleted — устойчив только на границе эпохи: последний клик сэмпла внутри эпохи сразу переключает ленту (ревью CodeRabbit PR #5)', () => {
+    expect(run.sampleCompleted, 'старт — сэмпл не завершён').toBe(false)
+    for (let i = 0; i < SAMPLE_COUNT * STEPS - 1; i++) run.advance()
+    expect(run.sampleCompleted, 'сэмпл не завершён — false').toBe(false)
+    run.advance()
+    expect(run.sampleCompleted, 'конец эпохи: шаги кончились, лента ещё с значениями').toBe(true)
+    expect(run.sampleOpValues, 'значения ленты на месте (последняя пилюля может показать update)').toHaveLength(STEPS)
+    run.advance()
+    expect(run.sampleCompleted, 'бесшовный старт эпохи 2 — false').toBe(false)
+    expect(run.sampleOpValues).toHaveLength(0)
+  })
+
   it('reset() после завершённой эпохи: стартовые константы, текущая эпоха чиста, история сессии живёт', () => {
     run.runEpoch()
     run.reset()

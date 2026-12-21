@@ -47,6 +47,7 @@ function pillLabel(formula: string): string {
 
 export function StepperBand() {
   const stepInSample = useRunSlice((r) => r.stepInSample)
+  const sampleCompleted = useRunSlice((r) => r.sampleCompleted)
   const values = useRunSlice((r) => r.sampleOpValues)
   const { spec } = useScenario()
   const bandRef = useRef<HTMLDivElement>(null)
@@ -91,7 +92,10 @@ export function StepperBand() {
       <div ref={haloRef} className="step-halo" aria-hidden="true" />
       {spec.render.steps.map((meta, i) => {
         const step = i + 1
-        const done = step < stepInSample
+        // done: шаг исполнен; на завершённом сэмпле (конец эпохи) — ВСЕ
+        // пилюли, включая последнюю: иначе sgd-пилюля навсегда active и её
+        // записанный update не виден (ревью CodeRabbit PR #5)
+        const done = step < stepInSample || sampleCompleted
         const active = step === stepInSample
         const state = done ? 'done' : active ? 'active' : 'future'
         const value = values[i]

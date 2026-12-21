@@ -456,6 +456,19 @@ test('2) полная эпоха 1 пошагово (10 × 9 кликов): бе
   await expect(lossMetric, 'LOSS-метрика после эпохи — lossAfter').toHaveText(/^LOSS [-−\d.]+/)
   stepwiseLossAfter = parseKey(((await lossMetric.textContent()) ?? '').replace(/^LOSS\s*/, ''))
 
+  // последняя пилюля (sgd) на границе эпохи — done с записанным update:
+  // stepInSample клампится к 9, done-флаг — sampleCompleted прогона
+  // (ревью CodeRabbit PR #5: ранее пилюля навсегда active, число скрыто).
+  // Число пилюли = «после» записи sgd ДЕСЯТОГО сэмпла — сверяем со строкой
+  // подстановки панели (та же замороженная запись, без литералов)
+  const lastPill = page.locator('.step-pill[data-step="9"]')
+  await expect(lastPill, 'последняя пилюля — done на границе эпохи').toHaveClass(/step-pill-done/)
+  const subAfter = ((await page.getByTestId('step-panel').locator('[data-testid="substitution-line"]').first().textContent()) ?? '')
+    .split('=')
+    .at(-1)!
+    .trim()
+  await expect(lastPill.locator('.step-pill-value'), 'sgd «после» = итогу подстановки панели').toHaveText(subAfter)
+
   // №9: «Шаг» присутствует всегда — клик ведёт в следующую эпоху (бесшовно);
   // «Следующая эпоха» не меняет вариант (quiet), «Шаг» — primary
   await expect(page.getByTestId('btn-next'), '«Шаг» не пропадает на границе эпохи (№9)').toBeVisible()

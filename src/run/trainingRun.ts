@@ -97,6 +97,15 @@ export class TrainingRun {
     return Math.min(this.stepIndex + 1, this.stepsCount)
   }
 
+  /** Сэмпл исполнен до конца, лента ещё показывает его значения: шаги
+   *  закончились, а граница (старт следующего сэмпла/эпохи) не пройдена.
+   *  Внутри эпохи состояние не живёт (граница чистит ленту сразу же) —
+   *  устойчиво оно только в конце эпохи: последняя пилюля получает done
+   *  и показывает записанный update (ревью CodeRabbit PR #5). */
+  get sampleCompleted(): boolean {
+    return this.stepIndex >= this.stepsCount
+  }
+
   /** Курсор активного сэмпла — живые входы/метка для drill-down. */
   get activeCursor(): SampleCursor {
     return this.cursor
