@@ -319,6 +319,7 @@ export class TrainingRun {
     this.completedEpochs = [
       ...this.completedEpochs,
       {
+        runId: this.runId,
         epoch: this.epoch,
         lossBefore: points[0]!,
         lossAfter: points[points.length - 1]!,

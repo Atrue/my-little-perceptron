@@ -111,15 +111,20 @@ export function App() {
   const drill = useRunSlice((r) => r.drill)
   const lossPoints = useRunSlice((r) => r.epochLossPoints)
   const summaries = useRunSlice((r) => r.completedEpochs)
+  const runId = useRunSlice((r) => r.runId)
   // LOSS-метрика (п.10) — последнее число лосса прогона: текущая эпоха
   // (последняя точка) или конец последней завершённой (после тихого прыжка
   // «Следующая эпоха»/«Следующий пример» и на старте новой эпохи); до
-  // первого шага — «н/д» (Empty, DESIGN.md §6).
+  // первого шага — «н/д» (Empty, DESIGN.md §6). Fallback — ТОЛЬКО сводки
+  // текущего прогона (runId): после Reset история сессии живёт (лосс-чарт),
+  // но лосс прошлого прогона рядом со сброшенной моделью — неверная метрика
+  // (ревью CodeRabbit PR #5).
+  const runSummaries = summaries.filter((s) => s.runId === runId)
   const lastLoss =
     lossPoints.length > 0
       ? lossPoints[lossPoints.length - 1]!
-      : summaries.length > 0
-        ? summaries[summaries.length - 1]!.lossAfter
+      : runSummaries.length > 0
+        ? runSummaries.at(-1)!.lossAfter
         : null
 
   // popstate-путь (D-55/D-59): URL — источник истины. wouter слушает history

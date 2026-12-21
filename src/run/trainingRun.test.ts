@@ -185,7 +185,14 @@ describe('TrainingRun: эпохи и fast-forward (R3)', () => {
     run.runEpoch()
     expect(flatModelWeights()).toEqual(stepwiseWeights)
     expect([...run.epochLossPoints]).toEqual(stepwisePoints)
-    expect(run.completedEpochs.at(-1)).toEqual(stepwiseSummary)
+    // сводки вычислительно идентичны; runId различен — reset перезапустил
+    // прогон, сводка stepwise осталась в истории сессии (ревью PR #5)
+    const ffSummary = run.completedEpochs.at(-1)!
+    expect(ffSummary.epoch).toBe(stepwiseSummary!.epoch)
+    expect(ffSummary.lossBefore).toBe(stepwiseSummary!.lossBefore)
+    expect(ffSummary.lossAfter).toBe(stepwiseSummary!.lossAfter)
+    expect(ffSummary.runId).toBe(2)
+    expect(stepwiseSummary!.runId).toBe(1)
     // веса границы эпохи 1 = последняя запись сэмпла истории (per-sample срез)
     const boundary = run.sampleHistory.filter(isSampleRecord).at(-1)!
     expect([...boundary.weights]).toEqual(stepwiseWeights)
@@ -211,6 +218,21 @@ describe('TrainingRun: эпохи и fast-forward (R3)', () => {
     expect(run.runId).toBe(2)
     expect(run.sampleHistory).toHaveLength(1 + SAMPLE_COUNT + 1)
     expect(flatModelWeights()).toEqual(START_FLAT)
+  })
+
+  it('сводки эпох несут runId: сводка прошлого прогона отличима после Reset — не подпадает под LOSS-метрику текущего (ревью CodeRabbit PR #5)', () => {
+    run.runEpoch()
+    expect(run.completedEpochs[0]!.runId, 'сводка — текущий прогон 1').toBe(1)
+    run.reset()
+    expect(run.completedEpochs[0]!.runId, 'сводка осталась в истории сессии').toBe(1)
+    expect(run.runId, 'прогон перезапущен').toBe(2)
+    run.runEpoch()
+    expect(run.completedEpochs).toHaveLength(2)
+    expect(run.completedEpochs[1]!.runId, 'новая сводка — прогон 2').toBe(2)
+    // LOSS-метрика App: fallback смотрит только runId === 2
+    const currentRunSummaries = run.completedEpochs.filter((s) => s.runId === run.runId)
+    expect(currentRunSummaries).toHaveLength(1)
+    expect(currentRunSummaries[0]!.lossAfter).toBe(run.epochLossPoints.at(-1)!)
   })
 
   it('FF с середины эпохи досчитывает только остаток: результат идентичен чистому прогону', () => {
