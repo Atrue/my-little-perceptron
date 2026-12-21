@@ -6,6 +6,9 @@ source_plan: .planning/phases/01-validatsiya-h2-h3-klikabelnyy-prototip/01-04-PL
 decision: D-24 (DECISIONS.md)
 activation: only-explicit-owner-request
 # ВАЖНО: нет resolves_phase — задача НЕ закрывается автоматически ни одной фазой.
+audit_acknowledged:
+  milestone: v1.3
+  at: 2026-12-21
 ---
 
 # Отложенный этап: H2/H3-валидация (проведение интервью и юзабилити-тестов)
