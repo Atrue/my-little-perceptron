@@ -2,42 +2,42 @@
 gsd_state_version: "1.0"
 milestone: v1.3
 current_phase: "04.1"
-current_phase_name: Правки UX walkthrough (INSERTED 2026-11-25, D-64)
-status: executing
-stopped_at: Gap-cycle 6 closed (plan 30 executed, gates green) — ready for owner re-acceptance (1 item: веер «·»+b на спирали), then /gsd-verify-work 4.1
-last_updated: "2026-12-21T06:17:58.000Z"
+status: completed
+stopped_at: Phase 04.1 complete — all phases complete
+last_updated: "2026-12-21T07:23:46.996Z"
 last_activity: 2026-12-21
-last_activity_desc: 4.1-30 исполнен (resume после сетевого обрыва) — веера спирали «·»+b, класс-гейт на трёх уроках, D-70; 371 unit / e2e 45×2 / shasum 14/14
-state_head: f4c65d491f1c412b11bb2d13f8759b2720f54a60
+last_activity_desc: Phase 04.1 complete
+state_head: 105a2d996ab27a82264a857724d70b15031e15e1
 progress:
   total_phases: 8
-  completed_phases: 7
-  total_plans: 62
-  completed_plans: 62
+  completed_phases: 8
+  total_plans: 74
+  completed_plans: 74
+  percent: 100
 ---
 
 # Project State
 
 ## Project Reference
 
-See: .planning/PROJECT.md (updated 2026-11-25)
+See: .planning/PROJECT.md (updated 2026-12-21)
 
 **Core value:** Пользователь сам пошагово исполняет forward/backward-pass готового сценария и видит каждый градиент числом — в браузере, без регистрации, по одной ссылке (первый шаг < 1 мин).
-**Current focus:** Phase 04.1 — Правки UX walkthrough (INSERTED 2026-11-25, D-64)
+**Current focus:** Milestone v1.3 phases complete — milestone-учёт (v1.4 naming) по решению владельца (ревизия ROADMAP D-64); advisory-хвосты 4.1 — REVIEW-триаж и docs-sync REQUIREMENTS (см. Blockers/Concerns)
 
 ## Current Position
 
-Phase: 04.1 (Правки UX walkthrough (INSERTED 2026-11-25, D-64)) — PLANS COMPLETE 30/30; gap-cycle 6 closed, ready for owner re-acceptance
-Plan: 30 of 30 — complete
-Status: Awaiting owner re-acceptance (веер «·»+b на спирали) → /gsd-verify-work 4.1
-Last activity: 2026-12-21 — 4.1-30 executed (веер = «·»+b, класс-гейт 1/2/3, D-70)
+Phase: 04.1
+Plan: Not started
+Status: All phases complete
+Last activity: 2026-12-21 — Phase 04.1 complete
 
-Progress: [██████████] 7/8 фаз + 4.1 plans 30/30 (6 gap-циклов UAT закрыто)
+Progress: [██████████] 100%
 
 ## Performance Metrics
 
 **Velocity:**
-- Total plans completed: 44
+- Total plans completed: 74
 - Average duration: -
 - Total execution time: -
 
@@ -52,6 +52,7 @@ Progress: [██████████] 7/8 фаз + 4.1 plans 30/30 (6 gap-�
 | 2.1 | 3 | - | - |
 | 03 | 5 | - | - |
 | 04 | 8 | - | - |
+| 04.1 | 30 | - | - |
 
 **Recent Trend:**
 - Last 5 plans: -
@@ -331,13 +332,15 @@ Recent decisions affecting current work:
 - [Phase 04.1]: [4.1-30] Цикл 6 (веер-семантика): веера спирали s21/s26/s31 = anchor «·»-станция + lit b-узлы слоя (b3[0]; b2[0..2]; b1[0..2]) + явные рёбра «·»→«+» и b→«+» (эталон lesson-1 s7); «+»-град шаги — только «+», b чистый до веера (grad-гейты b = веерные опы); кросс-уроковый class-gate «веер = «·»+b» (уроки 1/2/3), e2e-пин живого экрана, D-70/UI-SPEC; исполнение — resume после сетевого обрыва 2026-12-18 (Task 1 сохранён, Task 2 дослит); гейты 371 unit / lint 0 / e2e 45×2 / shasum 14/14 (байты не менялись — spiral backward вне кадров); отклонений нет
 - [Phase 04.1]: Цикл 6 закрыт — приёмка владельца: ОДИН пункт (урок 3, шаги 20→21: на «+»3-граде горит только «+», на веере горят «·»3 и b3 с ∂b3 — зеркало s7 урока 1); затем /gsd-verify-work 4.1
 
+- [Phase 04.1]: ФАЗА ЗАКРЫТА (2026-12-21, /gsd-verify-work 4.1): verify:pre гейт api-coverage — COVERAGE.md reason триммнут до 175 симв (гейт-лимит 200, коммит 37f6552); UAT 10/10 pass (cycle 6 re-приёмка «ok»; строки 5/9 — отзыв запросов владельцем = закрытие, вердикт 2026-12-21); regression gate 371/371; дельта code review cycles 4–6 — 0C/2W/6I (9 открытых findings в 04.1-REVIEW-DISPOSITION.md, advisory); VERIFICATION регенерирована верификатором — **passed, 152/152 must-haves** (ledger 2026-12-07 переиспользован как quick-regression + дельта 13–30 полноценно), fingerprint v4:sha256:7d342d06…1725; phase uat-passed --require-verification → passed; transition — phase complete, milestone v1.3 8/8 фаз (74/74 планов), is_last_phase=true. Требования: UX-06 «история звена» инвалидирована заметкой в REQUIREMENTS.md (объявлено req-учётом фазы); DOCS-01 AC-тексты в REQUIREMENTS.md всё ещё описывают removed-UI (fast-forward/экран эпохи) — docs-sync планов декларировал ревизию, в канонический файл не доехала — concern ниже. Milestone-учёт v1.3/v1.4 — решение владельца (ревизия ROADMAP D-64)
+
 ### Pending Todos
 
 - `.planning/todos/pending/deferred-h2-h3-validation.md` — отложенный этап H2/H3 (сбор данных + вердикт). **Активация: только явный запрос владельца, после завершения разработки; в планы фаз не включать** (D-24).
 
 ### Blockers/Concerns
 
-Финальные гейты фазы зелёные (2026-11-25: 273 юнита / lint 0 / build / e2e 41 ×2 бит-идентичны). Блокеров для verify-work нет. Открытые находки — кандидаты в UI-REVIEW/UAT/verify-work (не блокируют): (1) WINDOWS #10 — тултипы градиентов активаций спирали без формулы (stub; решение владельца: снапшот выхода в записи activate-grad или живой тензор); (2) WINDOWS #11 — lint-warning react(only-export-components) в ScenarioProvider (принять в baseline или вынести useScenario.ts); (3) deferred №3 — остаток prose-комментариев с именами удалённых носителей (src/run/types.ts:49, bindings.ts:4, lesson1/2.ts, spiral.ts, App.tsx:198) — док-слой, не закрыт 04-07 (остаток передан ниже); (4) deferred №7 — переносимость чисел спирали между JS-движками (решение владельца); (5) deferred №10 — isLegacyHash без производственных вызовов (пин маркером 04-06); (6) deferred №11 — два формата чисел в тултипе; (7) deferred №5 — сырые входы датасета спирали без formatKey. Advisory-находки 03-REVIEW — по-прежнему кандидаты в backlog. `.gitignore` — несвежая правка пользователя (.vercel, .env*) вне планов, не трогать исполнителем.
+Блокеров нет. Milestone v1.3 завершён (8/8 фаз, 74/74 планов; VERIFICATION 04.1 passed 152/152, гейты на HEAD 105a2d9: 371 unit / lint 0 / e2e 45×2). Открытые предметы после закрытия 4.1 (не блокируют): (1) **REVIEW 04.1 — 9 открытых findings** (04.1-REVIEW-DISPOSITION.md, advisory): WR-01 Space-дубль-срабатывание на фокусе графа, WR-02 collapse-блок без клавиатурного drill, IN-01..06 stale-комментарии/доки — триаж владельца pending (`/gsd-code-review 04.1 --fix` при желании); (2) **docs-sync REQUIREMENTS.md не доведён**: DOCS-01 AC-тексты и DOCS-01-описание всё ещё описывают removed-UI (fast-forward «Запустить эпоху», экран завершения эпохи, история звена) — ревизии декларировались планами 12/23/27, в канонический файл не легли; UX-06 закрыт заметкой-инвалидацией 2026-12-21; кандидат в backlog/quick-fix; (3) lint-warning react(only-export-components) в ScenarioProvider — принять в baseline или вынести useScenario.ts (WINDOWS #11; advisory-замечание верификатора: warnings выросли 17→39, exit 0); (4) deferred №3 — остаток prose-комментариев с именами удалённых носителей (src/run/types.ts:49, bindings.ts:4, lesson1/2.ts, spiral.ts, App.tsx:198); (5) deferred №7 — переносимость чисел спирали между JS-движками (решение владельца); (6) deferred №10 — isLegacyHash без производственных вызовов; (7) deferred №5 — сырые входы датасета спирали без formatKey. WINDOWS #10 (тултипы градиентов активаций спирали) — закрыт по построению: графовые тултипы сняты целиком (D-66, блок 2.3). Advisory-находки 03-REVIEW — по-прежнему кандидаты в backlog. `.gitignore` — несвежая правка пользователя (.vercel, .env*) вне планов, не трогать исполнителем.
 
 ### Roadmap Evolution
 
@@ -360,6 +363,6 @@ Recent decisions affecting current work:
 
 ## Session Continuity
 
-Last session: 2026-12-21T06:17:58.000Z
-Stopped at: Gap-cycle 6 closed 30/30 — awaiting owner re-acceptance (1 item)
+Last session: 2026-12-21T07:35:00.000Z
+Stopped at: Phase 04.1 complete (VERIFICATION passed 152/152, UAT 10/10) — milestone v1.3 все 8 фаз закрыты (74/74 планов); завершение милстоуна (/gsd-complete-milestone) и именование v1.4 — решение владельца (ревизия ROADMAP D-64)
 Resume file: None
