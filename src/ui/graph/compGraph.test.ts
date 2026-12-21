@@ -375,6 +375,21 @@ describe('compGraph: группы шага цепочки и значения н
         'b2[2]->op:add2[2]',
       ].sort(),
     )
+    // веер matvec-grad L1 (шаг 31) — зеркало: «·» + b1 (канон cycle 6,
+    // план 4.1-30); рёбра «·»→«+» и b→«+» по каждому нейрону
+    expect([...spiralInv.stepGroups[30]!.nodes].sort()).toEqual(
+      ['b1[0]', 'b1[1]', 'b1[2]', 'op:matvec1[0]', 'op:matvec1[1]', 'op:matvec1[2]'],
+    )
+    expect([...spiralInv.stepGroups[30]!.edges].sort(), 'веер L1: рёбра «·»1→«+»1 и b1→«+»1 (реверс до lit)').toEqual(
+      [
+        'op:matvec1[0]->op:add1[0]',
+        'op:matvec1[1]->op:add1[1]',
+        'op:matvec1[2]->op:add1[2]',
+        'b1[0]->op:add1[0]',
+        'b1[1]->op:add1[1]',
+        'b1[2]->op:add1[2]',
+      ].sort(),
+    )
     // приход ∂z2 на z2-вертикаль (s24): рёбра z2→tanh2 (реверс до lit z2)
     expect([...spiralInv.stepGroups[23]!.nodes].sort(), 'приход ∂z2 — вертикаль разом').toEqual(
       ['z2[0]', 'z2[1]', 'z2[2]'].sort(),
