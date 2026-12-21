@@ -1200,16 +1200,27 @@ describe('Нотация формул: построчно, имена = нода
     }
   })
 
-  it('спираль: слоевые matvec-grad — пары «∂W…»/«∂a…» с «ᵀ», обе строки заканчиваются входящим ∂z…; tanh-grad — «(1 − a…^2) · ∂a…»', () => {
+  it('спираль: слоевые matvec-grad — пары «∂W[j,i]»/«∂a…» (компонентная нотация ∂W, внешнее произведение — ревью CodeRabbit PR #5); обе строки заканчиваются входящим ∂z…; tanh-grad — «(1 − a…^2) · ∂a…»', () => {
     const ops = SPIRAL_SCENARIO.ops
     const matvecGrads = ops.filter((o) => o.op === 'matvec-grad')
     expect(matvecGrads.map((o) => o.formulas)).toEqual([
-      ['∂W3 = a2ᵀ · ∂z3', '∂a2 = W3ᵀ · ∂z3'],
-      ['∂W2 = a1ᵀ · ∂z2', '∂a1 = W2ᵀ · ∂z2'],
-      ['∂W1 = xᵀ · ∂z1', '∂x = W1ᵀ · ∂z1'],
+      ['∂W3[j,i] = a2[i] · ∂z3[j]', '∂a2 = W3ᵀ · ∂z3'],
+      ['∂W2[j,i] = a1[i] · ∂z2[j]', '∂a1 = W2ᵀ · ∂z2'],
+      ['∂W1[j,i] = x[i] · ∂z1[j]', '∂x = W1ᵀ · ∂z1'],
     ])
     for (const o of matvecGrads) {
-      expect(o.formulas?.every((line) => line.endsWith('∂z3') || line.endsWith('∂z2') || line.endsWith('∂z1')), `${o.op} L${String(o.layer)}: строки заканчиваются входящим ∂z`).toBe(true)
+      expect(
+        o.formulas?.every(
+          (line) =>
+            line.endsWith('∂z3') ||
+            line.endsWith('∂z2') ||
+            line.endsWith('∂z1') ||
+            line.endsWith('∂z3[j]') ||
+            line.endsWith('∂z2[j]') ||
+            line.endsWith('∂z1[j]'),
+        ),
+        `${o.op} L${String(o.layer)}: строки заканчиваются входящим ∂z`,
+      ).toBe(true)
     }
     expect(ops.find((o) => o.op === 'tanh-grad' && o.layer === 2)?.formula).toBe('∂z2 = (1 − a2^2) · ∂a2')
     expect(ops.find((o) => o.op === 'tanh-grad' && o.layer === 1)?.formula).toBe('∂z1 = (1 − a1^2) · ∂a1')

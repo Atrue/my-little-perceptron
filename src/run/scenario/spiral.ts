@@ -203,8 +203,8 @@ const SPIRAL_OPS: readonly ScenarioOpMeta[] = [
     op: 'matvec-grad',
     layer: 3,
     phase: 'backward',
-    formula: '∂W3 = a2ᵀ · ∂z3',
-    formulas: ['∂W3 = a2ᵀ · ∂z3', '∂a2 = W3ᵀ · ∂z3'],
+    formula: '∂W3[j,i] = a2[i] · ∂z3[j]',
+    formulas: ['∂W3[j,i] = a2[i] · ∂z3[j]', '∂a2 = W3ᵀ · ∂z3'],
     narrative: 'Градиент matvec-а выходного слоя: обе строки веера заканчиваются входящим ∂z3 (канон «локальная · входящий»); ∂a2 уходит вглубь сети.',
   },
   {
@@ -225,8 +225,8 @@ const SPIRAL_OPS: readonly ScenarioOpMeta[] = [
     op: 'matvec-grad',
     layer: 2,
     phase: 'backward',
-    formula: '∂W2 = a1ᵀ · ∂z2',
-    formulas: ['∂W2 = a1ᵀ · ∂z2', '∂a1 = W2ᵀ · ∂z2'],
+    formula: '∂W2[j,i] = a1[i] · ∂z2[j]',
+    formulas: ['∂W2[j,i] = a1[i] · ∂z2[j]', '∂a1 = W2ᵀ · ∂z2'],
     narrative: 'Градиенты второго скрытого слоя по весам: обе строки заканчиваются входящим ∂z2; ∂a1 течёт к первому слою.',
   },
   {
@@ -247,8 +247,8 @@ const SPIRAL_OPS: readonly ScenarioOpMeta[] = [
     op: 'matvec-grad',
     layer: 1,
     phase: 'backward',
-    formula: '∂W1 = xᵀ · ∂z1',
-    formulas: ['∂W1 = xᵀ · ∂z1', '∂x = W1ᵀ · ∂z1'],
+    formula: '∂W1[j,i] = x[i] · ∂z1[j]',
+    formulas: ['∂W1[j,i] = x[i] · ∂z1[j]', '∂x = W1ᵀ · ∂z1'],
     narrative: 'Градиенты первого слоя по весам: обе строки заканчиваются входящим ∂z1. ∂x дальше не распространяется: x — вход, старт цепного правила.',
   },
   {
@@ -712,6 +712,17 @@ const SPIRAL_STEP_TABLE: readonly StepDef[] = [
   { ops: [20], phase: 'update', nodes: [...ALL_PARAMS], edges: [] },
 ]
 
+/** Индекс шага презентации, исполняющего walked-опу (SPIRAL_STEP_TABLE,
+ *  0-based): живой z рамки-нейрона гейтится шагом её add — литералы 4/7
+ *  устарели после перестройки цепочки 33 (слоты держали приходы a1/z2 —
+ *  drill свёрнутой рамки выбирал чужую запись, ревью CodeRabbit PR #5).
+ *  Нет такого шага — ошибка: цепочка и опы разъехались. */
+function stepIndexForOp(op: number): number {
+  const idx = SPIRAL_STEP_TABLE.findIndex((s) => s.ops.includes(op))
+  if (idx < 0) throw new Error(`stepIndexForOp: в цепочке нет шага для опы ${String(op)}`)
+  return idx
+}
+
 const SPIRAL_STEPS: readonly ScenarioStepMeta[] = SPIRAL_STEP_TABLE.map((d, i): ScenarioStepMeta => {
   const source = d.sourceOp ?? d.ops[d.ops.length - 1]!
   // derive только для forward (входящие станции — анимация до lit); backward
@@ -742,21 +753,21 @@ const SPIRAL_FRAMES: readonly RenderFrame[] = [
     id: `n${String(j + 1)}`,
     title: `Нейрон ${String(j + 1)}`,
     nodes: [W1_IDS[j * 2]!, W1_IDS[j * 2 + 1]!, B1_IDS[j]!, `op:matvec1[${String(j)}]`, `op:add1[${String(j)}]`],
-    output: ten('zPost', 0, j, 1),
+    output: ten('zPost', 0, j, stepIndexForOp(1)),
     drill: `z1[${String(j)}]`,
   })),
   ...BASE_ROWS.map((_, j): RenderFrame => ({
     id: `n${String(j + 4)}`,
     title: `Нейрон ${String(j + 4)}`,
     nodes: [W2_IDS[j * 3]!, W2_IDS[j * 3 + 1]!, W2_IDS[j * 3 + 2]!, B2_IDS[j]!, `op:matvec2[${String(j)}]`, `op:add2[${String(j)}]`],
-    output: ten('zPost', 1, j, 4),
+    output: ten('zPost', 1, j, stepIndexForOp(4)),
     drill: `z2[${String(j)}]`,
   })),
   {
     id: 'n7',
     title: 'Нейрон 7',
     nodes: [...W3_IDS, 'b3[0]', 'op:matvec3', 'op:add3'],
-    output: ten('zPost', 2, 0, 7),
+    output: ten('zPost', 2, 0, stepIndexForOp(7)),
     drill: 'z3',
   },
 ]
