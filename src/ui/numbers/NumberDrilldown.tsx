@@ -102,8 +102,16 @@ function TerminalPanel({ resolved }: { resolved: ResolvedNumber }) {
 }
 
 /** Построчные формулы + строки подстановки (исполненный режим — числа из
- *  записи; «н/д»-режим — структура с «н/д» вместо операндов). */
-function FormulaWithSubstitution({ lines, subs }: { lines: readonly string[]; subs: readonly (string | null)[] }) {
+ *  записи; «н/д»-режим — структура с «н/д» вместо операндов). Строка
+ *  подстановки — список: скаляр — одна, вектор — по компоненте (ревью
+ *  CodeRabbit PR #5). */
+function FormulaWithSubstitution({
+  lines,
+  subs,
+}: {
+  lines: readonly string[]
+  subs: readonly (readonly string[] | null)[]
+}) {
   return (
     <div className="flex flex-col gap-1">
       <span className="ui-label text-on-surface-variant">формула</span>
@@ -112,11 +120,16 @@ function FormulaWithSubstitution({ lines, subs }: { lines: readonly string[]; su
           <p data-testid={i === 0 ? 'drill-formula' : undefined} className="num text-on-surface">
             <SubscriptText text={line} />
           </p>
-          {subs[i] !== null && (
-            <p data-testid={i === 0 ? 'drill-substitution' : undefined} className="num ui-text text-on-surface-variant">
-              <SubscriptText text={subs[i]!} />
-            </p>
-          )}
+          {subs[i] !== null &&
+            subs[i]!.map((subLine, k) => (
+              <p
+                key={subLine}
+                data-testid={i === 0 && k === 0 ? 'drill-substitution' : undefined}
+                className="num ui-text text-on-surface-variant"
+              >
+                <SubscriptText text={subLine} />
+              </p>
+            ))}
         </div>
       ))}
     </div>
@@ -174,6 +187,11 @@ const ND_SYM_CHUNK = /^∂?[A-Za-zŷη][A-Za-z0-9,]*/
  * meta шага БЕЗ движка/записи — числа не вычисляются (AGENTS №5).
  * null — в формуле нет «=» (строка не строится, как в formulaSubstitution).
  */
+function ndSubs(formula: string): readonly string[] | null {
+  const line = ndSubstitutionLine(formula)
+  return line === null ? null : [line]
+}
+
 function ndSubstitutionLine(formula: string): string | null {
   const eq = formula.indexOf('=')
   if (eq <= 0) return null
@@ -218,7 +236,7 @@ export function NumberDrilldown({ record, drill }: { record: StepRecord | null; 
     const subs =
       updateRecord !== null
         ? substitutionLines(updateRecord, updateMeta.formulas)
-        : updateMeta.formulas.map((line) => ndSubstitutionLine(line))
+        : updateMeta.formulas.map((line) => ndSubs(line))
     return (
       <Card data-testid="drill-panel" className="h-full overflow-auto">
         <DrillHeader />
@@ -303,7 +321,7 @@ export function NumberDrilldown({ record, drill }: { record: StepRecord | null; 
   // полный разбор из спека со значением «н/д»; ветки ошибки НЕТ.
   const ndStep = drill.source?.kind === 'step' ? drill.source.step : 0
   const stepMeta = spec.render.steps[ndStep] ?? spec.render.steps[0]!
-  const subs = stepMeta.formulas.map((line) => ndSubstitutionLine(line))
+  const subs = stepMeta.formulas.map((line) => ndSubs(line))
   return (
     <Card data-testid="drill-panel" className="h-full overflow-auto">
       <DrillHeader />

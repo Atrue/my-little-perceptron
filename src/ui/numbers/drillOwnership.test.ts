@@ -193,7 +193,7 @@ describe('Drill-ownership: матрица урока 1 — 9 шагов × 8 э�
     const sgdAfter = flat(ETA[ETA.length - 1]!.outputs).at(-1)!
     const dW = (ETA[ETALON_SLOT_BY_OP['matvec-grad']!]!.outputs as number[][])[0]![0]!
     const expected = `W = ${formatKey(sgdBefore)} − ${formatKey(L1.lr)} · ${formatKey(dW)} = ${formatKey(sgdAfter)}`
-    expect(substitutionLines(run.currentRecord!, L1.render.steps[UPDATE_STEP]!.formulas)[0], 'пара «до → после» — из эталона').toBe(
+    expect(substitutionLines(run.currentRecord!, L1.render.steps[UPDATE_STEP]!.formulas)[0]?.[0], 'пара «до → после» — из эталона').toBe(
       expected,
     )
   })

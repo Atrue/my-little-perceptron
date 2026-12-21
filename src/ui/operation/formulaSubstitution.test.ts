@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import type { StepRecord } from '../../tensor'
 import { getRun, swapLesson } from '../../run/run'
-import { buildStepRecord, firstOpValue } from '../../run/stepRecords'
+import { buildStepRecord } from '../../run/stepRecords'
 import { ETALON_LESSON1_SAMPLE_1 } from '../../run/etalon-constants'
 import { LESSON1_SCENARIO, LESSON2_SCENARIO, SPIRAL_SCENARIO, type ScenarioModel } from '../../run/scenario'
 import { formatKey } from '../../format'
@@ -61,7 +61,7 @@ describe('formulaSubstitution — строка подстановки из за�
     expect(record.op).toBe('matvec')
     const z = (etalon[0]!.outputs as number[])[0]!
     expect(substitutionLines(record, record.formulas ?? [record.formula])).toEqual([
-      `z = ${formatKey(W)} · ${formatKey(X)} = ${formatKey(z)}`,
+      [`z = ${formatKey(W)} · ${formatKey(X)} = ${formatKey(z)}`],
     ])
     expect(substitutionLine(record, 'z = W · x')).toBe(`z = ${formatKey(W)} · ${formatKey(X)} = ${formatKey(z)}`)
   })
@@ -91,7 +91,7 @@ describe('formulaSubstitution — строка подстановки из за�
     const z2 = (etalon[1]!.outputs as number[])[0]!
     const dyhat = (etalon[3]!.outputs as number[])[0]!
     expect(substitutionLines(record, record.formulas ?? [record.formula])).toEqual([
-      `∂ŷ = 2 · (${formatKey(z2)} − ${formatKey(Y)}) = ${formatKey(dyhat)}`,
+      [`∂ŷ = 2 · (${formatKey(z2)} − ${formatKey(Y)}) = ${formatKey(dyhat)}`],
     ])
   })
 
@@ -104,10 +104,9 @@ describe('formulaSubstitution — строка подстановки из за�
     const dW = (etalon[5]!.grads!['∂L/∂W'] as number[][])[0]![0]!
     const dx = (etalon[5]!.grads!['∂L/∂x'] as number[])[0]!
     expect(substitutionLines(record, record.formulas!)).toEqual([
-      `∂w1,1 = ${formatKey(X)} · ${formatKey(dz)} = ${formatKey(dW)}`,
-      `∂x = W · ${formatKey(dz)} = ${formatKey(dx)}`,
-    ])
-  })
+      [`∂w1,1 = ${formatKey(X)} · ${formatKey(dz)} = ${formatKey(dW)}`],
+      [`∂x = W · ${formatKey(dz)} = ${formatKey(dx)}`],
+    ])  })
 
   it('sgd урока 1: пара «до → после» — итог несёт значение ПОСЛЕ (число ленты)', () => {
     const records = presentationRecords(LESSON1_SCENARIO)
@@ -130,16 +129,27 @@ describe('formulaSubstitution — строка подстановки из за�
     expect(substitutionLine(records[0]!, 'z')).toBeNull()
   })
 
-  it('векторные символы спирали остаются глифами (первый компонент — неверная математика строки); скаляры — числом', () => {
+  it('векторный результат спирали — построчные строки компонент (решение владельца 2026-12-21, ревью CodeRabbit PR #5); скаляры — числом; матрица — без итога', () => {
     const records = presentationRecords(SPIRAL_SCENARIO)
     const matvec = records[0]!
-    // z1/W1/x — векторы: глифы сохраняются, итог — первый компонент записи
-    const line = substitutionLines(matvec, matvec.formulas ?? [matvec.formula])[0]!
-    expect(line).toBe(`z1 = W1 · x = ${formatKey(firstOpValue(matvec))}`)
+    // z1 — вектор 3: по строке на компоненту, термы строки матвека числами
+    // (строка матрицы × x), итог — компонента записи
+    const lines = substitutionLines(matvec, matvec.formulas ?? [matvec.formula])[0]!
+    expect(lines).toHaveLength(3)
+    const w1 = SPIRAL_SCENARIO.startWeights.w1 as number[][]
+    const x0 = SPIRAL_SCENARIO.samples[0]!.x
+    const z1 = walkedRecords(SPIRAL_SCENARIO)[0]!.outputs.values as number[]
+    expect(lines[0]).toBe(
+      `z1,1 = ${formatKey(w1[0]![0]!)} · ${formatKey(x0[0]!)} + ${formatKey(w1[0]![1]!)} · ${formatKey(x0[1]!)} = ${formatKey(z1[0]!)}`,
+    )
+    expect(lines[1]).toContain(`z1,2 = ${formatKey(w1[1]![0]!)} · `)
+    expect(lines[2]).toContain(`z1,3 = ${formatKey(w1[2]![0]!)} · `)
+    expect(lines.every((l) => l.endsWith(`= ${formatKey(z1[lines.indexOf(l)]!)}`)), 'итог — компонента записи').toBe(true)
     const sigmoid = records[17]!
-    // sigmoid-grad (s18 цепочки 33 — план 4.1-24): ∂z3/∂ŷ — скаляры (числа записи), ŷ — глиф-фактор (нет в записи)
-    const sLine = substitutionLines(sigmoid, sigmoid.formulas ?? [sigmoid.formula])[0]!
-    expect(sLine).toContain('ŷ(1 − ŷ) · ')
+    // sigmoid-grad (s18 цепочки 33 — план 4.1-24): ∂z3 — скаляр — одна строка
+    const sLines = substitutionLines(sigmoid, sigmoid.formulas ?? [sigmoid.formula])[0]!
+    expect(sLines).toHaveLength(1)
+    expect(sLines[0]).toContain('ŷ(1 − ŷ) · ')
     // BCE (скрытая loss-опа — записи walked-опы, презентационного шага нет):
     // оба операнда скалярны и в записи — полная подстановка
     const bce = walkedRecords(SPIRAL_SCENARIO)[9]!
@@ -148,15 +158,27 @@ describe('formulaSubstitution — строка подстановки из за�
     expect(bceLine).toMatch(/^L = −\[[\d.]+ · ln [\d.]+ \+ \(1 − [\d.]+\) · ln\(1 − [\d.]+\)\] = /)
   })
 
+  it('матричный результат (∂W спирали) — строка БЕЗ скалярного итога (ревью CodeRabbit PR #5: хвост «первый компонент» — неверная математика)', () => {
+    const records = presentationRecords(SPIRAL_SCENARIO)
+    // s27 — приход L2 (источник — matvec-grad L2, формула ∂W2[j,i]…)
+    const gradW2 = records.find((r) => r.op === 'matvec-grad' && r.layer === 2)!
+    const lines = substitutionLines(gradW2, gradW2.formulas ?? [gradW2.formula])
+    expect(lines[0]).not.toBeNull()
+    expect(lines[0]!.join('\n'), 'нет скалярного хвоста после последнего «=»').not.toMatch(/= [-−\d.]+$/)
+    expect(lines[0]![0]).toContain('∂W2[j,i]')
+  })
+
   it('урок 2: каждая строка каждого шага строится или честно null (драйвер трёх уроков); числа резолвятся', () => {
     for (const spec of [LESSON1_SCENARIO, LESSON2_SCENARIO, SPIRAL_SCENARIO] as const) {
       const records = presentationRecords(spec)
       for (const [i, record] of records.entries()) {
         const lines = record.formulas ?? [record.formula]
-        for (const line of substitutionLines(record, lines)) {
-          if (line === null) continue
-          expect(line.startsWith(' '), `${spec.id} шаг ${String(i + 1)}: строка «${line}» без мусора`).toBe(false)
-          expect(line.includes('='), `${spec.id} шаг ${String(i + 1)}: строка — равенство`).toBe(true)
+        for (const lineGroup of substitutionLines(record, lines)) {
+          if (lineGroup === null) continue
+          for (const line of lineGroup) {
+            expect(line.startsWith(' '), `${spec.id} шаг ${String(i + 1)}: строка «${line}» без мусора`).toBe(false)
+            expect(line.includes('='), `${spec.id} шаг ${String(i + 1)}: строка — равенство`).toBe(true)
+          }
         }
       }
     }

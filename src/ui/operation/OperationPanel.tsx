@@ -127,9 +127,11 @@ export function OperationPanel({ record }: { record: StepRecord | null }) {
             )}
           </p>
           {substitutions[lineIndex] !== null && (
-            <p data-testid="substitution-line" className="num ui-text text-on-surface-variant">
-              <SubscriptText text={substitutions[lineIndex]!} />
-            </p>
+            substitutions[lineIndex]!.map((subLine) => (
+              <p key={subLine} data-testid="substitution-line" className="num ui-text text-on-surface-variant">
+                <SubscriptText text={subLine} />
+              </p>
+            ))
           )}
         </div>
       ))}
