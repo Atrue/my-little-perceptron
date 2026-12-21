@@ -94,11 +94,17 @@ export function ExamplesPanel() {
     halo.style.transform = `translateY(${String(row.offsetTop)}px)`
   }, [sampleIndex])
 
-  // доскролл к активной строке (блок 8.3 re-ревью 2026-12-15): смена примера —
-  // активная строка всегда видима; reduced-motion — мгновенно (прецедент
-  // автоскролла ленты StepperBand, D-26-era). Чтение DOM — только в эффекте;
-  // гало выше не задублировано (его позиция — offsetTop, не скролл)
+  // доскролл к активной строке (блок 8.3 re-ревью 2026-12-15): СМЕНА примера —
+  // активная строка всегда видима; на монтировании скролла НЕТ — ниже xl
+  // таблица стоит после графа, и прокрутка страницы при загрузке уводила
+  // от графа (владелец просил скролл при смене, ревью CodeRabbit PR #5).
+  // reduced-motion — мгновенно (прецедент автоскролла StepperBand, D-26-era).
+  // Чтение DOM — только в эффекте; гало выше не задублировано (offsetTop)
+  const prevSampleIndex = useRef<number | null>(null)
   useEffect(() => {
+    const prev = prevSampleIndex.current
+    prevSampleIndex.current = sampleIndex
+    if (prev === null || prev === sampleIndex) return
     const wrap = wrapRef.current
     if (wrap === null) return
     const row = wrap.querySelector(`[data-index="${String(sampleIndex)}"]`)
