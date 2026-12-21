@@ -8,7 +8,7 @@
 
 import { buildModel, SampleCursor, type ScenarioNet, type StepRecord } from '../tensor'
 import { activeScenario, type ScenarioModel } from './scenario'
-import { buildStepPresentation, buildStepPresentationFromRecord, buildStepRecord, firstOpValue, flatWeights } from './stepRecords'
+import { buildStepPresentation, buildStepPresentationFromRecord, buildStepRecord, firstOpValue, flatWeights, presentationShell } from './stepRecords'
 import type { Drill, DrillSource, EpochSummaryData, HistoryRecord, Mode } from './types'
 
 type Listener = () => void
@@ -165,7 +165,9 @@ export class TrainingRun {
       // числа собственной записи шага-источника, план 4.1-20)
       const src = this.sampleStepRecords[this.stepOfOp[sourceOp]!] ?? null
       const records = [...this.sampleStepRecords]
-      records[this.stepIndex] = src !== null ? buildStepPresentationFromRecord(src, step, this.stepIndex, this.scenario) : null
+      // hop-копия — shell БЕЗ переписывания provenance: источник — уже
+      // презентационная запись (двойная конвертация — ревью PR #5, второй заход)
+      records[this.stepIndex] = src !== null ? presentationShell(src, step, this.stepIndex) : null
       this.sampleStepRecords = records
     }
     // запись собственного слота — единый источник ленты/панели и drill
@@ -215,7 +217,7 @@ export class TrainingRun {
       const step = steps[i]!
       const prev = records[i - 1] ?? null
       if ((records[i] ?? null) === null && step.ops.length === 0 && prev !== null) {
-        records[i] = buildStepPresentationFromRecord(prev, step, i, this.scenario)
+        records[i] = presentationShell(prev, step, i)
       }
     }
     this.sampleStepRecords = records

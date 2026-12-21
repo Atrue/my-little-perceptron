@@ -169,6 +169,19 @@ export function substitutionLineList(record: StepRecord, formula: string): reado
       })
     }
   }
+  if (record.op === 'matvec-grad') {
+    // вторая строка пары — восходящий градиент «∂a = Wᵀ · ∂z»: матрицы W в
+    // записи нет (текстовый глиф), компонентная подстановка ∂z дала бы
+    // «скаляр = Wᵀ · скаляр» — неверное равенство (ревью CodeRabbit PR #5,
+    // второй заход). Скелет формулы глифами, итог — компонента записи
+    return vector.map((r, j) => {
+      let body = ''
+      for (const token of rhs) {
+        body += token.kind === 'text' ? token.text : token.sym
+      }
+      return `${label},${String(j + 1)} = ${body.trim()} = ${formatKey(r)}`
+    })
+  }
   // поэлементные операции: числа компонент в скелете формулы
   return vector.map((r, j) => {
     let body = ''

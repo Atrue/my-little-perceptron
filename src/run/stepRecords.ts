@@ -299,23 +299,15 @@ export function buildStepPresentation(
 }
 
 /**
- * Презентационная обёртка НАД ЗАМОРОЖЕННОЙ записью (план 4.1-20, «drill =
- * собственный шаг»): index/phase/formula/formulas/narrative — из
- * ScenarioStepMeta, числа — из записи как есть. buildStepRecord НЕ
- * вызывается (эталонный путь не тронут — NFR-02); живых тензоров нет —
- * ЧИСТАЯ функция над снимком. resultSym шага переименовывает outputs.sym
- * копией записи (presentation-only, прецедент formulas 4.1-15) — drill-реф
- * результата hop-copy ('ŷ' на s3) резолвится в собственном шаге.
- * Provenance-строки входов переписываются в презентационную нумерацию
- * (ревью CodeRabbit PR #5): замороженная запись несёт walked-опу, drill —
- * презентационный шаг (spec передаётся вызывающим; default — активный).
+ * Презентационная оболочка НАД готовой записью: index/phase/formula/
+ * formulas/narrative — из ScenarioStepMeta, числа — из записи как есть.
+ * БЕЗ переписывания provenance (чистая «копия-в-слот» для hop-шагов:
+ * источник — уже презентационная запись, повторная конвертация приняла бы
+ * презентационные номера за walked-опы — ревью CodeRabbit PR #5, второй
+ * заход). resultSym шага переименовывает outputs.sym копией записи
+ * (presentation-only, прецедент formulas 4.1-15).
  */
-export function buildStepPresentationFromRecord(
-  record: StepRecord,
-  step: ScenarioStepMeta,
-  stepIndex: number,
-  spec: ScenarioModel = activeScenario(),
-): StepRecord {
+export function presentationShell(record: StepRecord, step: ScenarioStepMeta, stepIndex: number): StepRecord {
   const presented: StepRecord = {
     ...record,
     index: stepIndex,
@@ -327,5 +319,22 @@ export function buildStepPresentationFromRecord(
   if (step.resultSym !== undefined) {
     presented.outputs = { ...presented.outputs, sym: step.resultSym }
   }
-  return withPresentationProvenance(presented, spec)
+  return presented
+}
+
+/**
+ * Обёртка НАД КАНОНИЧЕСКОЙ записью (план 4.1-20, «drill = собственный шаг»):
+ * оболочка + provenance-строки входов в презентационной нумерации (ревью
+ * CodeRabbit PR #5). ВЫЗЫВАЕТСЯ ТОЛЬКО для канонических buildStepRecord
+ * (рекордер курсора); копии презентационных записей (hop) — через
+ * presentationShell БЕЗ переписывания: двойная конвертация «шаг 6» → walk 5
+ * → «шаг 9» давала чужой источник (same review).
+ */
+export function buildStepPresentationFromRecord(
+  record: StepRecord,
+  step: ScenarioStepMeta,
+  stepIndex: number,
+  spec: ScenarioModel = activeScenario(),
+): StepRecord {
+  return withPresentationProvenance(presentationShell(record, step, stepIndex), spec)
 }

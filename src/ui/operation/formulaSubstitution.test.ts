@@ -166,6 +166,14 @@ describe('formulaSubstitution — строка подстановки из за�
     expect(lines[0]).not.toBeNull()
     expect(lines[0]!.join('\n'), 'нет скалярного хвоста после последнего «=»').not.toMatch(/= [-−\d.]+$/)
     expect(lines[0]![0]).toContain('∂W2[j,i]')
+    // вторая строка пары «∂a1 = W2ᵀ · ∂z2» — векторный результат: скелет
+    // глифами (W2 в записи нет — числовая подстановка ∂z дала бы «скаляр =
+    // Wᵀ · скаляр»), итог — компонента записи (ревью PR #5, второй заход)
+    expect(lines[1]).not.toBeNull()
+    const dA1 = gradW2.grads!['∂L/∂a1'] as number[]
+    expect(lines[1]).toHaveLength(3)
+    expect(lines[1]![0]).toBe(`∂a1,1 = W2ᵀ · ∂z2 = ${formatKey(dA1[0]!)}`)
+    expect(lines[1]![2]).toBe(`∂a1,3 = W2ᵀ · ∂z2 = ${formatKey(dA1[2]!)}`)
   })
 
   it('урок 2: каждая строка каждого шага строится или честно null (драйвер трёх уроков); числа резолвятся', () => {

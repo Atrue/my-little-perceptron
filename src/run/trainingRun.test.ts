@@ -2,7 +2,7 @@ import { beforeEach, describe, expect, it } from 'vitest'
 import { TrainingRun } from './trainingRun'
 import { flatWeights } from './stepRecords'
 import { isSampleRecord, type HistoryRecord, type SampleRecord, type StartRecord } from './types'
-import { LESSON1_SCENARIO, LESSON2_SCENARIO } from './scenario'
+import { LESSON1_SCENARIO, LESSON2_SCENARIO, SPIRAL_SCENARIO } from './scenario'
 import { ETALON_LESSON1_SAMPLE_1 } from './etalon-constants'
 
 /**
@@ -617,5 +617,18 @@ describe('TrainingRun: sampleStepRecords — замороженные запис
         ).toBe(true)
       }
     }
+  })
+
+  it('hop-копия НЕ переписывает provenance повторно (ревью CodeRabbit PR #5, второй заход): приход z2 спирали — «шаг 6 (matvec)», не «шаг 9»', () => {
+    const spiral = new TrainingRun(SPIRAL_SCENARIO)
+    for (let i = 0; i < 8; i++) spiral.advance()
+    const arrival = spiral.sampleStepRecords[7]!
+    expect(arrival.formula, 's8 — приход z2 (источник — add2)').toBe('z2 = z2 + b2')
+    // запись add2 (s7) несёт «шаг 6 (matvec)» (walk 3 → s6); hop-копия
+    // сохраняет её: повторная конвертация трактовала 6 как walk-оп 5
+    // (tanh2 → s9) — источник становился чужим
+    const prov = arrival.inputs.map((io) => io.provenance ?? '').filter((p) => p.startsWith('шаг '))
+    expect(prov, 'provenance прихода — от add2').toContain('шаг 6 (matvec)')
+    expect(prov.every((p) => !p.startsWith('шаг 9')), 'двойной конвертации нет').toBe(true)
   })
 })
