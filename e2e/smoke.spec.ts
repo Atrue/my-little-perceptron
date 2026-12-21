@@ -2586,12 +2586,32 @@ test('45) спираль: приходы backward — числом своим ш
   await expect(page.getByTestId('step-indicator'), 's19 — шаг 20').toHaveText('Эпоха 1 · пример 1 · шаг 20')
   await expect(gradUnder('z3'), 's19: ∂z3,1 под вертикалью z3').toBeVisible()
 
-  // веер-приход L3 (план 4.1-28, вердикт владельца 2026-12-18 — ключевой
-  // поведенческий пин): на s22 станции tanh2 БЕЗ подсветки и БЕЗ посчитанных
-  // ∂ («горят и посчитаны … хотя tanh должен гореть и быть посчитан только
-  // на следующем шаге»); при этом ∂W3 под весами и ∂a2 под a2-вертикалью
-  // видны; анимация — только веерные рёбра, конец на W3/a2 («до выделенного»)
-  await step(page, 3) // 19 → 22 клика: s20 «+»3-grad, s21 веер L3, s22 приход L3
+  // веер cycle 6 (план 4.1-30 — вердикт владельца «на спирале только *»):
+  // s20 «+»3-grad — горит только «+»3, b3 чист (без подсветки и ∂);
+  // клик s21 — веер = «·»+b3: оба горят, ∂b3 под b3, рёбра «·»→«+» и b→«+»
+  // (зеркало s7 урока 1 — L1-веер пинен test 13, без регрессии)
+  // клик s20 «+»3-grad
+  await page.getByTestId('btn-next').click()
+  await expect(page.getByTestId('step-indicator'), '20 кликов — шаг 21 (s20 исполнен)').toHaveText(
+    'Эпоха 1 · пример 1 · шаг 21',
+  )
+  await expect(litOn('op:add3'), 's20: горит только «+»3').toBeVisible()
+  await expect(litOn('b3[0]'), 's20: b3 без подсветки до веера').toHaveCount(0)
+  await expect(gradUnder('b3[0]'), 's20: ∂b3 не показан до веера').toHaveCount(0)
+  // клик s21 веер L3
+  await page.getByTestId('btn-next').click()
+  await expect(page.getByTestId('step-indicator'), '21 клик — шаг 22 (s21 исполнен)').toHaveText(
+    'Эпоха 1 · пример 1 · шаг 22',
+  )
+  await expect(litOn('op:matvec3'), 's21: «·»3 горит').toBeVisible()
+  await expect(litOn('b3[0]'), 's21: b3 горит — веер = «·»+b (канон cycle 6)').toBeVisible()
+  await expect(gradUnder('b3[0]'), 's21: ∂b3 под b3').toBeVisible()
+  await expect(svg.locator('g[data-edge="op:matvec3->op:add3"].active'), 's21: ребро «·»3→«+»3').toHaveCount(1)
+  await expect(svg.locator('g[data-edge="b3[0]->op:add3"].active'), 's21: ребро b3→«+»3').toHaveCount(1)
+  await expect(activeEdges(), 's21: анимация = 2 ребра веера (до выделенного)').toHaveCount(2)
+  // клик s22 приход L3 (план 4.1-28): станции tanh2 чистые, ∂W3/∂a2 видны,
+  // анимация — 6 веерных рёбер до W3/a2
+  await page.getByTestId('btn-next').click()
   await expect(page.getByTestId('step-indicator'), '22 клика — шаг 23 (s22 — приход L3 исполнен)').toHaveText(
     'Эпоха 1 · пример 1 · шаг 23',
   )

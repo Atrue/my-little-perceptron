@@ -980,6 +980,85 @@ describe('Спираль: детерминированность backward — г
 })
 
 /**
+ * Гейты класса владельца (gap-цикл 6 — план 4.1-30; вердикт re-приёмки
+ * cycle 5 2026-12-18 дословно: «На линейной в обратном распространении после
+ * + горят ноды * и b1, а на спирале только *»): веер = «·» + b ВМЕСТЕ —
+ * потребители градиента, одинаково на всех уроках (эталон — s7 урока 1:
+ * anchor op:matvec, lit ['b[0]'], рёбра «·»→«+» и b→«+», нарратив «горят
+ * «·» и b₁»). «+»-grad шаг — горит только «+»: b не горит и не показывает ∂
+ * до веера (grad-гейты b = веерные опы — факт отображения пинен живым
+ * срезом и e2e). Кросс-уроковый класс невозможен по построению спеки.
+ */
+describe('Веер = «·» + b на всех уроках — гейты класса (план 4.1-30, cycle 6)', () => {
+  const SPECS = [LESSON1_SCENARIO, LESSON2_SCENARIO, SPIRAL_SCENARIO] as const
+
+  /** b-узлы слоя опы (линейные уроки — b[0]; спираль — b{layer}[...]). */
+  const bIdsOfLayer = (spec: ScenarioModel, layer: number): readonly string[] =>
+    spec.id === 'lesson-3-spiral'
+      ? spec.render.nodes.filter((n) => n.id.startsWith(`b${String(layer)}[`)).map((n) => n.id)
+      : ['b[0]']
+
+  it.each(SPECS)('$id: каждый веер (backward matvec-grad) — anchor «·»-станция + ВСЕ b-узлы слоя горят с ребром b→«+»; «+»-grad — только «+», без b', (spec) => {
+    const groupOf = (i: number): ReadonlySet<string> => new Set([spec.render.steps[i]!.anchor, ...spec.render.steps[i]!.lit])
+    let fans = 0
+    let addGrads = 0
+    for (const [i, s] of spec.render.steps.entries()) {
+      if (s.phase !== 'backward' || s.ops.length === 0) continue
+      const op = spec.ops[s.ops[s.ops.length - 1]!]!
+      if (op.op === 'matvec-grad') {
+        fans++
+        expect(s.anchor.startsWith('op:matvec'), `s${String(i + 1)}: anchor веера — «·»-станция`).toBe(true)
+        const group = groupOf(i)
+        for (const bId of bIdsOfLayer(spec, op.layer)) {
+          expect(group.has(bId), `s${String(i + 1)}: b-узел ${bId} горит вместе с «·» (веер = «·»+b)`).toBe(true)
+          expect(
+            s.edges.some((e) => e.from === bId && e.to.startsWith('op:add')),
+            `s${String(i + 1)}: явное ребро ${bId} → «+»-станция (эталон s7)`,
+          ).toBe(true)
+        }
+      }
+      if (op.op === 'add-grad') {
+        addGrads++
+        expect(s.anchor.startsWith('op:add'), `s${String(i + 1)}: anchor «+»-grad — «+»-станция`).toBe(true)
+        for (const id of groupOf(i)) {
+          expect(id.startsWith('b'), `s${String(i + 1)}: «+»-grad без b-узлов (найден ${id})`).toBe(false)
+        }
+      }
+    }
+    // класс запинен на всех веерах/«+»-grad урока: 1 (уроки 1–2) / 3 (спираль)
+    expect(fans, `${spec.id}: веера найдены`).toBe(spec.id === 'lesson-3-spiral' ? 3 : 1)
+    expect(addGrads, `${spec.id}: «+»-grad шаги найдены`).toBe(spec.id === 'lesson-3-spiral' ? 3 : 1)
+  })
+
+  it('уроки 1/2: эталон-веер s7 — anchor op:matvec, lit [b[0]], рёбра «·»→«+» и b→«+» (канон cycle 6 без регрессии)', () => {
+    for (const spec of [LESSON1_SCENARIO, LESSON2_SCENARIO] as const) {
+      const s = spec.render.steps[6]!
+      expect(s.anchor, `${spec.id}: s7 anchor — «·»`).toBe('op:matvec')
+      expect(s.lit, `${spec.id}: s7 lit — b₁`).toEqual(['b[0]'])
+      expect(s.edges.map((e) => `${e.from}->${e.to}`).sort()).toEqual(['b[0]->op:add', 'op:matvec->op:add'].sort())
+    }
+  })
+
+  it('спираль: инварианты цепочки перегейтчены — 33 шага (16F/16B/1U), sum(ops)=21; веерные группы s21/s26/s31 = «·» + b своего слоя', () => {
+    const steps = SPIRAL_SCENARIO.render.steps
+    expect(steps).toHaveLength(33)
+    const phases = steps.map((s) => s.phase)
+    expect(phases.filter((p) => p === 'forward')).toHaveLength(16)
+    expect(phases.filter((p) => p === 'backward')).toHaveLength(16)
+    expect(phases.filter((p) => p === 'update')).toHaveLength(1)
+    expect(steps.reduce((acc, s) => acc + s.ops.length, 0), 'sum(ops) = walk.length = 21').toBe(21)
+    const groupOf = (i: number): readonly string[] => [steps[i]!.anchor, ...steps[i]!.lit]
+    expect([...groupOf(20)].sort(), 's21 = «·»3 + b3').toEqual(['b3[0]', 'op:matvec3'])
+    expect([...groupOf(25)].sort(), 's26 = «·»2 + b2').toEqual(
+      ['b2[0]', 'b2[1]', 'b2[2]', 'op:matvec2[0]', 'op:matvec2[1]', 'op:matvec2[2]'],
+    )
+    expect([...groupOf(30)].sort(), 's31 = «·»1 + b1').toEqual(
+      ['b1[0]', 'b1[1]', 'b1[2]', 'op:matvec1[0]', 'op:matvec1[1]', 'op:matvec1[2]'],
+    )
+  })
+})
+
+/**
  * Гейты нотации узлов и кликов op-станций (re-ревью 2026-12-15, блоки
  * 2.2/2.4, план 4.1-14): метки узлов трёх уроков — без квадратных скобок
  * (нижние индексы с запятой, 1-based — w1,1/b1/z1,1; субскрипт делает
