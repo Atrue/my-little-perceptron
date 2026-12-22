@@ -1,6 +1,6 @@
-# AGENTS.md — правила работы агента в репозитории opus-hw
+# AGENTS.md — правила работы агента в репозитории my-little-perceptron
 
-Проект: **Backprop Trainer** — браузерный тренажёр, где студент сам пошагово исполняет forward/backward-pass нейросети и видит каждый градиент числом. Полный обзор — в [`README.md`](README.md).
+Проект: **My Little Perceptron** — браузерный тренажёр, где студент сам пошагово исполняет forward/backward-pass нейросети и видит каждый градиент числом. Полный обзор — в [`README.md`](README.md).
 
 ## Обязательное чтение перед стартом работы (по порядку)
 
@@ -9,8 +9,8 @@
 3. [`.planning/PROJECT.md`](.planning/PROJECT.md) — core value, ограничения, key decisions, **глоссарий EN↔RU** (правила именования обязательны).
 4. [`REQUIREMENTS.md`](REQUIREMENTS.md) — канонические требования с acceptance criteria (DOCS-01…06, UX-\*, NFR-01…03).
 5. [`DESIGN.md`](DESIGN.md) — дизайн-система.
-6. Папка текущей фазы: `.planning/phases/<current-phase>/` — PLAN/SUMMARY/UI-SPEC/VERIFICATION/UAT.
-7. [`DECISIONS.md`](DECISIONS.md) — журнал решений D-01…D-33 с обоснованиями; не принимать решений, противоречащих журналу.
+6. Папка текущей фазы: `.planning/phases/<current-phase>/` — PLAN/SUMMARY/UI-SPEC/VERIFICATION/UAT (после закрытия milestone каталоги фаз архивируются в `.planning/milestones/<milestone>/`; сейчас активной фазы нет — v1.3 закрыт, ждёт /gsd-new-milestone).
+7. [`DECISIONS.md`](DECISIONS.md) — журнал решений D-01…D-70 с обоснованиями; не принимать решений, противоречащих журналу.
 
 Для GSD-воркфлоу контекст грузится автоматически в `.claude/CLAUDE.md` (PROJECT/STACK/CONVENTIONS).
 
@@ -27,7 +27,7 @@
 
 ## Артефакты
 
-Скрины «как было / как стало», референсы и прочие файлы — в [`artifacts/`](artifacts/README.md), имя `YYYYMMDD-<slug>.<anyformat>` (коммитится, ведётся инвентарь в `artifacts/README.md`). Рабочие captures ревью/UAT — в `.planning/ui-reviews/` (не коммитятся).
+Скрины «как было / как стало», референсы и прочие файлы — в [`artifacts/`](artifacts/README.md), имя `NNNN-YYYYMMDD-<slug>.<anyformat>` — сквозной порядковый номер, дата добавления, короткое имя (коммитится, ведётся инвентарь в `artifacts/README.md`; формат — решение владельца 2026-12-21). Рабочие captures ревью/UAT — в `.planning/ui-reviews/` (не коммитятся).
 
 ## Жёсткие ограничения
 

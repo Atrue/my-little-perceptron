@@ -1,4 +1,4 @@
-# Roadmap: Backprop Trainer — Интерактивный тренажёр обучения нейросетей
+# Roadmap: My Little Perceptron — Интерактивный тренажёр обучения нейросетей
 
 ## Milestones
 

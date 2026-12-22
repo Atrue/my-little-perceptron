@@ -2,10 +2,10 @@
 gsd_state_version: "1.0"
 milestone: v1.3
 status: Awaiting next milestone
-stopped_at: Phase 04.1 complete — all phases complete
-last_updated: "2026-12-21T07:42:55.331Z"
-last_activity: 2026-12-21
-last_activity_desc: Milestone v1.3 completed and archived
+stopped_at: Milestone v1.3 closed and archived — CodeRabbit PR #5 review processed; awaiting next milestone
+last_updated: "2026-12-22T08:40:02.000Z"
+last_activity: 2026-12-22
+last_activity_desc: Post-milestone wrap-up — ревью CodeRabbit PR #5 отработано (2026-12-21); docs-sync устаревших доков (2026-12-22)
 state_head: 5788fd6f302c11e4e5fbf011460b5f8557f455f9
 progress:
   total_phases: 8
@@ -19,17 +19,17 @@ current_phase: "04.1"
 
 ## Project Reference
 
-See: .planning/PROJECT.md (updated 2026-12-21)
+See: .planning/PROJECT.md (updated 2026-12-22)
 
 **Core value:** Пользователь сам пошагово исполняет forward/backward-pass готового сценария и видит каждый градиент числом — в браузере, без регистрации, по одной ссылке (первый шаг < 1 мин).
-**Current focus:** Milestone v1.3 shipped и архивирован (2026-12-21) — следующий маилстоун через /gsd-new-milestone; открытые хвосты: UX-03 (мобильная читаемость), DOCS-06/UX-04 (parking D-35), H2/H3-валидация (D-24)
+**Current focus:** Milestone v1.3 закрыт, архивирован и отревьюен (CodeRabbit PR #5 — 10 fixed / 1 won't fix, 2026-12-21) — следующий маилстоун через /gsd-new-milestone; пост-шип docs-sync исполнен 2026-12-22 (REQUIREMENTS v1.4, AGENTS, README, PROJECT); открытые хвосты: UX-03 (мобильная читаемость), DOCS-06/UX-04 (parking D-35), H2/H3-валидация (D-24)
 
 ## Current Position
 
 Phase: Milestone v1.3 complete
 Plan: —
 Status: Awaiting next milestone
-Last activity: 2026-12-21 — Milestone v1.3 completed and archived
+Last activity: 2026-12-22 — Post-milestone: PR #5 review processed (2026-12-21) + docs-sync устаревших доков
 
 ## Performance Metrics
 
@@ -330,6 +330,10 @@ Recent decisions affecting current work:
 - [Phase 04.1]: Цикл 6 закрыт — приёмка владельца: ОДИН пункт (урок 3, шаги 20→21: на «+»3-граде горит только «+», на веере горят «·»3 и b3 с ∂b3 — зеркало s7 урока 1); затем /gsd-verify-work 4.1
 
 - [Phase 04.1]: ФАЗА ЗАКРЫТА (2026-12-21, /gsd-verify-work 4.1): verify:pre гейт api-coverage — COVERAGE.md reason триммнут до 175 симв (гейт-лимит 200, коммит 37f6552); UAT 10/10 pass (cycle 6 re-приёмка «ok»; строки 5/9 — отзыв запросов владельцем = закрытие, вердикт 2026-12-21); regression gate 371/371; дельта code review cycles 4–6 — 0C/2W/6I (9 открытых findings в 04.1-REVIEW-DISPOSITION.md, advisory); VERIFICATION регенерирована верификатором — **passed, 152/152 must-haves** (ledger 2026-12-07 переиспользован как quick-regression + дельта 13–30 полноценно), fingerprint v4:sha256:7d342d06…1725; phase uat-passed --require-verification → passed; transition — phase complete, milestone v1.3 8/8 фаз (74/74 планов), is_last_phase=true. Требования: UX-06 «история звена» инвалидирована заметкой в REQUIREMENTS.md (объявлено req-учётом фазы); DOCS-01 AC-тексты в REQUIREMENTS.md всё ещё описывают removed-UI (fast-forward/экран эпохи) — docs-sync планов декларировал ревизию, в канонический файл не доехала — concern ниже. Milestone-учёт v1.3/v1.4 — решение владельца (ревизия ROADMAP D-64)
+- [Milestone v1.3 → архив, 2026-12-21]: каталоги фаз перенесены в .planning/milestones/milestone-v1.3/ (v1.3-phases, v1.3-quick), GSD-версия REQUIREMENTS удалена из .planning/ (канон v1.3 — .planning/milestones/v1.3-REQUIREMENTS.md), RETROSPECTIVE обновлён (db63022/db3edbf/5e20242/eed4fc1); ветка milestone-v1.3
+- [Post-milestone, PR #5, 2026-12-21]: ревью CodeRabbit на MR «майлстоун v1.3» (PR #5) отработано тремя волнами — 11 minor-находок после ребейза hw-next→main: 10 исправлено (LOSS-fallback после Reset, доскролл таблицы только при смене примера, последняя пилюля ленты на границе эпохи, provenance входов в drill, формулы ∂W и гейты рамок спирали, input/result статьи словаря интерактивной формулы, построчная подстановка векторных шагов, селектор компоненты на произведении; гейты 380 unit / 45 e2e / эталон-диф 0), 1 won't fix по решению владельца (тултипы таблицы — hover-only); dense-рёбра a1→matvec2 (73 ребра) проращены из PR #3 (rebase-sync); 2-й/3-й заходы ре-ревью — 3 находки собственного фикса, все исправлены; ведомость — artifacts/0007-20261221-coderabbit-pr5-disposition.md
+- [2026-12-21, решение владельца]: формат нумерации артефактов NNNN-YYYYMMDD-<slug> (сквозной четырёхзначный номер первым, глобальная хронология); прежние файлы YYYYMMDD-NNN перенумерованы без потери истории; конвенция в artifacts/README.md обновлена
+- [2026-12-22, docs-sync устаревших доков, прямое поручение владельца]: REQUIREMENTS.md ревизия v1.4 — DOCS-01 (описание + AC) переписан под фактический walkthrough фазы 4.1 (лосс-шаг «до L» — полноценный шаг, без fast-forward «Запустить эпоху» и экрана завершения эпохи, лента = все шаги цепочки M=9/9/33, индикатор футера «Эпоха N · пример K · шаг M»); носитель MVP в шапке — «один нейрон» (D-31) вместо XOR; traceability — DOCS-01 дополнен циклами 3–6 (D-65..D-70, VERIFICATION 152/152), UX-06 — инвалидация D-64 + вердикт владельца, NFR-02 — 371 unit на закрытии v1.3; AGENTS.md — имя проекта My Little Perceptron, журнал D-01…D-70, путь фаз с учётом архива, формат артефактов NNNN-YYYYMMDD; README.md — имя, библиотека 3 уроков вместо «XOR → спираль → MNIST», MVP R1 на «одном нейроне», GSD-requirements → архив v1.3, D-01…D-70, конвенция артефактов, UI-слой без «таблицы весов», URL = слаг урока; PROJECT/ROADMAP/CLAUDE — переименование; **корневой STATE.md (стратегический слой гипотез H1–H6, ревизия была 2026-11-05) — приведён к факту v1.3**: стадия, окно D-24 открыто, следующие шаги /gsd-new-milestone + H2/H3; роль файла сохранена (слот вердикта H2/H3 по D-24 + ссылки из REQUIREMENTS); PRODUCT.md — ревизия 2026-12-22 (библиотека 3 уроков, стадия shipped); index.html — имя + title/meta-описание под фактический продукт (были «XOR: backprop за 13 шагов» по удалённому носителю; runtime-title `<урок> — Backprop без магии` и его e2e-пин не тронуты); package.json name → my-little-perceptron; state.json next → /gsd-new-milestone
 
 ### Pending Todos
 
@@ -337,7 +341,7 @@ Recent decisions affecting current work:
 
 ### Blockers/Concerns
 
-Блокеров нет. Milestone v1.3 завершён (8/8 фаз, 74/74 планов; VERIFICATION 04.1 passed 152/152, гейты на HEAD 105a2d9: 371 unit / lint 0 / e2e 45×2). Открытые предметы после закрытия 4.1 (не блокируют): (1) **REVIEW 04.1 — 9 открытых findings** (04.1-REVIEW-DISPOSITION.md, advisory): WR-01 Space-дубль-срабатывание на фокусе графа, WR-02 collapse-блок без клавиатурного drill, IN-01..06 stale-комментарии/доки — триаж владельца pending (`/gsd-code-review 04.1 --fix` при желании); (2) **docs-sync REQUIREMENTS.md не доведён**: DOCS-01 AC-тексты и DOCS-01-описание всё ещё описывают removed-UI (fast-forward «Запустить эпоху», экран завершения эпохи, история звена) — ревизии декларировались планами 12/23/27, в канонический файл не легли; UX-06 закрыт заметкой-инвалидацией 2026-12-21; кандидат в backlog/quick-fix; (3) lint-warning react(only-export-components) в ScenarioProvider — принять в baseline или вынести useScenario.ts (WINDOWS #11; advisory-замечание верификатора: warnings выросли 17→39, exit 0); (4) deferred №3 — остаток prose-комментариев с именами удалённых носителей (src/run/types.ts:49, bindings.ts:4, lesson1/2.ts, spiral.ts, App.tsx:198); (5) deferred №7 — переносимость чисел спирали между JS-движками (решение владельца); (6) deferred №10 — isLegacyHash без производственных вызовов; (7) deferred №5 — сырые входы датасета спирали без formatKey. WINDOWS #10 (тултипы градиентов активаций спирали) — закрыт по построению: графовые тултипы сняты целиком (D-66, блок 2.3). Advisory-находки 03-REVIEW — по-прежнему кандидаты в backlog. `.gitignore` — несвежая правка пользователя (.vercel, .env*) вне планов, не трогать исполнителем.
+Блокеров нет. Milestone v1.3 завершён (8/8 фаз, 74/74 планов; VERIFICATION 04.1 passed 152/152, гейты на HEAD 105a2d9: 371 unit / lint 0 / e2e 45×2), архивирован 2026-12-21 (каталоги фаз → .planning/milestones/milestone-v1.3/). Пост-шип ревью CodeRabbit PR #5 (майлстоун v1.3) отработано тремя волнами 2026-12-21: 11 minor-находок после ребейза hw-next→main — 10 исправлено (гейты 380 unit / 45 e2e / эталон-диф 0), 1 won't fix по решению владельца (тултипы таблицы — hover-only); ведомость artifacts/0007. Открытые предметы (не блокируют): (1) **REVIEW 04.1 — 9 открытых findings** (04.1-REVIEW-DISPOSITION.md, advisory): WR-01 Space-дубль-срабатывание на фокусе графа, WR-02 collapse-блок без клавиатурного drill, IN-01..06 stale-комментарии/доки — триаж владельца pending (`/gsd-code-review 04.1 --fix` при желании); (2) docs-sync REQUIREMENTS.md (DOCS-01 под removed-UI) — **закрыт 2026-12-22** (ревизия v1.4: DOCS-01 под фактический walkthrough D-64..D-70, traceability UX-06/NFR-02 синхронизированы); (3) lint-warning react(only-export-components) в ScenarioProvider — принять в baseline или вынести useScenario.ts (WINDOWS #11; advisory-замечание верификатора: warnings выросли 17→39, exit 0); (4) deferred №3 — остаток prose-комментариев с именами удалённых носителей (src/run/types.ts:49, bindings.ts:4, lesson1/2.ts, spiral.ts, App.tsx:198); (5) deferred №7 — переносимость чисел спирали между JS-движками (решение владельца); (6) deferred №10 — isLegacyHash без производственных вызовов; (7) deferred №5 — сырые входы датасета спирали без formatKey. Синхронизировано 2026-12-22: AGENTS.md формат артефактов NNNN-YYYYMMDD-<slug>. Advisory-находки 03-REVIEW — по-прежнему кандидаты в backlog. `.gitignore` — несвежая правка пользователя (.vercel, .env*) вне планов, не трогать исполнителем. Правки 2026-12-22 не закоммичены — коммит за владельцем.
 
 ### Roadmap Evolution
 
@@ -373,8 +377,8 @@ Recent decisions affecting current work:
 
 ## Session Continuity
 
-Last session: 2026-12-21T07:35:00.000Z
-Stopped at: Phase 04.1 complete (VERIFICATION passed 152/152, UAT 10/10) — milestone v1.3 все 8 фаз закрыты (74/74 планов); завершение милстоуна (/gsd-complete-milestone) и именование v1.4 — решение владельца (ревизия ROADMAP D-64)
+Last session: 2026-12-22T08:40:02.000Z
+Stopped at: Milestone v1.3 closed, archived и отревьюен (CodeRabbit PR #5, 2026-12-21); docs-sync устаревших доков исполнен 2026-12-22 (REQUIREMENTS v1.4, AGENTS, README, PROJECT, ROADMAP, CLAUDE, MILESTONES, state.json, package.json) — правки в рабочем дереве без коммитов; следующий шаг — /gsd-new-milestone + именование v1.4 (решение владельца)
 Resume file: None
 
 ## Operator Next Steps
